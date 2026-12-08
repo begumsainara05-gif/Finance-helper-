@@ -200,13 +200,13 @@ export function ReconciliationWorkspace() {
         <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setPurchasePreview(null);setResult(null);setError("");}} preview={purchasePreview}/>
       </div>
       <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || busy}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={busy}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
-      {error && <div className="import-error"><AlertCircle size={16}/><span>{error}</span></div>}
+      {error && <div className="import-error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
       {(gstrPreview || purchasePreview) && <div className="import-validation-grid">
         {[{title:"GSTR-2B validation",preview:gstrPreview},{title:"Purchase register validation",preview:purchasePreview}].map(item=>item.preview&&<div className="validation-card" key={item.title}><strong>{item.title}</strong><span>{item.preview.valid_record_count} valid · {item.preview.invalid_record_count} invalid</span><small>SHA-256: {item.preview.file_sha256.slice(0,18)}…</small>{item.preview.errors.slice(0,4).map(issue=><p key={issue.row}>Row {issue.row}: {issue.message}</p>)}
           {item.preview.preview.length > 0 && <div className="staging-preview"><strong>First 5 validated rows</strong><div className="table-wrap"><table><thead><tr><th>ROW</th><th>INVOICE</th><th>DATE</th><th>TAXABLE VALUE</th></tr></thead><tbody>{item.preview.preview.slice(0,5).map(row=><tr key={row.source_row}><td>{row.source_row}</td><td>{row.invoice_number}</td><td>{row.invoice_date}</td><td>₹{Number(row.taxable_value).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>)}</tbody></table></div></div>}</div>)}
       </div>}
     </section>
-    {result && <section className="panel full-panel results-panel">
+    {result && <section className="panel full-panel results-panel" aria-live="polite">
       <div className="panel-heading"><div><h3>Reconciliation preview</h3><p>Rules {result.rules_version} · {result.gstr2b_count.toLocaleString()} GSTR-2B rows compared with {result.purchase_count.toLocaleString()} purchase rows</p></div><div className="import-result-actions"><button className="text-action" type="button" onClick={()=>downloadReconciliationCsv(result)}><Download size={14}/> Export results CSV</button><span className="demo-tag-inline">NOT SAVED</span></div></div>
       <div className="result-count-grid">
         {[
