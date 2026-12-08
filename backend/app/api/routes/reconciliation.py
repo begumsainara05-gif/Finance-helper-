@@ -45,7 +45,7 @@ class ReconciliationRequest(BaseModel):
 
 
 def _ensure_development_preview() -> None:
-    if os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "production":
+    if os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() != "development":
         raise HTTPException(
             status_code=503,
             detail="Preview imports are disabled in production until security controls are implemented.",
