@@ -6,7 +6,7 @@ Finance Helper is a CA-practice workspace for importing supported GST and purcha
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md). The `docs/` directory contains the product vision, requirements, v0.1 scope, roadmap, UX/UI system, architecture, data model, API strategy, security/privacy requirements, reconciliation-engine specification, deferred AI strategy, QA/release process, business model, decision log and [implementation baseline](docs/15-implementation-baseline.md).
+Start with the [documentation index](docs/README.md). The `docs/` directory contains the product vision, requirements, v0.1 scope, roadmap, UX/UI system, architecture, data model, API strategy, security/privacy requirements, reconciliation-engine specification, deferred AI strategy, QA/release process, business model, decision log, [implementation baseline](docs/15-implementation-baseline.md) and [CSV preview API contract](docs/16-import-and-reconciliation-preview.md).
 
 ## Open the website preview on your phone
 
@@ -48,7 +48,7 @@ uvicorn backend.app.main:app --reload
 
 On Windows, activate with `.venv\\Scripts\\activate`. API docs: `http://127.0.0.1:8000/api/docs`; health check: `http://127.0.0.1:8000/api/v1/health`.
 
-The current API only exposes a health check. It is not connected to the frontend and has no authentication or database. Do not use it with real taxpayer data.
+The API exposes a health check, bounded standard-CSV validation/preview and a stateless reconciliation preview. It has no authentication, tenant isolation, database or durable storage. Preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They are not connected to the frontend yet. Use synthetic test files only; do not submit real taxpayer data.
 
 ## Product guardrails
 
@@ -60,12 +60,12 @@ The current API only exposes a health check. It is not connected to the frontend
 
 ## Current status
 
-The repository contains a React + TypeScript + Vite workspace with synthetic dashboard, client, reconciliation-run, exception-review, team-assignment, report-export and settings-preview screens; a minimal FastAPI health endpoint; and automated build/test checks. Exception edits, assignments and preferences are temporary browser state, and the downloadable report contains fixed synthetic data. It is **not production-ready**: authentication, backend business APIs, persistence, secure file processing and reconciliation are not implemented yet. The dashboard's demo figures are fabricated.
+The repository contains a React + TypeScript + Vite workspace with synthetic dashboard, client, reconciliation-run, exception-review, team-assignment, report-export and settings-preview screens; a FastAPI health endpoint; bounded standard-CSV preview and a stateless conservative reconciliation API; and automated build/test checks. Exception edits, assignments and preferences are temporary browser state, and the downloadable report contains fixed synthetic data. The API preview does not persist data and is not connected to the frontend. Native GST export support, authentication, tenant isolation, secure persistent file processing, database-backed workflows and CA-reviewed tax rules are not implemented. It is **not production-ready**.
 
 ## Development sequence
 
 1. Validate the interface and responsive behavior.
-2. Confirm supported file schemas and reconciliation rules with a qualified CA.
-3. Select backend, database, object storage and authentication architecture.
-4. Implement secure import, staging preview and deterministic reconciliation.
-5. Complete security, privacy, tenant-isolation and recovery gates before real customer data is used.
+2. Confirm native file schemas and reconciliation rules with a qualified CA.
+3. Select database, object storage and authentication architecture.
+4. Connect the preview UI to the stateless development API.
+5. Implement secure persistent imports and durable workflows only after security and privacy gates.
