@@ -42,6 +42,16 @@ function App() {
   const [exceptionAlerts, setExceptionAlerts] = useState(true);
   const [dailySummary, setDailySummary] = useState(false);
   const [liveResult, setLiveResult] = useState<ReconciliationResult | null>(null);
+  const [exceptionStatuses, setExceptionStatuses] = useState<Record<string,string>>({});
+  const [exceptionNotes, setExceptionNotes] = useState<Record<string,string[]>>({});
+  const [teamAssignments, setTeamAssignments] = useState<Record<string,string>>({});
+
+  const handleLiveResult = (result: ReconciliationResult | null) => {
+    setLiveResult(result);
+    setExceptionStatuses({});
+    setExceptionNotes({});
+    setTeamAssignments({});
+  };
 
   const reviewItems = liveResult
     ? liveResult.results.filter(item => item.category !== "exact_match").map((item, index) => ({
@@ -150,9 +160,9 @@ function App() {
 
           {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><button className="filter-button" type="button" disabled title="Client filters are not implemented in this preview."><Filter size={15}/> Filter</button></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>c.name.toLowerCase().includes(search.toLowerCase())||c.gstin.toLowerCase().includes(search.toLowerCase())).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}</tbody></table></div></section>}
 
-          {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch} items={reviewItems}/> }
+          {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch} items={reviewItems} statuses={exceptionStatuses} notes={exceptionNotes} onStatusChange={(id,value)=>setExceptionStatuses(current=>({...current,[id]:value}))} onAddNote={(id,note)=>setExceptionNotes(current=>({...current,[id]:[...(current[id]||[]),note]}))}/>} 
 
-          <div className={section === "Reconciliation" ? "active-workspace" : "hidden-workspace"}><ReconciliationWorkspace onResult={setLiveResult}/></div>
+          <div className={section === "Reconciliation" ? "active-workspace" : "hidden-workspace"}><ReconciliationWorkspace onResult={handleLiveResult}/></div>
 
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
@@ -187,7 +197,7 @@ function App() {
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
           </div>}
           {section === "Reports" && <ReportsPanel result={liveResult}/>}
-          {section === "Team" && <TeamPanel items={reviewItems}/>}
+          {section === "Team" && <TeamPanel items={reviewItems} assignments={teamAssignments} onAssign={(id,member)=>setTeamAssignments(current=>({...current,[id]:member}))}/>}
           <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
         </div>
       </main>
@@ -198,16 +208,14 @@ function App() {
 
 type ExceptionItem = { id: string; client: string; invoice: string; issue: string; amount: string; status: string; tone: string; detail?: string };
 
-function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(value:string)=>void;items:ExceptionItem[]}) {
-  const [statuses,setStatuses] = useState<Record<string,string>>({});
-  const [notes,setNotes] = useState<Record<string,string[]>>({});
+function ExceptionWorkspace({search,onSearch,items,statuses,notes,onStatusChange,onAddNote}:{search:string;onSearch:(value:string)=>void;items:ExceptionItem[];statuses:Record<string,string>;notes:Record<string,string[]>;onStatusChange:(id:string,value:string)=>void;onAddNote:(id:string,note:string)=>void}) {
   const [draft,setDraft] = useState("");
   const [selected,setSelected] = useState(items[0]?.id ?? "");
   const visible = items.filter(item=>(item.id+item.client+item.invoice+item.issue).toLowerCase().includes(search.toLowerCase()));
   const current = visible.find(item=>item.id===selected) || visible[0];
   const addNote = () => {
     if (!draft.trim() || !current) return;
-    setNotes(existing=>({...existing,[current.id]:[...(existing[current.id]||[]),draft.trim()]}));
+    onAddNote(current.id,draft.trim());
     setDraft("");
   };
   return <div className="exception-workspace">
@@ -223,7 +231,7 @@ function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(val
           <div className="detail-fact"><span>Issue detected</span><strong>{current.issue}</strong></div>{current.detail && <div className="detail-fact"><span>Comparison detail</span><strong>{current.detail}</strong></div>}
           <div className="detail-fact"><span>Illustrative amount</span><strong>{current.amount}</strong></div>
           <label className="detail-label" htmlFor="exception-status">Review status</label>
-          <select id="exception-status" value={statuses[current.id]||current.status} onChange={event=>setStatuses(existing=>({...existing,[current.id]:event.target.value}))}><option>Open</option><option>Needs review</option><option>Assigned</option><option>Resolved</option></select>
+          <select id="exception-status" value={statuses[current.id]||current.status} onChange={event=>onStatusChange(current.id,event.target.value)}><option>Open</option><option>Needs review</option><option>Assigned</option><option>Resolved</option></select>
           <div className="notes-heading">Review notes <span>{(notes[current.id]||[]).length}</span></div>
           {(notes[current.id]||[]).map((note,index)=><div className="review-note" key={index}>{note}<small>Added in this demo session</small></div>)}
           <textarea value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Add a review note…" rows={3}/>
@@ -282,10 +290,7 @@ function ReportsPanel({result}:{result:ReconciliationResult|null}) {
   </div>;
 }
 
-function TeamPanel({items}:{items:ExceptionItem[]}) {
-  const [assignments, setAssignments] = useState<Record<string,string>>({
-    "EX-2048":"Priya Sharma", "EX-2047":"Unassigned", "EX-2046":"Rahul Das", "EX-2045":"Unassigned"
-  });
+function TeamPanel({items,assignments,onAssign}:{items:ExceptionItem[];assignments:Record<string,string>;onAssign:(id:string,member:string)=>void}) {
   const members = [
     {name:"S. Alam",role:"Practice admin",initials:"SA",tone:"lavender"},
     {name:"Priya Sharma",role:"Reviewer",initials:"PS",tone:"mint"},
@@ -298,7 +303,7 @@ function TeamPanel({items}:{items:ExceptionItem[]}) {
     </section>
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3><UserPlus size={17}/> Exception assignments</h3><p>Change the sample owner for each open case</p></div></div>
-      <div className="assignment-list">{items.map(item=><div className="assignment-row" key={item.id}><div><strong>{item.id}</strong><span>{item.client} · {item.issue}</span></div><select aria-label={`Assign ${item.id}`} value={assignments[item.id] || "Unassigned"} onChange={event=>setAssignments(current=>({...current,[item.id]:event.target.value}))}><option>Unassigned</option><option>Priya Sharma</option><option>Rahul Das</option><option>S. Alam</option></select></div>)}</div>
+      <div className="assignment-list">{items.map(item=><div className="assignment-row" key={item.id}><div><strong>{item.id}</strong><span>{item.client} · {item.issue}</span></div><select aria-label={`Assign ${item.id}`} value={assignments[item.id] || "Unassigned"} onChange={event=>onAssign(item.id,event.target.value)}><option>Unassigned</option><option>Priya Sharma</option><option>Rahul Das</option><option>S. Alam</option></select></div>)}</div>
       <p className="settings-preview-note">Assignments are held only in this browser session. Login, permissions, shared storage and durable audit history are not implemented.</p>
     </section>
   </div>;
