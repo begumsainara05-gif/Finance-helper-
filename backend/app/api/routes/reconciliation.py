@@ -121,7 +121,10 @@ def _parse_csv(content: bytes) -> tuple[list[dict], list[dict]]:
                 errors.append({"row": row_number, "message": "Row contains more values than the header."})
                 continue
             try:
-                invoice_date = date.fromisoformat((row.get("invoice_date") or "").strip())
+                date_text = (row.get("invoice_date") or "").strip()
+                if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date_text):
+                    raise ValueError("invoice_date must use the YYYY-MM-DD format.")
+                invoice_date = date.fromisoformat(date_text)
                 document_type = (row.get("document_type") or "").strip().lower()
                 if document_type not in {"invoice", "credit_note", "debit_note"}:
                     raise ValueError("document_type must be invoice, credit_note or debit_note.")
