@@ -78,7 +78,11 @@ function downloadReconciliationCsv(result: ReconciliationResult) {
     item.differences.map(diff=>`${diff.field}: GSTR-2B=${diff.gstr2b_value}; Purchase=${diff.purchase_value}`).join(" | "),
     item.explanation
   ]);
-  const csv = [headers,...rows].map(row=>row.map(value=>"\"" + String(value ?? "").replace(/"/g,'""') + "\"").join(",")).join("\r\n");
+  const csv = [headers,...rows].map(row=>row.map(value=>{
+    const raw = String(value ?? "");
+    const safe = /^[\\s]*[=+@-]/.test(raw) ? "'" + raw : raw;
+    return "\"" + safe.replace(/"/g,'""') + "\"";
+  }).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob(["\uFEFF",csv], { type: "text/csv;charset=utf-8" }));
   const anchor = document.createElement("a");
   anchor.href = url;
