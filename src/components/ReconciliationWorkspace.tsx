@@ -34,6 +34,7 @@ type MatchResult = {
   differences: { field: string; gstr2b_value: string; purchase_value: string }[];
   explanation: string;
 };
+type RunHistoryItem = { id: string; createdAt: string; gstr2bCount: number; purchaseCount: number; resultCount: number; exactCount: number; reviewCount: number; duplicateCount: number; missingCount: number };
 type ReconciliationResult = {
   rules_version: string;
   gstr2b_count: number;
@@ -154,6 +155,7 @@ export function ReconciliationWorkspace() {
   const [purchasePreview,setPurchasePreview] = useState<ImportPreview|null>(null);
   const [result,setResult] = useState<ReconciliationResult|null>(null);
   const [resultPage,setResultPage] = useState(0);
+  const [runHistory,setRunHistory] = useState<RunHistoryItem[]>([]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
 
@@ -185,8 +187,20 @@ export function ReconciliationWorkspace() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(errorMessage(payload));
-      setResult(payload as ReconciliationResult);
+      const completed = payload as ReconciliationResult;
+      setResult(completed);
       setResultPage(0);
+      setRunHistory(current => [{
+        id: "RUN-" + Date.now(),
+        createdAt: new Date().toLocaleString("en-IN"),
+        gstr2bCount: completed.gstr2b_count,
+        purchaseCount: completed.purchase_count,
+        resultCount: completed.result_count,
+        exactCount: completed.category_counts.exact_match || 0,
+        reviewCount: completed.category_counts.partial_match || 0,
+        duplicateCount: completed.category_counts.duplicate_candidate || 0,
+        missingCount: (completed.category_counts.missing_in_gstr2b || 0) + (completed.category_counts.missing_in_purchase_register || 0)
+      }, ...current].slice(0,5));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong while preparing the preview.");
     } finally {
@@ -223,6 +237,16 @@ export function ReconciliationWorkspace() {
           {item.preview.preview.length > 0 && <div className="staging-preview"><strong>First 5 validated rows</strong><div className="table-wrap"><table><thead><tr><th>ROW</th><th>INVOICE</th><th>DATE</th><th>TAXABLE VALUE</th></tr></thead><tbody>{item.preview.preview.slice(0,5).map(row=><tr key={row.source_row}><td>{row.source_row}</td><td>{row.invoice_number}</td><td>{row.invoice_date}</td><td>₹{Number(row.taxable_value).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>)}</tbody></table></div></div>}</div>)}
       </div>}
     </section>
+    {runHistory.length > 0 && <section className="panel full-panel run-history-panel">
+      <div className="panel-heading"><div><h3>Recent preview runs</h3><p>Last five successful runs in this browser session</p></div><span className="demo-tag-inline">SESSION ONLY</span></div>
+      <div className="run-history-list">{runHistory.map(run=><div className="run-history-row" key={run.id}>
+        <div><strong>{run.id}</strong><small>{run.createdAt}</small></div>
+        <span>{run.gstr2bCount.toLocaleString()} GSTR-2B · {run.purchaseCount.toLocaleString()} purchase</span>
+        <span>{run.resultCount.toLocaleString()} classifications</span>
+        <span>{run.exactCount} exact · {run.reviewCount} differences · {run.duplicateCount} duplicates · {run.missingCount} missing</span>
+      </div>)}</div>
+      <p className="settings-preview-note">This history exists only while this page remains open. It is not stored on the server and is not a durable audit record.</p>
+    </section>}
     {result && <section className="panel full-panel results-panel" aria-live="polite">
       <div className="panel-heading"><div><h3>Reconciliation preview</h3><p>Rules {result.rules_version} · {result.gstr2b_count.toLocaleString()} GSTR-2B rows compared with {result.purchase_count.toLocaleString()} purchase rows</p></div><div className="import-result-actions"><button className="text-action" type="button" onClick={()=>downloadReconciliationCsv(result)}><Download size={14}/> Export results CSV</button><span className="demo-tag-inline">NOT SAVED</span></div></div>
       <div className="result-count-grid">
