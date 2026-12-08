@@ -83,6 +83,6 @@ describe("Finance Helper workspace interactions", () => {
     renderApp();
     expect(screen.getByRole("button", { name: /Add client/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Notifications unavailable in demo" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Close navigation" })).toBeInTheDocument();
+    expect(screen.getByTitle("Workspace switching requires authenticated organization access.")).toBeDisabled();
   });
 });
