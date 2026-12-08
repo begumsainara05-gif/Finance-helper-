@@ -20,7 +20,8 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Two-file standard-CSV import, validation and staging preview connected to FastAPI.
 - Stateless conservative reconciliation results with field-level differences, paginated classifications, downloadable CSV workpaper and a clearly labelled session-only recent-run list.
 - Downloadable synthetic GSTR-2B and purchase-register fixtures.
-- Exception queue with session-only status and note interactions.
+- Exception queue with session-only status/notes; the latest completed reconciliation preview supplies its generated exception cases.
+- Team assignment preview uses the latest preview's generated cases, with browser-session assignments.
 - Reports workspace with fixed synthetic CSV export.
 - Team assignment preview with session-only assignments.
 - Settings preview with session-only preferences.
