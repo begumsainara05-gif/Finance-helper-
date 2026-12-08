@@ -65,6 +65,31 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
+function downloadSyntheticSample(sourceType: SourceType) {
+  const header = "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,taxable_value,igst,cgst,sgst,cess";
+  const supplier = "18AABCA1234F1Z5";
+  const recipient = "18AACCN5678G1Z2";
+  const rows = sourceType === "gstr2b" ? [
+    [supplier,recipient,"invoice","INV-001","2026-11-01","1000.00","180.00","0.00","0.00","0.00"],
+    [supplier,recipient,"invoice","INV-002","2026-11-02","500.00","90.00","0.00","0.00","0.00"],
+    [supplier,recipient,"invoice","INV-003","2026-11-03","750.00","135.00","0.00","0.00","0.00"],
+    [supplier,recipient,"invoice","DUP-100","2026-11-04","300.00","54.00","0.00","0.00","0.00"],
+    [supplier,recipient,"invoice","DUP-100","2026-11-04","300.00","54.00","0.00","0.00","0.00"]
+  ] : [
+    [supplier,recipient,"invoice","INV-001","2026-11-01","1000.00","180.00","0.00","0.00","0.00"],
+    [supplier,recipient,"invoice","INV-002","2026-11-02","550.00","99.00","0.00","0.00","0.00"],
+    [supplier,recipient,"invoice","INV-004","2026-11-05","125.00","22.50","0.00","0.00","0.00"],
+    [supplier,recipient,"invoice","DUP-100","2026-11-04","300.00","54.00","0.00","0.00","0.00"]
+  ];
+  const content = [header,...rows.map(row=>row.join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = sourceType === "gstr2b" ? "finance-helper-synthetic-gstr2b.csv" : "finance-helper-synthetic-purchase-register.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 async function uploadPreview(file: File, sourceType: SourceType): Promise<ImportPreview> {
   if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} exceeds the 4 MiB file limit.`);
   const response = await fetch(`/api/v1/reconciliation/imports/preview?source_type=${sourceType}`, {
@@ -142,7 +167,7 @@ export function ReconciliationWorkspace() {
 
   return <div className="import-workspace">
     <section className="panel full-panel import-panel">
-      <div className="panel-heading"><div><h3>Start a reconciliation</h3><p>Upload two files using the Finance Helper standard CSV format</p></div><button className="text-action" type="button" onClick={downloadTemplate}><Download size={15}/> Download template</button></div>
+      <div className="panel-heading"><div><h3>Start a reconciliation</h3><p>Upload two files using the Finance Helper standard CSV format</p></div><div className="import-download-actions"><button className="text-action" type="button" onClick={downloadTemplate}><Download size={14}/> CSV template</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("gstr2b")}><Download size={14}/> Sample GSTR-2B</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("purchase_register")}><Download size={14}/> Sample purchase register</button></div></div>
       <div className="import-safety-note"><ShieldAlert size={17}/><span><strong>Development preview only.</strong> Use synthetic test data, never real taxpayer files. No files or records are saved; authentication and tenant isolation are not implemented.</span></div>
       <div className="import-file-grid">
         <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setResult(null);setError("");}} preview={gstrPreview}/>
