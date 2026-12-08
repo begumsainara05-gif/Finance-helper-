@@ -207,7 +207,7 @@ function ExceptionWorkspace({search,onSearch}:{search:string;onSearch:(value:str
   const [draft,setDraft] = useState("");
   const [selected,setSelected] = useState(exceptions[0].id);
   const visible = exceptions.filter(item=>(item.id+item.client+item.invoice+item.issue).toLowerCase().includes(search.toLowerCase()));
-  const current = exceptions.find(item=>item.id===selected) || visible[0];
+  const current = visible.find(item=>item.id===selected) || visible[0];
   const addNote = () => {
     if (!draft.trim() || !current) return;
     setNotes(existing=>({...existing,[current.id]:[...(existing[current.id]||[]),draft.trim()]}));
@@ -218,7 +218,7 @@ function ExceptionWorkspace({search,onSearch}:{search:string;onSearch:(value:str
       <div className="panel-heading"><div><h3>Exception queue</h3><p>Review sample discrepancies — this is not a tax eligibility decision</p></div><span className="demo-tag-inline">DEMO DATA</span></div>
       <div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={event=>onSearch(event.target.value)} placeholder="Search reference, client or invoice"/></div></div>
       <div className="exception-review-grid">
-        <div className="exception-list">{visible.map(item=><button type="button" key={item.id} className={`exception-select-row ${selected===item.id?"selected":""}`} onClick={()=>setSelected(item.id)}><div><strong>{item.id}</strong><small>{item.client} · {item.invoice}</small><span>{item.issue}</span></div><Status value={statuses[item.id]||item.status}/></button>)}{visible.length===0&&<p className="empty-search">No sample exceptions match this search.</p>}</div>
+        <div className="exception-list">{visible.map(item=><button type="button" key={item.id} className={`exception-select-row ${selected===item.id || (!visible.some(row=>row.id===selected) && visible[0]?.id===item.id)?"selected":""}`} onClick={()=>setSelected(item.id)}><div><strong>{item.id}</strong><small>{item.client} · {item.invoice}</small><span>{item.issue}</span></div><Status value={statuses[item.id]||item.status}/></button>)}{visible.length===0&&<p className="empty-search">No sample exceptions match this search.</p>}</div>
         {current&&<div className="exception-detail">
           <div className="detail-kicker">EXCEPTION DETAIL</div>
           <h3>{current.id}</h3><p>{current.client}</p>
