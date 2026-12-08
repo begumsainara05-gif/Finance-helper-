@@ -58,6 +58,8 @@ def _parse_money(value: str, row_number: int, column: str) -> Decimal:
     normalized = value.strip() or "0"
     if not MONEY_PATTERN.fullmatch(normalized):
         raise ValueError(f"Row {row_number}: {column} must be a plain decimal with at most 2 decimal places.")
+    if len(normalized.replace(".", "")) > 14:
+        raise ValueError(f"Row {row_number}: {column} exceeds the supported amount precision.")
     try:
         amount = Decimal(normalized)
     except InvalidOperation as exc:
