@@ -54,6 +54,17 @@ function errorMessage(payload: any): string {
   return "The preview request could not be completed.";
 }
 
+async function readApiResponse(response: Response): Promise<any> {
+  let payload: any;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`The preview API returned an unreadable response (HTTP ${response.status}).`);
+  }
+  if (!response.ok) throw new Error(errorMessage(payload));
+  return payload;
+}
+
 function downloadTemplate() {
   const content = [
     "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,taxable_value,igst,cgst,sgst,cess",
@@ -137,8 +148,7 @@ async function uploadPreview(file: File, sourceType: SourceType): Promise<Import
     headers: { "Content-Type": "text/csv" },
     body: file
   });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(errorMessage(payload));
+  const payload = await readApiResponse(response);
   return payload as ImportPreview;
 }
 
@@ -199,8 +209,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ gstr2b_records: left.records, purchase_records: right.records })
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(errorMessage(payload));
+      const payload = await readApiResponse(response);
       const completed = payload as ReconciliationResult;
       setResult(completed);
       onResult(completed);
