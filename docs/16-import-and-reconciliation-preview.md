@@ -21,7 +21,7 @@ Rules:
 - `document_type`: `invoice`, `credit_note` or `debit_note`.
 - `invoice_date`: ISO date `YYYY-MM-DD`.
 - GSTIN values: 15 uppercase letters/digits (format check only; not a checksum or government validation).
-- Monetary values: plain non-negative decimal notation with at most two decimal places (no signs, grouping commas or scientific notation).
+- Monetary values: plain non-negative decimal notation with at most two decimal places (no signs, grouping commas or scientific notation). Every amount cell must be populated; enter `0` for a zero amount rather than leaving it blank.
 - Tax fields may be zero; all ten columns are required.
 - Maximum file size: 4 MiB. Maximum data rows: 5,000.
 - Unsupported columns, duplicate headers, invalid encoding and malformed CSV are rejected.
