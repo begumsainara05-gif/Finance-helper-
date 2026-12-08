@@ -37,6 +37,9 @@ function App() {
   const [period, setPeriod] = useState("November 2026");
   const [search, setSearch] = useState("");
   const [showNotice, setShowNotice] = useState(true);
+  const [compactDensity, setCompactDensity] = useState(false);
+  const [exceptionAlerts, setExceptionAlerts] = useState(true);
+  const [dailySummary, setDailySummary] = useState(false);
 
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
 
@@ -126,12 +129,48 @@ function App() {
 
           {section === "Reconciliation" && <section className="panel full-panel"><div className="panel-heading"><div><h3>Reconciliation runs</h3><p>Run history for your demo client workspaces</p></div><button className="button button-primary" onClick={()=>alert("File import and reconciliation processing will be implemented after supported input schemas are confirmed.")}><Plus size={16}/> New run</button></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Aarav Industries</strong><span>GSTR-2B + Purchase Register · Run #RUN-0024</span><div className="run-progress"><i/></div><small>248 records · 228 matched · 20 exceptions</small></div><Status value="In review"/></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Northstar Traders</strong><span>GSTR-2B + Purchase Register · Run #RUN-0023</span><div className="run-progress complete"><i/></div><small>186 records · 181 matched · 5 exceptions</small></div><Status value="Completed"/></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Mehta Retail Group</strong><span>GSTR-2B + Purchase Register · Run #RUN-0022</span><div className="run-progress warn"><i/></div><small>312 records · 253 matched · 59 exceptions</small></div><Status value="Needs attention"/></div></section>}
 
-          {["Reports","Team","Settings"].includes(section) && <section className="panel placeholder-panel"><div className="placeholder-icon"><LayoutGrid size={24}/></div><h3>{section} foundation</h3><p>This area is part of the approved v0.1 scope. Its working workflow will be added in a later implementation step.</p><span>DEVELOPMENT IN PROGRESS</span></section>}
+          {section === "Settings" && <div className="settings-layout">
+            <section className="panel settings-intro">
+              <div className="settings-profile-avatar">SA</div>
+              <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>S. Alam</h3><p>Practice admin · Demo account</p></div>
+              <span className="settings-demo-tag">DEMO</span>
+            </section>
+            <div className="settings-grid">
+              <section className="panel settings-card">
+                <div className="settings-card-heading"><div className="settings-card-icon"><BriefcaseBusiness size={17}/></div><div><h3>Workspace details</h3><p>Current practice workspace</p></div></div>
+                <div className="settings-detail"><span>Workspace name</span><strong>Atlas &amp; Co.</strong></div>
+                <div className="settings-detail"><span>Workspace type</span><strong>CA Practice</strong></div>
+                <div className="settings-detail"><span>Environment</span><strong>Demonstration only</strong></div>
+              </section>
+              <section className="panel settings-card">
+                <div className="settings-card-heading"><div className="settings-card-icon"><LayoutGrid size={17}/></div><div><h3>Display preferences</h3><p>Adjust how the workspace looks</p></div></div>
+                <PreferenceToggle label="Compact table density" description="Reduce row spacing in data tables." checked={compactDensity} onChange={setCompactDensity}/>
+                <div className="settings-preview-note">Preview preference only. It resets when this page is refreshed.</div>
+              </section>
+              <section className="panel settings-card">
+                <div className="settings-card-heading"><div className="settings-card-icon"><Bell size={17}/></div><div><h3>Notifications</h3><p>Choose which demo alerts are enabled</p></div></div>
+                <PreferenceToggle label="Exception reminders" description="Show reminders for items awaiting review." checked={exceptionAlerts} onChange={setExceptionAlerts}/>
+                <PreferenceToggle label="Daily practice summary" description="Preview a daily activity summary preference." checked={dailySummary} onChange={setDailySummary}/>
+                <div className="settings-preview-note">Notification delivery is not connected in v0.1.</div>
+              </section>
+              <section className="panel settings-card">
+                <div className="settings-card-heading"><div className="settings-card-icon"><ShieldCheck size={17}/></div><div><h3>Security &amp; access</h3><p>Production safeguards are not enabled yet</p></div></div>
+                <div className="security-state"><span className="security-state-dot"/><div><strong>Demo mode</strong><small>Authentication and role-based access are not implemented.</small></div></div>
+                <div className="security-state"><span className="security-state-dot"/><div><strong>No customer data storage</strong><small>This prototype uses synthetic sample records only.</small></div></div>
+              </section>
+            </div>
+            <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
+          </div>}
+          {["Reports","Team"].includes(section) && <section className="panel placeholder-panel"><div className="placeholder-icon"><LayoutGrid size={24}/></div><h3>{section} foundation</h3><p>This area is part of the approved v0.1 scope. Its working workflow will be added in a later implementation step.</p><span>DEVELOPMENT IN PROGRESS</span></section>}
           <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
         </div>
       </main>
     </div>
   );
+}
+
+function PreferenceToggle({label,description,checked,onChange}:{label:string;description:string;checked:boolean;onChange:(value:boolean)=>void}) {
+  return <div className="preference-toggle-row"><div><strong>{label}</strong><span>{description}</span></div><button type="button" role="switch" aria-checked={checked} aria-label={label} className={`preference-switch ${checked ? "is-on" : ""}`} onClick={()=>onChange(!checked)}><i/></button></div>;
 }
 
 function Stat({title,value,note,icon,tone,trend}:{title:string;value:string;note:string;icon:ReactNode;tone:string;trend?:"up"|"down"}) {
