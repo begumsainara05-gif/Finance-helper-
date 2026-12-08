@@ -2,11 +2,15 @@
 
 **India-first · v0.1 implementation in progress · Private repository**
 
-Finance Helper is a CA-practice workspace for importing supported GST and purchase-register files, reconciling records, reviewing discrepancies, assigning work and maintaining traceable history.
+Finance Helper is an India-first CA-practice workspace prototype. Its current import workflow accepts a documented standard CSV template for development preview; native GST portal export formats still require CA-reviewed schema mapping. The workspace demonstrates reconciliation, discrepancy review, work assignment and reporting.
 
 ## Documentation
 
 Start with the [documentation index](docs/README.md). The `docs/` directory contains the product vision, requirements, v0.1 scope, roadmap, UX/UI system, architecture, data model, API strategy, security/privacy requirements, reconciliation-engine specification, deferred AI strategy, QA/release process, business model, decision log, [implementation baseline](docs/15-implementation-baseline.md) and [CSV preview API contract](docs/16-import-and-reconciliation-preview.md).
+
+## Try the synthetic reconciliation samples
+
+The Reconciliation screen includes downloads for the standard CSV template and two fabricated sample files. The same fixtures are also available in [`samples/gstr2b-demo.csv`](samples/gstr2b-demo.csv) and [`samples/purchase-register-demo.csv`](samples/purchase-register-demo.csv). They demonstrate exact, partial, missing and duplicate-key outcomes. Do not replace them with real taxpayer data.
 
 ## Open the website preview on your phone
 
