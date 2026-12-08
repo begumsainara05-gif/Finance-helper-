@@ -10,6 +10,7 @@ Initial application foundation committed on `feat/v0.1-foundation`. This is an i
 - CSS design tokens and responsive styles; no heavy UI framework.
 - Python + FastAPI for the modular-monolith API; pytest for backend tests.
 - GitHub Actions workflow checks the frontend build and backend tests on pushes and pull requests.
+- A GitHub Codespaces devcontainer installs frontend dependencies and automatically starts a private forwarded preview on port 5173 for phone-based interface review.
 - Backend/database/provider choices remain open pending a deployment and security review. The documented modular-monolith architecture remains authoritative.
 
 ## Current implementation
@@ -24,7 +25,7 @@ Initial application foundation committed on `feat/v0.1-foundation`. This is an i
 All visible client names, GSTIN-like identifiers, invoice references and amounts are fabricated demonstration data. Do not replace these with real taxpayer information in this frontend-only prototype. No authentication, authorization, database, file upload, tax calculation or export is implemented yet.
 
 ## Next implementation sequence
-1. Validate this UI with mobile and desktop viewport testing.
+1. Validate this UI with mobile and desktop viewport testing using the Codespaces preview.
 2. Confirm exact supported GSTR-2B and purchase-register file formats and versions with a CA-reviewed sample corpus.
 3. Define backend runtime, database, object storage, authentication and tenant authorization.
 4. Implement secure upload quarantine, schema validation and staging preview.
