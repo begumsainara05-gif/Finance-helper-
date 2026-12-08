@@ -47,12 +47,12 @@ Requirements: Python 3.12+.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn backend.app.main:app --reload
+FINANCE_HELPER_ENV=development uvicorn backend.app.main:app --reload
 ```
 
 On Windows, activate with `.venv\\Scripts\\activate`. API docs: `http://127.0.0.1:8000/api/docs`; health check: `http://127.0.0.1:8000/api/v1/health`.
 
-The API exposes a health check, bounded standard-CSV validation/preview and a stateless reconciliation preview. The Reconciliation screen is connected to these development endpoints. It has no authentication, tenant isolation, database or durable storage. Preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. Use only the downloadable synthetic samples; do not submit real taxpayer data.
+The API exposes a health check, bounded standard-CSV validation/preview and a stateless reconciliation preview. The Reconciliation screen is connected to these development endpoints. It has no authentication, tenant isolation, database or durable storage. Preview endpoints are disabled by default and run only when `FINANCE_HELPER_ENV=development` is explicitly set. Use only the downloadable synthetic samples; do not submit real taxpayer data.
 
 ## Product guardrails
 
