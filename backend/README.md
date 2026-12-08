@@ -13,7 +13,7 @@ pip install -r requirements.txt
 FINANCE_HELPER_ENV=development uvicorn backend.app.main:app --reload
 ```
 
-On Windows, activate with `.venv\\Scripts\\activate`. API docs are available at `/api/docs`; health check is `/api/v1/health`.
+On Windows, activate with `.venv\\Scripts\\activate`, then set `$env:FINANCE_HELPER_ENV="development"` in PowerShell before starting Uvicorn. API docs are available at `/api/docs`; health check is `/api/v1/health`.
 
 ## Current boundary
 
