@@ -138,10 +138,10 @@ def test_reconciliation_returns_exact_partial_and_missing_categories() -> None:
         "source_row": 3,
     }]
     purchase = [{
-        **gstr2b[0],
+        **gstr2b[1],
         "source_row": 2,
     }, {
-        **gstr2b[1],
+        **gstr2b[2],
         "taxable_value": "550.00",
         "source_row": 3,
     }, {
