@@ -22,6 +22,10 @@ jobs:
           node-version: 22
       - name: Install frontend dependencies
         run: npm install
+      - name: Validate Codespaces preview configuration
+        run: |
+          node -e 'JSON.parse(require("node:fs").readFileSync(".devcontainer/devcontainer.json", "utf8"))'
+          bash -n .devcontainer/start-preview.sh
       - name: Build frontend
         run: npm run build
 
