@@ -20,6 +20,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [14 Decision Log](14-decision-log-and-open-questions.md) | Decisions and unresolved questions |
 | [Official References](REFERENCES.md) | Starting points for domain/legal verification |
 | [15 Implementation Baseline](15-implementation-baseline.md) | Stack decision, current code status and next steps |
+| [16 Import & Reconciliation Preview](16-import-and-reconciliation-preview.md) | Development CSV contract, limits, deterministic rules and safety boundary |
 
 ## Governance
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
