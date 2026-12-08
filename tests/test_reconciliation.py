@@ -296,3 +296,21 @@ def test_reconciliation_rejects_oversized_json_body(monkeypatch) -> None:
     )
 
     assert response.status_code == 413
+
+
+def test_csv_preview_rejects_invalid_dates_and_money_values() -> None:
+    invalid_rows = (
+        VALID_ROW.replace("2026-11-01", "2026-02-30")
+        + VALID_ROW.replace("1000.00", "-1.00")
+        + VALID_ROW.replace("180.00", "180.001")
+    )
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + invalid_rows).encode(),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid_record_count"] == 0
+    assert body["invalid_record_count"] == 3
