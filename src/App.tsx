@@ -114,10 +114,10 @@ function App() {
           {section === "Overview" && <>
             <div className="section-heading"><div><h2>Practice overview</h2><p>A snapshot of your reconciliation operations</p></div><button className="period-select" onClick={() => setPeriod(period === "November 2026" ? "October 2026" : "November 2026")}>{period}<ChevronDown size={15}/></button></div>
             <div className="stats-grid">
-              <Stat title="Total clients" value="24" note="Across your practice" icon={<BriefcaseBusiness size={18}/>} tone="violet"/>
-              <Stat title="Invoices processed" value="1,284" note="+12.8% vs last period" icon={<FileSpreadsheet size={18}/>} tone="blue" trend="up"/>
-              <Stat title="Matched records" value="1,096" note="85.4% match rate" icon={<Check size={18}/>} tone="green"/>
-              <Stat title="Open exceptions" value="38" note="12 need your attention" icon={<Activity size={18}/>} tone="orange" trend="down"/>
+              <Stat title="Total clients" value="24" note="Synthetic demo workspaces" icon={<BriefcaseBusiness size={18}/>} tone="violet"/>
+              <Stat title={liveResult ? "Records in latest run" : "Invoices processed"} value={liveResult ? liveResult.gstr2b_count.toLocaleString("en-IN") + " / " + liveResult.purchase_count.toLocaleString("en-IN") : "1,284"} note={liveResult ? "GSTR-2B / purchase register" : "Illustrative sample figure"} icon={<FileSpreadsheet size={18}/>} tone="blue"/>
+              <Stat title="Exact matches" value={liveResult ? (liveResult.category_counts.exact_match || 0).toLocaleString("en-IN") : "1,096"} note={liveResult ? (liveResult.result_count ? ((liveResult.category_counts.exact_match || 0) / liveResult.result_count * 100).toFixed(1) : "0.0") + "% of classifications" : "Synthetic sample figure"} icon={<Check size={18}/>} tone="green"/>
+              <Stat title="Open exceptions" value={liveResult ? reviewItems.length.toLocaleString("en-IN") : "38"} note={liveResult ? "From latest preview run" : "Synthetic sample figure"} icon={<Activity size={18}/>} tone="orange"/>
             </div>
 
             <div className="content-grid">
@@ -128,7 +128,7 @@ function App() {
               </section>
 
               <section className="panel attention-panel">
-                <div className="panel-heading"><div><h3>Needs attention</h3><p>Items waiting for review</p></div><span className="attention-count">12</span></div>
+                <div className="panel-heading"><div><h3>Needs attention</h3><p>Items waiting for review</p></div><span className="attention-count">{liveResult ? reviewItems.length : 12}</span></div>
                 <div className="attention-list">
                   <div className="attention-item"><div className="attention-symbol amber"><Activity size={16}/></div><div><strong>Value mismatch</strong><span>8 invoices need review</span></div><b>08</b></div>
                   <div className="attention-item"><div className="attention-symbol red"><Clock3 size={16}/></div><div><strong>Missing records</strong><span>3 invoices not found</span></div><b>03</b></div>
@@ -140,7 +140,7 @@ function App() {
 
             <section className="panel exceptions-panel">
               <div className="panel-heading"><div><h3>Recent exceptions</h3><p>Latest discrepancies from your reconciliation runs</p></div><button className="text-action" onClick={() => go("Exceptions")}>See all exceptions <ArrowRight size={14}/></button></div>
-              <div className="table-wrap"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>ISSUE</th><th>AMOUNT</th><th>STATUS</th><th/></tr></thead><tbody>{exceptions.slice(0,3).map(e => <tr key={e.id}><td><strong className="ref-id">{e.id}</strong><small className="sub-cell">{e.invoice}</small></td><td>{e.client}</td><td>{e.issue}</td><td className="amount">{e.amount}</td><td><Status value={e.status}/></td><td><button className="row-more" type="button" disabled aria-label={`More options unavailable for ${e.id}`} title="Actions are not connected in this demo."><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div>
+              <div className="table-wrap"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>ISSUE</th><th>AMOUNT</th><th>STATUS</th><th/></tr></thead><tbody>{reviewItems.slice(0,3).map(e => <tr key={e.id}><td><strong className="ref-id">{e.id}</strong><small className="sub-cell">{e.invoice}</small></td><td>{e.client}</td><td>{e.issue}</td><td className="amount">{e.amount}</td><td><Status value={e.status}/></td><td><button className="row-more" type="button" disabled aria-label={`More options unavailable for ${e.id}`} title="Actions are not connected in this demo."><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div>
             </section>
           </>}
 
@@ -182,7 +182,7 @@ function App() {
             </div>
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
           </div>}
-          {section === "Reports" && <ReportsPanel/>}
+          {section === "Reports" && <ReportsPanel result={liveResult}/>}
           {section === "Team" && <TeamPanel items={reviewItems}/>}
           <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
         </div>
@@ -259,29 +259,49 @@ function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(val
   </div>;
 }
 
-function ReportsPanel() {
+function downloadLatestRunReport(result: ReconciliationResult) {
+  const rows = [
+    ["Finance Helper reconciliation preview workpaper"],
+    ["Rules version", result.rules_version],
+    ["Generated at", new Date().toISOString()],
+    ["GSTR-2B records", result.gstr2b_count],
+    ["Purchase register records", result.purchase_count],
+    ["Total classifications", result.result_count],
+    [],
+    ["Category", "Count"],
+    ...Object.entries(result.category_counts),
+    [],
+    ["Classification", "Supplier GSTIN", "Document type", "Invoice number", "GSTR-2B rows", "Purchase rows", "Differences", "Explanation"],
+    ...result.results.map(item => [item.category,item.match_key.supplier_gstin,item.match_key.document_type,item.match_key.invoice_number,item.gstr2b_rows.join("; "),item.purchase_rows.join("; "),item.differences.map(diff=>diff.field + ": " + diff.gstr2b_value + " / " + diff.purchase_value).join(" | "),item.explanation])
+  ];
+  const csv = rows.map(row=>row.map(value=>{
+    const raw=String(value ?? "");
+    const safe=/^\\s*[=+@-]/.test(raw) ? "'" + raw : raw;
+    return '"' + safe.replace(/"/g,'""') + '"';
+  }).join(",")).join("\\r\\n");
+  const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  const anchor=document.createElement("a");
+  anchor.href=url;
+  anchor.download="finance-helper-latest-reconciliation-workpaper.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function ReportsPanel({result}:{result:ReconciliationResult|null}) {
+  if (!result) return <div className="workflow-page"><section className="panel full-panel"><div className="panel-heading"><div><h3>Practice reports</h3><p>Run a reconciliation to generate a report from actual preview results</p></div><span className="demo-tag-inline">NO RUN YET</span></div><div className="empty-search">No reconciliation report is available yet. Open Reconciliation, upload the two synthetic CSV files and run the preview.</div></section><section className="panel full-panel audit-panel"><div className="panel-heading"><div><h3><ClipboardList size={17}/> Activity & audit</h3><p>Persistent audit logging is not implemented in this prototype.</p></div><span className="demo-tag-inline">NOT CONNECTED</span></div></section></div>;
+  const exact=result.category_counts.exact_match||0;
+  const exceptions=result.result_count-exact;
+  const matchRate=result.result_count ? (exact/result.result_count*100).toFixed(1) : "0.0";
   return <div className="workflow-page">
     <section className="panel full-panel">
-      <div className="panel-heading"><div><h3>Practice reports</h3><p>November 2026 · Synthetic demonstration figures</p></div><button className="button button-primary" onClick={downloadDemoReport}><Download size={16}/> Export CSV</button></div>
+      <div className="panel-heading"><div><h3>Latest reconciliation report</h3><p>Rules {result.rules_version} · generated from the latest in-memory preview</p></div><button className="button button-primary" onClick={()=>downloadLatestRunReport(result)}><Download size={16}/> Export workpaper</button></div>
       <div className="report-metrics">
-        <div className="report-metric"><span>Records reviewed</span><strong>870</strong><small>Across 4 sample clients</small></div>
-        <div className="report-metric"><span>Matched records</span><strong>780</strong><small>89.7% of sample records</small></div>
-        <div className="report-metric"><span>Open differences</span><strong>90</strong><small>Require professional review</small></div>
+        <div className="report-metric"><span>Classifications</span><strong>{result.result_count.toLocaleString("en-IN")}</strong><small>Across both uploaded files</small></div>
+        <div className="report-metric"><span>Exact matches</span><strong>{exact.toLocaleString("en-IN")}</strong><small>{matchRate}% of classifications</small></div>
+        <div className="report-metric"><span>Review required</span><strong>{exceptions.toLocaleString("en-IN")}</strong><small>Not an ITC eligibility decision</small></div>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>RECORDS</th><th>MATCHED</th><th>EXCEPTIONS</th><th>MATCH RATE</th></tr></thead><tbody>
-        <tr><td>Aarav Industries Pvt. Ltd.</td><td>248</td><td>228</td><td>20</td><td>91.9%</td></tr>
-        <tr><td>Northstar Traders</td><td>186</td><td>181</td><td>5</td><td>97.3%</td></tr>
-        <tr><td>Mehta Retail Group</td><td>312</td><td>253</td><td>59</td><td>81.1%</td></tr>
-        <tr><td>Bluepeak Technologies</td><td>124</td><td>118</td><td>6</td><td>95.2%</td></tr>
-      </tbody></table></div>
-    </section>
-    <section className="panel full-panel audit-panel">
-      <div className="panel-heading"><div><h3><ClipboardList size={17}/> Activity & audit preview</h3><p>Illustrative events only — not a persisted or tamper-proof audit log</p></div><span className="demo-tag-inline">SAMPLE DATA</span></div>
-      <div className="audit-list">
-        <div className="audit-row"><span className="audit-dot"/><div><strong>Reconciliation run marked ready for review</strong><small>RUN-0024 · Aarav Industries · 08 Dec 2026, 10:42 AM</small></div></div>
-        <div className="audit-row"><span className="audit-dot"/><div><strong>Exception EX-2048 added to review queue</strong><small>Taxable value differs · 08 Dec 2026, 10:31 AM</small></div></div>
-        <div className="audit-row"><span className="audit-dot"/><div><strong>Sample purchase register loaded</strong><small>Northstar Traders · 08 Dec 2026, 09:55 AM</small></div></div>
-      </div>
+      <div className="table-wrap"><table><thead><tr><th>CLASSIFICATION</th><th>COUNT</th></tr></thead><tbody>{Object.entries(result.category_counts).map(([category,count])=><tr key={category}><td>{category.replaceAll("_"," ")}</td><td>{count.toLocaleString("en-IN")}</td></tr>)}</tbody></table></div>
+      <p className="settings-preview-note">{result.disclaimer} The report is held in browser memory only and disappears when the page is refreshed.</p>
     </section>
   </div>;
 }
