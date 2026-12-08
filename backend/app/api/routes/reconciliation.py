@@ -40,8 +40,8 @@ REQUIRED_COLUMNS = [
 
 
 class ReconciliationRequest(BaseModel):
-    gstr2b_records: list[InvoiceRecord] = Field(max_length=MAX_ROWS)
-    purchase_records: list[InvoiceRecord] = Field(max_length=MAX_ROWS)
+    gstr2b_records: list[InvoiceRecord] = Field(min_length=1, max_length=MAX_ROWS)
+    purchase_records: list[InvoiceRecord] = Field(min_length=1, max_length=MAX_ROWS)
 
 
 def _ensure_development_preview() -> None:
@@ -117,9 +117,15 @@ def _parse_csv(content: bytes) -> tuple[list[dict], list[dict]]:
                 }
                 validated = InvoiceRecord.model_validate(parsed)
                 valid_rows.append(validated.model_dump(mode="json"))
-            except (ValueError, ValidationError) as exc:
-                message = str(exc)
+            except ValidationError as exc:
+                issues = exc.errors(include_url=False, include_context=False, include_input=False)
+                message = "; ".join(
+                    f"{'.'.join(str(part) for part in issue.get('loc', []))}: {issue.get('msg', 'Invalid value')}"
+                    for issue in issues
+                )
                 errors.append({"row": row_number, "message": message[:300]})
+            except ValueError as exc:
+                errors.append({"row": row_number, "message": str(exc)[:300]})
     except csv.Error as exc:
         raise HTTPException(status_code=422, detail="CSV structure is malformed.") from exc
 
@@ -170,6 +176,6 @@ async def preview_reconciliation(request: Request) -> dict:
         decoded = json.loads(raw_body)
         payload = ReconciliationRequest.model_validate(decoded)
     except (json.JSONDecodeError, ValidationError) as exc:
-        detail = exc.errors(include_url=False) if isinstance(exc, ValidationError) else "Request body must be valid JSON."
+        detail = exc.errors(include_url=False, include_context=False, include_input=False) if isinstance(exc, ValidationError) else "Request body must be valid JSON."
         raise HTTPException(status_code=422, detail=detail) from exc
     return reconcile_records(payload.gstr2b_records, payload.purchase_records)
