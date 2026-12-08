@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
@@ -210,3 +212,40 @@ def test_reconciliation_rejects_invalid_gstin() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_synthetic_sample_files_reconcile_all_expected_categories() -> None:
+    sample_dir = Path("samples")
+    left = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(sample_dir / "gstr2b-demo.csv").read_bytes(),
+        headers=HEADERS,
+    )
+    right = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=purchase_register",
+        content=(sample_dir / "purchase-register-demo.csv").read_bytes(),
+        headers=HEADERS,
+    )
+
+    assert left.status_code == 200
+    assert right.status_code == 200
+    assert left.json()["invalid_record_count"] == 0
+    assert right.json()["invalid_record_count"] == 0
+
+    result = client.post(
+        "/api/v1/reconciliation/preview",
+        json={
+            "gstr2b_records": left.json()["records"],
+            "purchase_records": right.json()["records"],
+        },
+    )
+
+    assert result.status_code == 200
+    counts = result.json()["category_counts"]
+    assert counts == {
+        "duplicate_candidate": 1,
+        "exact_match": 1,
+        "missing_in_gstr2b": 1,
+        "missing_in_purchase_register": 1,
+        "partial_match": 1,
+    }
