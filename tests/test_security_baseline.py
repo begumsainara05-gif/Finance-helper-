@@ -5,6 +5,15 @@ from backend.app.main import app
 
 client = TestClient(app)
 
+CSV_HEADER = (
+    "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,"
+    "taxable_value,igst,cgst,sgst,cess\n"
+)
+VALID_ROW = (
+    "18AABCA1234F1Z5,18AACCN5678G1Z2,invoice,INV-001,2026-11-01,"
+    "1000.00,180.00,0.00,0.00,0.00\n"
+)
+
 
 def test_baseline_security_headers_are_present_on_successful_responses() -> None:
     response = client.get("/api/v1/health")
@@ -37,7 +46,7 @@ def test_interactive_api_documentation_is_not_exposed_in_default_environment() -
 def test_csv_preview_rejects_invalid_utf8() -> None:
     response = client.post(
         "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
-        content=b"\\xff",
+        content=b"\xff",
         headers={"content-type": "text/csv"},
     )
 
@@ -48,7 +57,7 @@ def test_csv_preview_rejects_invalid_utf8() -> None:
 def test_csv_preview_rejects_null_bytes() -> None:
     response = client.post(
         "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
-        content=(CSV_HEADER + VALID_ROW).encode() + b"\\x00",
+        content=(CSV_HEADER + VALID_ROW).encode() + b"\x00",
         headers={"content-type": "text/csv"},
     )
 
@@ -72,7 +81,7 @@ def test_csv_preview_rejects_duplicate_headers() -> None:
 
 
 def test_csv_preview_reports_rows_with_extra_values() -> None:
-    extra_value_row = VALID_ROW.rstrip("\\n") + ",unexpected\\n"
+    extra_value_row = VALID_ROW.rstrip("\n") + ",unexpected\n"
     response = client.post(
         "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
         content=(CSV_HEADER + extra_value_row).encode(),
