@@ -6,11 +6,7 @@ Finance Helper is planned as a CA-practice workspace for importing supported GST
 
 ## Documentation
 
-The complete product and engineering documentation pack is stored in:
-
-- [CA Reconciliation Documentation Pack v0.1](docs/CA_Reconciliation_Documentation_Pack_v0.1.zip)
-
-The archive contains the product vision, PRD, v0.1 MVP scope, master roadmap, UX/UI system, system architecture, data model, API/integration strategy, security/privacy requirements, reconciliation-engine specification, AI/automation strategy, QA/release process, go-to-market strategy, decision log and official reference links.
+Start with the [documentation index](docs/README.md). The `docs/` directory contains the product vision, PRD, v0.1 scope, master roadmap, UX/UI system, architecture, data model, API/integration strategy, security/privacy requirements, reconciliation-engine specification, AI/automation strategy, QA/release process, go-to-market strategy, decision log and official references.
 
 ## Product guardrails
 
