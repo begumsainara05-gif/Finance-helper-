@@ -69,7 +69,9 @@ async def _read_bounded_body(request: Request, max_bytes: int, detail: str) -> b
 
 
 def _parse_money(value: str, row_number: int, column: str) -> Decimal:
-    normalized = value.strip() or "0"
+    normalized = value.strip()
+    if not normalized:
+        raise ValueError(f"Row {row_number}: {column} is required; use 0 for a zero amount.")
     if not MONEY_PATTERN.fullmatch(normalized):
         raise ValueError(f"Row {row_number}: {column} must be a plain decimal with at most 2 decimal places.")
     if len(normalized.replace(".", "")) > 14:
