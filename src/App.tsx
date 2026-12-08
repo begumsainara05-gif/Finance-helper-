@@ -53,6 +53,9 @@ function App() {
           : item.category === "missing_in_purchase_register" ? "Missing in purchase register"
           : "Missing in GSTR-2B",
         amount: "—",
+        detail: item.differences.length
+          ? item.differences.map(diff => diff.field + ": GSTR-2B " + diff.gstr2b_value + " / Purchase " + diff.purchase_value).join("; ")
+          : item.explanation,
         status: item.category === "partial_match" || item.category === "duplicate_candidate" ? "Needs review" : "Open",
         tone: item.category === "partial_match" || item.category === "duplicate_candidate" ? "amber" : "red"
       }))
@@ -217,7 +220,7 @@ function downloadDemoReport() {
 }
 
 
-type ExceptionItem = { id: string; client: string; invoice: string; issue: string; amount: string; status: string; tone: string };
+type ExceptionItem = { id: string; client: string; invoice: string; issue: string; amount: string; status: string; tone: string; detail?: string };
 
 function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(value:string)=>void;items:ExceptionItem[]}) {
   const [statuses,setStatuses] = useState<Record<string,string>>({});
@@ -241,7 +244,7 @@ function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(val
           <div className="detail-kicker">EXCEPTION DETAIL</div>
           <h3>{current.id}</h3><p>{current.client}</p>
           <div className="detail-fact"><span>Invoice reference</span><strong>{current.invoice}</strong></div>
-          <div className="detail-fact"><span>Issue detected</span><strong>{current.issue}</strong></div>
+          <div className="detail-fact"><span>Issue detected</span><strong>{current.issue}</strong></div>{current.detail && <div className="detail-fact"><span>Comparison detail</span><strong>{current.detail}</strong></div>}
           <div className="detail-fact"><span>Illustrative amount</span><strong>{current.amount}</strong></div>
           <label className="detail-label" htmlFor="exception-status">Review status</label>
           <select id="exception-status" value={statuses[current.id]||current.status} onChange={event=>setStatuses(existing=>({...existing,[current.id]:event.target.value}))}><option>Open</option><option>Needs review</option><option>Assigned</option><option>Resolved</option></select>
