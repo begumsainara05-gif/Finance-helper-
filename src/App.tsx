@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ReconciliationWorkspace } from "./components/ReconciliationWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
@@ -127,7 +128,7 @@ function App() {
 
           {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch}/> }
 
-          {section === "Reconciliation" && <section className="panel full-panel"><div className="panel-heading"><div><h3>Reconciliation runs</h3><p>Run history for your demo client workspaces</p></div><button className="button button-primary" onClick={()=>alert("File import and reconciliation processing will be implemented after supported input schemas are confirmed.")}><Plus size={16}/> New run</button></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Aarav Industries</strong><span>GSTR-2B + Purchase Register · Run #RUN-0024</span><div className="run-progress"><i/></div><small>248 records · 228 matched · 20 exceptions</small></div><Status value="In review"/></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Northstar Traders</strong><span>GSTR-2B + Purchase Register · Run #RUN-0023</span><div className="run-progress complete"><i/></div><small>186 records · 181 matched · 5 exceptions</small></div><Status value="Completed"/></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Mehta Retail Group</strong><span>GSTR-2B + Purchase Register · Run #RUN-0022</span><div className="run-progress warn"><i/></div><small>312 records · 253 matched · 59 exceptions</small></div><Status value="Needs attention"/></div></section>}
+          {section === "Reconciliation" && <ReconciliationWorkspace/>}
 
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
