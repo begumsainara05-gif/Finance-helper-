@@ -125,7 +125,7 @@ function App() {
 
           {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" onClick={() => alert("Client creation will be connected to the backend in a later implementation step.")}><Plus size={16}/> Add client</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><button className="filter-button"><Filter size={15}/> Filter</button></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>c.name.toLowerCase().includes(search.toLowerCase())||c.gstin.toLowerCase().includes(search.toLowerCase())).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}</tbody></table></div></section>}
 
-          {section === "Exceptions" && <section className="panel full-panel"><div className="panel-heading"><div><h3>Exception queue</h3><p>Sample discrepancies for review — no tax conclusions are made</p></div><button className="filter-button"><Filter size={15}/> Filters</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search reference, client or invoice"/></div></div><div className="table-wrap"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>ISSUE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>{exceptions.filter(e=>(e.id+e.client+e.invoice+e.issue).toLowerCase().includes(search.toLowerCase())).map(e=><tr key={e.id}><td><strong className="ref-id">{e.id}</strong><small className="sub-cell">{e.invoice}</small></td><td>{e.client}</td><td>{e.issue}</td><td className="amount">{e.amount}</td><td><Status value={e.status}/></td></tr>)}</tbody></table></div></section>}
+          {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch}/> }
 
           {section === "Reconciliation" && <section className="panel full-panel"><div className="panel-heading"><div><h3>Reconciliation runs</h3><p>Run history for your demo client workspaces</p></div><button className="button button-primary" onClick={()=>alert("File import and reconciliation processing will be implemented after supported input schemas are confirmed.")}><Plus size={16}/> New run</button></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Aarav Industries</strong><span>GSTR-2B + Purchase Register · Run #RUN-0024</span><div className="run-progress"><i/></div><small>248 records · 228 matched · 20 exceptions</small></div><Status value="In review"/></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Northstar Traders</strong><span>GSTR-2B + Purchase Register · Run #RUN-0023</span><div className="run-progress complete"><i/></div><small>186 records · 181 matched · 5 exceptions</small></div><Status value="Completed"/></div><div className="run-card"><div className="run-icon"><FileSpreadsheet size={20}/></div><div className="run-main"><strong>November 2026 · Mehta Retail Group</strong><span>GSTR-2B + Purchase Register · Run #RUN-0022</span><div className="run-progress warn"><i/></div><small>312 records · 253 matched · 59 exceptions</small></div><Status value="Needs attention"/></div></section>}
 
@@ -196,6 +196,44 @@ function downloadDemoReport() {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+
+function ExceptionWorkspace({search,onSearch}:{search:string;onSearch:(value:string)=>void}) {
+  const [statuses,setStatuses] = useState<Record<string,string>>({});
+  const [notes,setNotes] = useState<Record<string,string[]>>({});
+  const [draft,setDraft] = useState("");
+  const [selected,setSelected] = useState(exceptions[0].id);
+  const visible = exceptions.filter(item=>(item.id+item.client+item.invoice+item.issue).toLowerCase().includes(search.toLowerCase()));
+  const current = exceptions.find(item=>item.id===selected) || visible[0];
+  const addNote = () => {
+    if (!draft.trim() || !current) return;
+    setNotes(existing=>({...existing,[current.id]:[...(existing[current.id]||[]),draft.trim()]}));
+    setDraft("");
+  };
+  return <div className="exception-workspace">
+    <section className="panel full-panel">
+      <div className="panel-heading"><div><h3>Exception queue</h3><p>Review sample discrepancies — this is not a tax eligibility decision</p></div><span className="demo-tag-inline">DEMO DATA</span></div>
+      <div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={event=>onSearch(event.target.value)} placeholder="Search reference, client or invoice"/></div></div>
+      <div className="exception-review-grid">
+        <div className="exception-list">{visible.map(item=><button type="button" key={item.id} className={`exception-select-row ${selected===item.id?"selected":""}`} onClick={()=>setSelected(item.id)}><div><strong>{item.id}</strong><small>{item.client} · {item.invoice}</small><span>{item.issue}</span></div><Status value={statuses[item.id]||item.status}/></button>)}{visible.length===0&&<p className="empty-search">No sample exceptions match this search.</p>}</div>
+        {current&&<div className="exception-detail">
+          <div className="detail-kicker">EXCEPTION DETAIL</div>
+          <h3>{current.id}</h3><p>{current.client}</p>
+          <div className="detail-fact"><span>Invoice reference</span><strong>{current.invoice}</strong></div>
+          <div className="detail-fact"><span>Issue detected</span><strong>{current.issue}</strong></div>
+          <div className="detail-fact"><span>Illustrative amount</span><strong>{current.amount}</strong></div>
+          <label className="detail-label" htmlFor="exception-status">Review status</label>
+          <select id="exception-status" value={statuses[current.id]||current.status} onChange={event=>setStatuses(existing=>({...existing,[current.id]:event.target.value}))}><option>Open</option><option>Needs review</option><option>Assigned</option><option>Resolved</option></select>
+          <div className="notes-heading">Review notes <span>{(notes[current.id]||[]).length}</span></div>
+          {(notes[current.id]||[]).map((note,index)=><div className="review-note" key={index}>{note}<small>Added in this demo session</small></div>)}
+          <textarea value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Add a review note…" rows={3}/>
+          <button className="button button-primary add-note-button" type="button" onClick={addNote} disabled={!draft.trim()}>Add note</button>
+          <p className="settings-preview-note">Status changes and notes are temporary browser state. They are not saved to a server or recorded in a durable audit log.</p>
+        </div>}
+      </div>
+    </section>
+  </div>;
 }
 
 function ReportsPanel() {
