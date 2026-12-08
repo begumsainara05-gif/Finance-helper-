@@ -148,7 +148,7 @@ function App() {
 
           {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch} items={reviewItems}/> }
 
-          {section === "Reconciliation" && <ReconciliationWorkspace onResult={setLiveResult}/>}
+          <div className={section === "Reconciliation" ? "active-workspace" : "hidden-workspace"}><ReconciliationWorkspace onResult={setLiveResult}/></div>
 
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
