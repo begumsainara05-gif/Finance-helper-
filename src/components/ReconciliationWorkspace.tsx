@@ -1,0 +1,174 @@
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload, Download, Play, ShieldAlert } from "lucide-react";
+
+type SourceType = "gstr2b" | "purchase_register";
+type InvoiceRecord = {
+  supplier_gstin: string;
+  recipient_gstin: string;
+  document_type: "invoice" | "credit_note" | "debit_note";
+  invoice_number: string;
+  invoice_date: string;
+  taxable_value: string;
+  igst: string;
+  cgst: string;
+  sgst: string;
+  cess: string;
+  source_row: number;
+};
+type ImportPreview = {
+  source_type: SourceType;
+  file_sha256: string;
+  valid_record_count: number;
+  invalid_record_count: number;
+  records: InvoiceRecord[];
+  errors: { row: number; message: string }[];
+  errors_truncated: boolean;
+  persisted: false;
+};
+type MatchResult = {
+  category: string;
+  match_key: { supplier_gstin: string; document_type: string; invoice_number: string };
+  gstr2b_rows: number[];
+  purchase_rows: number[];
+  differences: { field: string; gstr2b_value: string; purchase_value: string }[];
+  explanation: string;
+};
+type ReconciliationResult = {
+  rules_version: string;
+  gstr2b_count: number;
+  purchase_count: number;
+  result_count: number;
+  category_counts: Record<string, number>;
+  results: MatchResult[];
+  disclaimer: string;
+};
+
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+
+function errorMessage(payload: any): string {
+  if (typeof payload?.detail === "string") return payload.detail;
+  if (Array.isArray(payload?.detail)) return payload.detail.map((item: any) => item.msg || "Invalid request").join("; ");
+  if (payload?.detail?.message) return payload.detail.message;
+  return "The preview request could not be completed.";
+}
+
+function downloadTemplate() {
+  const content = [
+    "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,taxable_value,igst,cgst,sgst,cess",
+    "18AABCA1234F1Z5,18AACCN5678G1Z2,invoice,INV-001,2026-11-01,1000.00,180.00,0.00,0.00,0.00"
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "finance-helper-standard-template.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function uploadPreview(file: File, sourceType: SourceType): Promise<ImportPreview> {
+  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} exceeds the 4 MiB file limit.`);
+  const response = await fetch(`/api/v1/reconciliation/imports/preview?source_type=${sourceType}`, {
+    method: "POST",
+    headers: { "Content-Type": "text/csv" },
+    body: file
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(errorMessage(payload));
+  return payload as ImportPreview;
+}
+
+function FilePicker({label,description,file,onChange,preview}:{label:string;description:string;file:File|null;onChange:(file:File|null)=>void;preview:ImportPreview|null}) {
+  return <label className="import-file-card">
+    <span className="import-file-icon"><FileSpreadsheet size={19}/></span>
+    <span className="import-file-copy"><strong>{label}</strong><small>{description}</small><b>{file ? file.name : "Choose a CSV file"}</b></span>
+    <span className="import-file-action"><Upload size={15}/>{file ? "Change" : "Browse"}</span>
+    <input type="file" accept=".csv,text/csv" onChange={event=>onChange(event.target.files?.[0] ?? null)}/>
+    {preview && <span className="import-file-count"><CheckCircle2 size={14}/> {preview.valid_record_count} valid rows · {preview.invalid_record_count} errors</span>}
+  </label>;
+}
+
+export function ReconciliationWorkspace() {
+  const [gstrFile,setGstrFile] = useState<File|null>(null);
+  const [purchaseFile,setPurchaseFile] = useState<File|null>(null);
+  const [gstrPreview,setGstrPreview] = useState<ImportPreview|null>(null);
+  const [purchasePreview,setPurchasePreview] = useState<ImportPreview|null>(null);
+  const [result,setResult] = useState<ReconciliationResult|null>(null);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+
+  const runPreview = async () => {
+    if (!gstrFile || !purchaseFile) return;
+    setBusy(true);
+    setError("");
+    setResult(null);
+    setGstrPreview(null);
+    setPurchasePreview(null);
+    try {
+      const [left,right] = await Promise.all([
+        uploadPreview(gstrFile,"gstr2b"),
+        uploadPreview(purchaseFile,"purchase_register")
+      ]);
+      setGstrPreview(left);
+      setPurchasePreview(right);
+      if (left.invalid_record_count || right.invalid_record_count) {
+        throw new Error("Some rows failed validation. Correct the CSV errors and upload both files again before reconciling.");
+      }
+      if (!left.records.length || !right.records.length) {
+        throw new Error("Both files must contain at least one valid data row.");
+      }
+      const response = await fetch("/api/v1/reconciliation/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gstr2b_records: left.records, purchase_records: right.records })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(errorMessage(payload));
+      setResult(payload as ReconciliationResult);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Something went wrong while preparing the preview.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = () => {
+    setGstrFile(null);
+    setPurchaseFile(null);
+    setGstrPreview(null);
+    setPurchasePreview(null);
+    setResult(null);
+    setError("");
+  };
+
+  return <div className="import-workspace">
+    <section className="panel full-panel import-panel">
+      <div className="panel-heading"><div><h3>Start a reconciliation</h3><p>Upload two files using the Finance Helper standard CSV format</p></div><button className="text-action" type="button" onClick={downloadTemplate}><Download size={15}/> Download template</button></div>
+      <div className="import-safety-note"><ShieldAlert size={17}/><span><strong>Development preview only.</strong> Use synthetic test data, never real taxpayer files. No files or records are saved; authentication and tenant isolation are not implemented.</span></div>
+      <div className="import-file-grid">
+        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setResult(null);setError("");}} preview={gstrPreview}/>
+        <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setPurchasePreview(null);setResult(null);setError("");}} preview={purchasePreview}/>
+      </div>
+      <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || busy}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={busy}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
+      {error && <div className="import-error"><AlertCircle size={16}/><span>{error}</span></div>}
+      {(gstrPreview || purchasePreview) && <div className="import-validation-grid">
+        {[{title:"GSTR-2B validation",preview:gstrPreview},{title:"Purchase register validation",preview:purchasePreview}].map(item=>item.preview&&<div className="validation-card" key={item.title}><strong>{item.title}</strong><span>{item.preview.valid_record_count} valid · {item.preview.invalid_record_count} invalid</span><small>SHA-256: {item.preview.file_sha256.slice(0,18)}…</small>{item.preview.errors.slice(0,4).map(issue=><p key={issue.row}>Row {issue.row}: {issue.message}</p>)}</div>)}
+      </div>}
+    </section>
+    {result && <section className="panel full-panel results-panel">
+      <div className="panel-heading"><div><h3>Reconciliation preview</h3><p>Rules {result.rules_version} · {result.gstr2b_count.toLocaleString()} GSTR-2B rows compared with {result.purchase_count.toLocaleString()} purchase rows</p></div><span className="demo-tag-inline">NOT SAVED</span></div>
+      <div className="result-count-grid">
+        {[
+          ["Exact matches",result.category_counts.exact_match || 0,"exact_match"],
+          ["Field differences",result.category_counts.partial_match || 0,"partial_match"],
+          ["Duplicate candidates",result.category_counts.duplicate_candidate || 0,"duplicate_candidate"],
+          ["Missing in purchase",result.category_counts.missing_in_purchase_register || 0,"missing_in_purchase_register"],
+          ["Missing in GSTR-2B",result.category_counts.missing_in_gstr2b || 0,"missing_in_gstr2b"]
+        ].map(([label,count,key])=><div className={`result-count-card ${key}`} key={String(key)}><span>{label}</span><strong>{Number(count).toLocaleString()}</strong></div>)}
+      </div>
+      <div className="table-wrap"><table className="result-table"><thead><tr><th>CLASSIFICATION</th><th>SUPPLIER GSTIN</th><th>DOCUMENT</th><th>GSTR-2B ROW</th><th>PURCHASE ROW</th><th>DETAIL</th></tr></thead><tbody>
+        {result.results.map((item,index)=><tr key={`${item.match_key.invoice_number}-${index}`}><td><span className={`result-category ${item.category}`}>{item.category.replaceAll("_"," ")}</span></td><td>{item.match_key.supplier_gstin}</td><td>{item.match_key.invoice_number}</td><td>{item.gstr2b_rows.join(", ") || "—"}</td><td>{item.purchase_rows.join(", ") || "—"}</td><td>{item.differences.length ? item.differences.map(diff=>`${diff.field}: ${diff.gstr2b_value} → ${diff.purchase_value}`).join("; ") : item.explanation}</td></tr>)}
+      </tbody></table></div>
+      <p className="reconciliation-disclaimer">{result.disclaimer} Identical keys are not proof of ITC eligibility. All classifications require professional review.</p>
+    </section>}
+  </div>;
+}
