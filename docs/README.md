@@ -21,6 +21,8 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [Official References](REFERENCES.md) | Starting points for domain/legal verification |
 | [15 Implementation Baseline](15-implementation-baseline.md) | Stack decision, current code status and next steps |
 | [16 Import & Reconciliation Preview](16-import-and-reconciliation-preview.md) | Development CSV contract, limits, deterministic rules and safety boundary |
+| [17 Auth & Database ADR](17-auth-database-architecture-decision.md) | Provider comparison, provisional Postgres direction and tenant-isolation invariants |
+| [18 Interaction Quality Gates](18-interaction-quality-gates.md) | Functional-control inventory, UI test expectations and current audit findings |
 
 ## Governance
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
