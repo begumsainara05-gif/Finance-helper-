@@ -1,6 +1,11 @@
+import asyncio
 from pathlib import Path
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+
+from backend.app.api.routes.reconciliation import _read_bounded_body
 
 from backend.app.main import app
 
@@ -316,3 +321,39 @@ def test_csv_preview_rejects_invalid_dates_and_money_values() -> None:
     body = response.json()
     assert body["valid_record_count"] == 0
     assert body["invalid_record_count"] == 5
+
+
+def test_bounded_body_reader_stops_consuming_chunks_after_limit() -> None:
+    class ChunkedRequest:
+        def __init__(self, chunks: list[bytes]) -> None:
+            self.chunks = chunks
+            self.read_count = 0
+
+        async def stream(self):
+            for chunk in self.chunks:
+                self.read_count += 1
+                yield chunk
+
+    request = ChunkedRequest([b"abc", b"def", b"must-not-be-read"])
+
+    async def read() -> bytes:
+        return await _read_bounded_body(request, 5, "body too large")
+
+    with pytest.raises(HTTPException) as raised:
+        asyncio.run(read())
+
+    assert raised.value.status_code == 413
+    assert raised.value.detail == "body too large"
+    assert request.read_count == 2
+
+
+def test_bounded_body_reader_returns_complete_body_within_limit() -> None:
+    class ChunkedRequest:
+        async def stream(self):
+            yield b"abc"
+            yield b"def"
+
+    async def read() -> bytes:
+        return await _read_bounded_body(ChunkedRequest(), 6, "body too large")
+
+    assert asyncio.run(read()) == b"abcdef"
