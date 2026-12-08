@@ -165,7 +165,7 @@ def test_reconciliation_returns_exact_partial_and_missing_categories() -> None:
         "missing_in_gstr2b",
     ]
     assert body["rules_version"] == "conservative-key-match-v0.1"
-    assert body["results"][1]["differences"][0]["field"] == "taxable_value"
+    assert body["results"][2]["differences"][0]["field"] == "taxable_value"
 
 
 def test_reconciliation_flags_duplicate_keys_for_manual_review() -> None:
