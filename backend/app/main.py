@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -15,7 +17,7 @@ app = FastAPI(
 # Development origins only. Set an explicit comma-separated allowlist per environment.
 cors_origins = [
     origin.strip()
-    for origin in __import__("os").getenv(
+    for origin in os.getenv(
         "FINANCE_HELPER_CORS_ORIGINS",
         "http://localhost:5173,http://127.0.0.1:5173",
     ).split(",")
