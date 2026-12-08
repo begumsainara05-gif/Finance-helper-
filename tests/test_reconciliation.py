@@ -189,7 +189,7 @@ def test_reconciliation_rejects_wrong_content_type() -> None:
 def test_reconciliation_rejects_invalid_utf8_json() -> None:
     response = client.post(
         "/api/v1/reconciliation/preview",
-        content=b"\\xff",
+        content=b"\xff",
         headers={"content-type": "application/json"},
     )
 
