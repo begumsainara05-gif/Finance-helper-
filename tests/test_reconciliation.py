@@ -1,0 +1,200 @@
+from fastapi.testclient import TestClient
+
+from backend.app.main import app
+
+client = TestClient(app)
+
+HEADERS = {
+    "content-type": "text/csv",
+}
+
+CSV_HEADER = (
+    "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,"
+    "taxable_value,igst,cgst,sgst,cess\n"
+)
+
+VALID_ROW = (
+    "18AABCA1234F1Z5,18AACCN5678G1Z2,invoice,INV-001,2026-11-01,"
+    "1000.00,180.00,0.00,0.00,0.00\n"
+)
+
+
+def test_csv_preview_validates_and_does_not_persist() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + VALID_ROW).encode(),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source_type"] == "gstr2b"
+    assert body["valid_record_count"] == 1
+    assert body["invalid_record_count"] == 0
+    assert body["persisted"] is False
+    assert body["preview"][0]["invoice_number"] == "INV-001"
+    assert len(body["file_sha256"]) == 64
+
+
+def test_csv_preview_reports_invalid_rows_without_silently_accepting_them() -> None:
+    bad_row = (
+        "NOT-A-GSTIN,18AACCN5678G1Z2,invoice,INV-002,2026-11-01,"
+        "1000.00,180.00,0.00,0.00,0.00\n"
+    )
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=purchase_register",
+        content=(CSV_HEADER + VALID_ROW + bad_row).encode(),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid_record_count"] == 1
+    assert body["invalid_record_count"] == 1
+    assert body["errors"][0]["row"] == 3
+
+
+def test_csv_preview_rejects_unexpected_columns() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=b"invoice_number,unknown_column\nINV-1,x\n",
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 422
+    assert "unexpected" in response.json()["detail"]
+
+
+def test_csv_preview_rejects_wrong_content_type() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=b"abc",
+        headers={"content-type": "application/octet-stream"},
+    )
+
+    assert response.status_code == 415
+
+
+def test_csv_preview_rejects_oversized_payload(monkeypatch) -> None:
+    from backend.app.api.routes import reconciliation
+
+    monkeypatch.setattr(reconciliation, "MAX_FILE_BYTES", 10)
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=b"x" * 11,
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 413
+
+
+def test_preview_imports_are_disabled_in_production(monkeypatch) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + VALID_ROW).encode(),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 503
+
+
+def test_reconciliation_returns_exact_partial_and_missing_categories() -> None:
+    gstr2b = [{
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-001",
+        "invoice_date": "2026-11-01",
+        "taxable_value": "1000.00",
+        "igst": "180.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "source_row": 2,
+    }, {
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-002",
+        "invoice_date": "2026-11-02",
+        "taxable_value": "500.00",
+        "igst": "90.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "source_row": 3,
+    }]
+    purchase = [{
+        **gstr2b[0],
+        "source_row": 2,
+    }, {
+        **gstr2b[1],
+        "taxable_value": "550.00",
+        "source_row": 3,
+    }, {
+        **gstr2b[0],
+        "invoice_number": "INV-003",
+        "source_row": 4,
+    }]
+
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        json={"gstr2b_records": gstr2b, "purchase_records": purchase},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    categories = [item["category"] for item in body["results"]]
+    assert categories == [
+        "exact_match",
+        "partial_match",
+        "missing_in_purchase_register",
+        "missing_in_gstr2b",
+    ]
+    assert body["rules_version"] == "conservative-key-match-v0.1"
+    assert body["results"][1]["differences"][0]["field"] == "taxable_value"
+
+
+def test_reconciliation_flags_duplicate_keys_for_manual_review() -> None:
+    record = {
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-001",
+        "invoice_date": "2026-11-01",
+        "taxable_value": "1000.00",
+        "igst": "180.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "source_row": 2,
+    }
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        json={
+            "gstr2b_records": [record, {**record, "source_row": 3}],
+            "purchase_records": [record],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["results"][0]["category"] == "duplicate_candidate"
+
+
+def test_reconciliation_rejects_invalid_gstin() -> None:
+    record = {
+        "supplier_gstin": "INVALID",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-001",
+        "invoice_date": "2026-11-01",
+        "taxable_value": "1000.00",
+        "source_row": 2,
+    }
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        json={"gstr2b_records": [record], "purchase_records": []},
+    )
+
+    assert response.status_code == 422
