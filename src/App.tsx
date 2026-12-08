@@ -44,7 +44,7 @@ function App() {
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${compactDensity ? "compact-density" : ""}`}>
       {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
       <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
