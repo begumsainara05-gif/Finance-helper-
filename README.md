@@ -21,6 +21,8 @@ The easiest way to view the current interface is GitHub Codespaces. The reposito
 3. The website preview should open automatically when port 5173 is ready. If it does not, open the **Ports** tab, find **5173 — Finance Helper website**, and tap its open-in-browser icon.
 4. Keep the Codespace running while viewing the preview. Stop it from the Codespaces menu when finished to avoid using its free usage allowance unnecessarily.
 
+If you already created a Codespace before the Python API was added, rebuild its container once from the Command Palette using **Codespaces: Rebuild Container**. This installs the Python feature and backend dependencies before the preview starts.
+
 This is a development preview with fabricated data, not a public production deployment.
 
 ## Run the frontend locally
