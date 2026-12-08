@@ -90,7 +90,7 @@ function App() {
             <div className="welcome-actions"><button className="button button-secondary" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button><button className="button button-primary" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button></div>
           </div>
 
-          {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>All figures and client records are synthetic sample data. No real taxpayer information is used.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
+          {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
 
           {section === "Overview" && <>
             <div className="section-heading"><div><h2>Practice overview</h2><p>A snapshot of your reconciliation operations</p></div><button className="period-select" onClick={() => setPeriod(period === "November 2026" ? "October 2026" : "November 2026")}>{period}<ChevronDown size={15}/></button></div>
