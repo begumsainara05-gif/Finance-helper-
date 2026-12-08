@@ -237,6 +237,8 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 .import-file-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
 .import-file-card { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 112px; padding: 17px; border: 1px dashed #d8cbb8; border-radius: 13px; background: #fcfbf9; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
 .import-file-card:hover { border-color: #b89451; background: #faf7f0; }
+.import-file-card.is-disabled { cursor: not-allowed; opacity: .62; }
+.import-file-card.is-disabled:hover { border-color: #d8cbb8; background: #fcfbf9; }
 .import-file-card input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 .import-file-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 12px; background: #f0e9dc; color: #6b5940; }
 .import-file-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
