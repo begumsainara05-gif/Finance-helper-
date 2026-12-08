@@ -1,13 +1,23 @@
 {
   "name": "Finance Helper phone preview",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
-  "postCreateCommand": "npm install",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    }
+  },
+  "postCreateCommand": "npm install && python -m venv .venv && .venv/bin/pip install -r requirements.txt",
   "postAttachCommand": "bash .devcontainer/start-preview.sh",
-  "forwardPorts": [5173],
+  "forwardPorts": [5173, 8000],
   "portsAttributes": {
     "5173": {
       "label": "Finance Helper website",
       "onAutoForward": "openBrowser",
+      "visibility": "private"
+    },
+    "8000": {
+      "label": "Finance Helper API (development only)",
+      "onAutoForward": "ignore",
       "visibility": "private"
     }
   },
