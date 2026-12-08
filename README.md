@@ -17,7 +17,9 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. To verify a production build:
+Open the local URL printed by Vite. On a phone, you can use GitHub Codespaces: open the repository branch, select **Code → Codespaces → Create codespace**, then run the commands above in its terminal. In the **Ports** tab, open forwarded port 5173 in your browser.
+
+To verify a production build:
 
 ```bash
 npm run build
