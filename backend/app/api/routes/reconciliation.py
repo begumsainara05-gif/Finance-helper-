@@ -141,6 +141,9 @@ async def preview_import(
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type != "text/csv":
         raise HTTPException(status_code=415, detail="Send the file as text/csv.")
+    declared_length = request.headers.get("content-length")
+    if declared_length and declared_length.isdigit() and int(declared_length) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail=f"CSV exceeds the {MAX_FILE_BYTES // (1024 * 1024)} MB limit.")
     content = await request.body()
     if not content:
         raise HTTPException(status_code=422, detail="CSV file is empty.")
