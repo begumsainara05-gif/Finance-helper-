@@ -30,6 +30,8 @@ If you already created a Codespace before the Python API was added, rebuild its 
 3. Select each file in its matching upload card.
 4. Tap **Validate & reconcile**.
 5. Review the staging rows and the exact, partial, duplicate and missing classifications. Use **Export results CSV** for the preview workpaper.
+6. Open **Exceptions** to review generated differences, add temporary notes and change review status. Open **Team** to assign the generated cases. These changes remain in app memory while navigating, but reset on refresh.
+7. Open **Reports** to see the latest run summary and export its workpaper.
 
 The sample pair is designed to produce one exact match, one partial match, one duplicate candidate, one GSTR-2B-only record and one purchase-only record.
 
