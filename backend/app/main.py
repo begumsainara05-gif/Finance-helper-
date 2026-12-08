@@ -6,25 +6,28 @@ from backend.app.api.routes.reconciliation import router as reconciliation_route
 
 app = FastAPI(
     title="Finance Helper API",
-    description="API foundation for the Finance Helper reconciliation workspace.",
+    description="Development-only API for Finance Helper CSV validation and reconciliation previews.",
     version="0.1.0",
     docs_url="/api/docs",
     redoc_url=None,
 )
 
 # Development origins only. Set an explicit comma-separated allowlist per environment.
-# Never use wildcard origins together with credentialed requests.
+cors_origins = [
+    origin.strip()
+    for origin in __import__("os").getenv(
+        "FINANCE_HELPER_CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+if "*" in cors_origins:
+    raise RuntimeError("Wildcard CORS origins are not allowed.")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        origin.strip()
-        for origin in __import__("os").getenv(
-            "FINANCE_HELPER_CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173",
-        ).split(",")
-        if origin.strip()
-    ],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
