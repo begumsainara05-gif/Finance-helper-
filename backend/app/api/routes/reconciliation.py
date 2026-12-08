@@ -9,6 +9,7 @@ import csv
 import hashlib
 import io
 import os
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 import json
@@ -25,6 +26,7 @@ MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_ROWS = 5_000
 PREVIEW_ROWS = 25
 MAX_RECONCILIATION_BODY_BYTES = 8 * 1024 * 1024
+MONEY_PATTERN = re.compile(r"^\\d+(?:\\.\\d{1,2})?$")
 REQUIRED_COLUMNS = [
     "supplier_gstin",
     "recipient_gstin",
@@ -53,8 +55,11 @@ def _ensure_development_preview() -> None:
 
 
 def _parse_money(value: str, row_number: int, column: str) -> Decimal:
+    normalized = value.strip() or "0"
+    if not MONEY_PATTERN.fullmatch(normalized):
+        raise ValueError(f"Row {row_number}: {column} must be a plain decimal with at most 2 decimal places.")
     try:
-        amount = Decimal(value.strip() or "0")
+        amount = Decimal(normalized)
     except InvalidOperation as exc:
         raise ValueError(f"Row {row_number}: {column} must be a decimal amount.") from exc
     if not amount.is_finite() or amount < 0 or amount.as_tuple().exponent < -2:
