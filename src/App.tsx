@@ -35,7 +35,7 @@ const exceptions = [
 function App() {
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [period, setPeriod] = useState("November 2026");
+  const period = "November 2026";
   const [clientSearch, setClientSearch] = useState("");
   const [exceptionSearch, setExceptionSearch] = useState("");
   const [clientStatusFilter, setClientStatusFilter] = useState("All statuses");
@@ -110,7 +110,7 @@ function App() {
         <div className="nav-label tools-label">PREFERENCES</div>
         <button className={`nav-item ${section === "Settings" ? "active" : ""}`} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
         <div className="sidebar-bottom">
-          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Need a hand?</strong><p>Explore the workspace guide and helpful tips.</p><button onClick={() => setShowNotice(true)}>Open help centre <ArrowRight size={13}/></button></div>
+          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Demo safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
           <div className="profile-row"><div className="profile-avatar">SA</div><div className="profile-copy"><strong>S. Alam</strong><span>Practice admin</span></div><MoreHorizontal size={18}/></div>
         </div>
       </aside>
@@ -130,7 +130,7 @@ function App() {
           {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
 
           {section === "Overview" && <>
-            <div className="section-heading"><div><h2>Practice overview</h2><p>A snapshot of your reconciliation operations</p></div><button className="period-select" onClick={() => setPeriod(period === "November 2026" ? "October 2026" : "November 2026")}>{period}<ChevronDown size={15}/></button></div>
+            <div className="section-heading"><div><h2>Practice overview</h2><p>A snapshot of your reconciliation operations</p></div><span className="period-select" aria-label="Selected demonstration period">{period} · Demo period</span></div>
             <div className="stats-grid">
               <Stat title="Total clients" value="24" note="Synthetic demo workspaces" icon={<BriefcaseBusiness size={18}/>} tone="violet"/>
               <Stat title={liveResult ? "Records in latest run" : "Invoices processed"} value={liveResult ? liveResult.gstr2b_count.toLocaleString("en-IN") + " / " + liveResult.purchase_count.toLocaleString("en-IN") : "1,284"} note={liveResult ? "GSTR-2B / purchase register" : "Illustrative sample figure"} icon={<FileSpreadsheet size={18}/>} tone="blue"/>
