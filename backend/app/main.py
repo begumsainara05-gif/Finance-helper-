@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.routes.health import router as health_router
+from backend.app.api.routes.reconciliation import router as reconciliation_router
 
 app = FastAPI(
     title="Finance Helper API",
@@ -29,3 +30,4 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(reconciliation_router, prefix="/api/v1")
