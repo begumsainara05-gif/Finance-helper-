@@ -152,12 +152,12 @@ async function uploadPreview(file: File, sourceType: SourceType): Promise<Import
   return payload as ImportPreview;
 }
 
-function FilePicker({label,description,file,onChange,preview}:{label:string;description:string;file:File|null;onChange:(file:File|null)=>void;preview:ImportPreview|null}) {
-  return <label className="import-file-card">
+function FilePicker({label,description,file,onChange,preview,disabled}:{label:string;description:string;file:File|null;onChange:(file:File|null)=>void;preview:ImportPreview|null;disabled:boolean}) {
+  return <label className={`import-file-card ${disabled ? "is-disabled" : ""}`}>
     <span className="import-file-icon"><FileSpreadsheet size={19}/></span>
     <span className="import-file-copy"><strong>{label}</strong><small>{description}</small><b>{file ? file.name : "Choose a CSV file"}</b></span>
     <span className="import-file-action"><Upload size={15}/>{file ? "Change" : "Browse"}</span>
-    <input type="file" accept=".csv,text/csv" onChange={event=>{onChange(event.currentTarget.files?.[0] ?? null);event.currentTarget.value="";}}/>
+    <input type="file" accept=".csv,text/csv" disabled={disabled} onChange={event=>{onChange(event.currentTarget.files?.[0] ?? null);event.currentTarget.value="";}}/>
     {preview && <span className="import-file-count"><CheckCircle2 size={14}/> {preview.valid_record_count} valid rows · {preview.invalid_record_count} errors</span>}
   </label>;
 }
@@ -183,7 +183,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
   const [error,setError] = useState("");
 
   const runPreview = async () => {
-    if (!gstrFile || !purchaseFile) return;
+    if (!gstrFile || !purchaseFile || busy) return;
     setBusy(true);
     setError("");
     setResult(null);
@@ -252,8 +252,8 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
       <div className="panel-heading"><div><h3>Start a reconciliation</h3><p>Upload two files using the Finance Helper standard CSV format</p><span className={`api-state ${apiStatus}`}>{apiStatus === "checking" ? "Checking API…" : apiStatus === "online" ? "API connected · Preview only" : "API offline · Start the development backend"}</span></div><div className="import-download-actions"><button className="text-action" type="button" onClick={downloadTemplate}><Download size={14}/> CSV template</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("gstr2b")}><Download size={14}/> Sample GSTR-2B</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("purchase_register")}><Download size={14}/> Sample purchase register</button></div></div>
       <div className="import-safety-note"><ShieldAlert size={17}/><span><strong>Development preview only.</strong> Use synthetic test data, never real taxpayer files. No files or records are saved; authentication and tenant isolation are not implemented.</span></div>
       <div className="import-file-grid">
-        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setResult(null);onResult(null);setError("");}} preview={gstrPreview}/>
-        <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setPurchasePreview(null);setResult(null);onResult(null);setError("");}} preview={purchasePreview}/>
+        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");}} preview={gstrPreview} disabled={busy}/>
+        <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");}} preview={purchasePreview} disabled={busy}/>
       </div>
       <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || busy}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={busy}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
       {error && <div className="import-error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
