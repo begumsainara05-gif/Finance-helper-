@@ -8,6 +8,8 @@ Initial application foundation committed on `feat/v0.1-foundation`. This is an i
 - Vite for a lightweight development server and production build.
 - Lucide React for consistent interface icons.
 - CSS design tokens and responsive styles; no heavy UI framework.
+- Python + FastAPI for the modular-monolith API; pytest for backend tests.
+- GitHub Actions workflow checks the frontend build and backend tests on pushes and pull requests.
 - Backend/database/provider choices remain open pending a deployment and security review. The documented modular-monolith architecture remains authoritative.
 
 ## Current implementation
