@@ -153,6 +153,7 @@ export function ReconciliationWorkspace() {
   const [gstrPreview,setGstrPreview] = useState<ImportPreview|null>(null);
   const [purchasePreview,setPurchasePreview] = useState<ImportPreview|null>(null);
   const [result,setResult] = useState<ReconciliationResult|null>(null);
+  const [resultPage,setResultPage] = useState(0);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
 
@@ -161,6 +162,7 @@ export function ReconciliationWorkspace() {
     setBusy(true);
     setError("");
     setResult(null);
+    setResultPage(0);
     setGstrPreview(null);
     setPurchasePreview(null);
     try {
@@ -184,6 +186,7 @@ export function ReconciliationWorkspace() {
       const payload = await response.json();
       if (!response.ok) throw new Error(errorMessage(payload));
       setResult(payload as ReconciliationResult);
+      setResultPage(0);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong while preparing the preview.");
     } finally {
@@ -191,12 +194,17 @@ export function ReconciliationWorkspace() {
     }
   };
 
+  const pageSize = 25;
+  const pageCount = result ? Math.max(1, Math.ceil(result.results.length / pageSize)) : 1;
+  const visibleResults = result ? result.results.slice(resultPage * pageSize, (resultPage + 1) * pageSize) : [];
+
   const reset = () => {
     setGstrFile(null);
     setPurchaseFile(null);
     setGstrPreview(null);
     setPurchasePreview(null);
     setResult(null);
+    setResultPage(0);
     setError("");
   };
 
@@ -227,8 +235,9 @@ export function ReconciliationWorkspace() {
         ].map(([label,count,key])=><div className={`result-count-card ${key}`} key={String(key)}><span>{label}</span><strong>{Number(count).toLocaleString()}</strong></div>)}
       </div>
       <div className="table-wrap"><table className="result-table"><thead><tr><th>CLASSIFICATION</th><th>SUPPLIER GSTIN</th><th>DOCUMENT</th><th>GSTR-2B ROW</th><th>PURCHASE ROW</th><th>DETAIL</th></tr></thead><tbody>
-        {result.results.map((item,index)=><tr key={`${item.match_key.invoice_number}-${index}`}><td><span className={`result-category ${item.category}`}>{item.category.replaceAll("_"," ")}</span></td><td>{item.match_key.supplier_gstin}</td><td>{item.match_key.invoice_number}</td><td>{item.gstr2b_rows.join(", ") || "—"}</td><td>{item.purchase_rows.join(", ") || "—"}</td><td>{item.differences.length ? item.differences.map(diff=>`${diff.field}: ${diff.gstr2b_value} → ${diff.purchase_value}`).join("; ") : item.explanation}</td></tr>)}
+        {visibleResults.map((item,index)=><tr key={`${item.match_key.invoice_number}-${index}`}><td><span className={`result-category ${item.category}`}>{item.category.replaceAll("_"," ")}</span></td><td>{item.match_key.supplier_gstin}</td><td>{item.match_key.invoice_number}</td><td>{item.gstr2b_rows.join(", ") || "—"}</td><td>{item.purchase_rows.join(", ") || "—"}</td><td>{item.differences.length ? item.differences.map(diff=>`${diff.field}: ${diff.gstr2b_value} → ${diff.purchase_value}`).join("; ") : item.explanation}</td></tr>)}
       </tbody></table></div>
+      <div className="result-pagination"><span>Showing {result.results.length ? resultPage * pageSize + 1 : 0}–{Math.min((resultPage + 1) * pageSize,result.results.length)} of {result.results.length} classifications</span><div><button className="button button-secondary" type="button" disabled={resultPage===0} onClick={()=>setResultPage(page=>Math.max(0,page-1))}>Previous</button><button className="button button-secondary" type="button" disabled={resultPage>=pageCount-1} onClick={()=>setResultPage(page=>Math.min(pageCount-1,page+1))}>Next</button></div></div>
       <p className="reconciliation-disclaimer">{result.disclaimer} Identical keys are not proof of ITC eligibility. All classifications require professional review.</p>
     </section>}
   </div>;
