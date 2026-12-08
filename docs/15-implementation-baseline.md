@@ -18,7 +18,7 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Overview dashboard with synthetic practice metrics.
 - Client list with local search.
 - Two-file standard-CSV import, validation and staging preview connected to FastAPI.
-- Stateless conservative reconciliation results with field-level differences and downloadable CSV workpaper.
+- Stateless conservative reconciliation results with field-level differences, paginated classifications, downloadable CSV workpaper and a clearly labelled session-only recent-run list.
 - Downloadable synthetic GSTR-2B and purchase-register fixtures.
 - Exception queue with session-only status and note interactions.
 - Reports workspace with fixed synthetic CSV export.
