@@ -196,34 +196,6 @@ function App() {
 }
 
 
-function downloadDemoReport() {
-  const rows = [
-    ["Finance Helper — Demo Reconciliation Summary"],
-    ["Environment","Synthetic demonstration data only"],
-    ["Period","November 2026"],
-    [],
-    ["Client","Records","Matched","Exceptions","Match rate"],
-    ["Aarav Industries Pvt. Ltd.","248","228","20","91.9%"],
-    ["Northstar Traders","186","181","5","97.3%"],
-    ["Mehta Retail Group","312","253","59","81.1%"],
-    ["Bluepeak Technologies","124","118","6","95.2%"]
-  ];
-  const csv = rows.map(row => row.map(value => {
-    const text = String(value ?? "");
-    return '"' + text.replace(/"/g, '""') + '"';
-  }).join(",")).join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "finance-helper-demo-reconciliation-summary.csv";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
-}
-
-
 type ExceptionItem = { id: string; client: string; invoice: string; issue: string; amount: string; status: string; tone: string; detail?: string };
 
 function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(value:string)=>void;items:ExceptionItem[]}) {
