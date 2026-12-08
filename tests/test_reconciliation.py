@@ -259,3 +259,14 @@ def test_reconciliation_requires_both_sides_to_have_records() -> None:
     )
 
     assert response.status_code == 422
+
+
+def test_preview_api_is_disabled_when_environment_is_unset(monkeypatch) -> None:
+    monkeypatch.delenv("FINANCE_HELPER_ENV", raising=False)
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + VALID_ROW).encode(),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 503
