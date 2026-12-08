@@ -301,3 +301,6 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 .staging-preview th { font-size: 8px; }
 .staging-preview td { font-size: 10px; }
 .import-file-card:focus-within { outline: 2px solid #c8a256; outline-offset: 2px; }
+
+
+.workspace-switch:disabled, .notification:disabled, .filter-button:disabled, .row-more:disabled { cursor: not-allowed; opacity: .55; }
