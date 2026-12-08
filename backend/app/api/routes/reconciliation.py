@@ -197,6 +197,9 @@ async def preview_import(
 @router.post("/preview", summary="Run conservative deterministic reconciliation")
 async def preview_reconciliation(request: Request) -> dict:
     _ensure_development_preview()
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type != "application/json":
+        raise HTTPException(status_code=415, detail="Send reconciliation records as application/json.")
     declared_length = request.headers.get("content-length")
     if declared_length and declared_length.isdigit() and int(declared_length) > MAX_RECONCILIATION_BODY_BYTES:
         raise HTTPException(status_code=413, detail="Reconciliation request exceeds the 8 MiB limit.")
@@ -206,9 +209,10 @@ async def preview_reconciliation(request: Request) -> dict:
         "Reconciliation request exceeds the 8 MiB limit.",
     )
     try:
-        decoded = json.loads(raw_body)
+        decoded_text = raw_body.decode("utf-8")
+        decoded = json.loads(decoded_text)
         payload = ReconciliationRequest.model_validate(decoded)
-    except (json.JSONDecodeError, ValidationError) as exc:
-        detail = exc.errors(include_url=False, include_context=False, include_input=False) if isinstance(exc, ValidationError) else "Request body must be valid JSON."
+    except (UnicodeDecodeError, json.JSONDecodeError, ValidationError) as exc:
+        detail = exc.errors(include_url=False, include_context=False, include_input=False) if isinstance(exc, ValidationError) else "Request body must be valid UTF-8 JSON."
         raise HTTPException(status_code=422, detail=detail) from exc
     return reconcile_records(payload.gstr2b_records, payload.purchase_records)
