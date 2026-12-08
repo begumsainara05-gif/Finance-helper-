@@ -27,10 +27,16 @@ Initial application foundation and development-only reconciliation preview APIs 
 - FastAPI health endpoint.
 - Bounded standard-template CSV preview endpoint (4 MiB, 5,000 rows; no persistence).
 - Stateless deterministic reconciliation preview with duplicate, exact, partial and one-sided missing categories.
-- Backend tests for import validation, limits, production disablement and reconciliation classifications.
+- Backend tests for import validation, limits, production disablement, reconciliation classifications, baseline security headers, default API-docs disablement, malformed CSV handling and configured CORS allowlist behavior.
 
 ## Data and safety
 All visible client names, GSTIN-like identifiers, invoice references and amounts are fabricated demonstration data. The CSV API accepts only the documented standard template and does not store submitted bytes or records; nevertheless, use synthetic fixtures only because the API has no authentication, tenant isolation, malware scanning or quarantine. Its conservative comparison is not CA-approved tax logic and does not determine ITC eligibility. The Reconciliation workspace is connected to these API endpoints through the Vite development proxy. It holds validated rows/results in browser memory only; nothing is persisted.
+
+## Security baseline currently implemented
+- API responses include no-store, no-cache, MIME-sniffing, framing, referrer and browser-permission headers.
+- CORS uses an explicit origin allowlist, rejects wildcard configuration and does not reflect untrusted origins.
+- Interactive API documentation and the OpenAPI schema are disabled unless the development environment is explicitly enabled.
+- These are baseline hardening measures only; they do not replace authentication, authorization, tenant isolation, CSRF strategy for future cookie sessions, rate limiting, malware scanning, encrypted persistence or a production security review.
 
 ## Next implementation sequence
 1. Confirm native GSTR-2B and purchase-register file formats with a CA-reviewed sample corpus.
