@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
   LayoutGrid, Menu, MoreHorizontal, Plus, Search, Settings, ShieldCheck,
-  Users, X
+  Users, X, Download, ClipboardList, UserPlus, CalendarDays
 } from "lucide-react";
 
 type Section = "Overview" | "Clients" | "Reconciliation" | "Exceptions" | "Reports" | "Team" | "Settings";
@@ -161,12 +161,90 @@ function App() {
             </div>
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
           </div>}
-          {["Reports","Team"].includes(section) && <section className="panel placeholder-panel"><div className="placeholder-icon"><LayoutGrid size={24}/></div><h3>{section} foundation</h3><p>This area is part of the approved v0.1 scope. Its working workflow will be added in a later implementation step.</p><span>DEVELOPMENT IN PROGRESS</span></section>}
+          {section === "Reports" && <ReportsPanel/>}
+          {section === "Team" && <TeamPanel/>}
           <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
         </div>
       </main>
     </div>
   );
+}
+
+
+function downloadDemoReport() {
+  const rows = [
+    ["Finance Helper — Demo Reconciliation Summary"],
+    ["Environment","Synthetic demonstration data only"],
+    ["Period","November 2026"],
+    [],
+    ["Client","Records","Matched","Exceptions","Match rate"],
+    ["Aarav Industries Pvt. Ltd.","248","228","20","91.9%"],
+    ["Northstar Traders","186","181","5","97.3%"],
+    ["Mehta Retail Group","312","253","59","81.1%"],
+    ["Bluepeak Technologies","124","118","6","95.2%"]
+  ];
+  const csv = rows.map(row => row.map(value => {
+    const text = String(value ?? "");
+    return '"' + text.replace(/"/g, '""') + '"';
+  }).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "finance-helper-demo-reconciliation-summary.csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function ReportsPanel() {
+  return <div className="workflow-page">
+    <section className="panel full-panel">
+      <div className="panel-heading"><div><h3>Practice reports</h3><p>November 2026 · Synthetic demonstration figures</p></div><button className="button button-primary" onClick={downloadDemoReport}><Download size={16}/> Export CSV</button></div>
+      <div className="report-metrics">
+        <div className="report-metric"><span>Records reviewed</span><strong>870</strong><small>Across 4 sample clients</small></div>
+        <div className="report-metric"><span>Matched records</span><strong>780</strong><small>89.7% of sample records</small></div>
+        <div className="report-metric"><span>Open differences</span><strong>90</strong><small>Require professional review</small></div>
+      </div>
+      <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>RECORDS</th><th>MATCHED</th><th>EXCEPTIONS</th><th>MATCH RATE</th></tr></thead><tbody>
+        <tr><td>Aarav Industries Pvt. Ltd.</td><td>248</td><td>228</td><td>20</td><td>91.9%</td></tr>
+        <tr><td>Northstar Traders</td><td>186</td><td>181</td><td>5</td><td>97.3%</td></tr>
+        <tr><td>Mehta Retail Group</td><td>312</td><td>253</td><td>59</td><td>81.1%</td></tr>
+        <tr><td>Bluepeak Technologies</td><td>124</td><td>118</td><td>6</td><td>95.2%</td></tr>
+      </tbody></table></div>
+    </section>
+    <section className="panel full-panel audit-panel">
+      <div className="panel-heading"><div><h3><ClipboardList size={17}/> Activity & audit preview</h3><p>Illustrative events only — not a persisted or tamper-proof audit log</p></div><span className="demo-tag-inline">SAMPLE DATA</span></div>
+      <div className="audit-list">
+        <div className="audit-row"><span className="audit-dot"/></span><div><strong>Reconciliation run marked ready for review</strong><small>RUN-0024 · Aarav Industries · 08 Dec 2026, 10:42 AM</small></div></div>
+        <div className="audit-row"><span className="audit-dot"/></span><div><strong>Exception EX-2048 added to review queue</strong><small>Taxable value differs · 08 Dec 2026, 10:31 AM</small></div></div>
+        <div className="audit-row"><span className="audit-dot"/></span><div><strong>Sample purchase register loaded</strong><small>Northstar Traders · 08 Dec 2026, 09:55 AM</small></div></div>
+      </div>
+    </section>
+  </div>;
+}
+
+function TeamPanel() {
+  const [assignments, setAssignments] = useState<Record<string,string>>({
+    "EX-2048":"Priya Sharma", "EX-2047":"Unassigned", "EX-2046":"Rahul Das", "EX-2045":"Unassigned"
+  });
+  const members = [
+    {name:"S. Alam",role:"Practice admin",initials:"SA",tone:"lavender"},
+    {name:"Priya Sharma",role:"Reviewer",initials:"PS",tone:"mint"},
+    {name:"Rahul Das",role:"Preparer",initials:"RD",tone:"peach"}
+  ];
+  return <div className="workflow-page">
+    <section className="panel full-panel">
+      <div className="panel-heading"><div><h3>Practice team</h3><p>Sample members and roles for this demo workspace</p></div><span className="demo-tag-inline">DEMO ONLY</span></div>
+      <div className="team-grid">{members.map(member=><div className="team-member" key={member.name}><div className={`team-avatar ${member.tone}`}>{member.initials}</div><div><strong>{member.name}</strong><span>{member.role}</span></div><span className="member-status">Sample</span></div>)}</div>
+    </section>
+    <section className="panel full-panel">
+      <div className="panel-heading"><div><h3><UserPlus size={17}/> Exception assignments</h3><p>Change the sample owner for each open case</p></div></div>
+      <div className="assignment-list">{exceptions.map(item=><div className="assignment-row" key={item.id}><div><strong>{item.id}</strong><span>{item.client} · {item.issue}</span></div><select aria-label={`Assign ${item.id}`} value={assignments[item.id] || "Unassigned"} onChange={event=>setAssignments(current=>({...current,[item.id]:event.target.value}))}><option>Unassigned</option><option>Priya Sharma</option><option>Rahul Das</option><option>S. Alam</option></select></div>)}</div>
+      <p className="settings-preview-note">Assignments are held only in this browser session. Login, permissions, shared storage and durable audit history are not implemented.</p>
+    </section>
+  </div>;
 }
 
 function PreferenceToggle({label,description,checked,onChange}:{label:string;description:string;checked:boolean;onChange:(value:boolean)=>void}) {
