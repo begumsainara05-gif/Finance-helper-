@@ -6,11 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.routes.health import router as health_router
 from backend.app.api.routes.reconciliation import router as reconciliation_router
 
+is_development = os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+
 app = FastAPI(
     title="Finance Helper API",
     description="Development-only API for Finance Helper CSV validation and reconciliation previews.",
     version="0.1.0",
-    docs_url="/api/docs",
+    docs_url="/api/docs" if is_development else None,
+    openapi_url="/openapi.json" if is_development else None,
     redoc_url=None,
 )
 
