@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ReconciliationWorkspace } from "./components/ReconciliationWorkspace";
+import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
@@ -41,6 +41,22 @@ function App() {
   const [compactDensity, setCompactDensity] = useState(false);
   const [exceptionAlerts, setExceptionAlerts] = useState(true);
   const [dailySummary, setDailySummary] = useState(false);
+  const [liveResult, setLiveResult] = useState<ReconciliationResult | null>(null);
+
+  const reviewItems = liveResult
+    ? liveResult.results.filter(item => item.category !== "exact_match").map((item, index) => ({
+        id: "EX-" + String(index + 1).padStart(4, "0"),
+        client: "Latest CSV preview",
+        invoice: item.match_key.invoice_number,
+        issue: item.category === "partial_match" ? "Field differences"
+          : item.category === "duplicate_candidate" ? "Duplicate candidate"
+          : item.category === "missing_in_purchase_register" ? "Missing in purchase register"
+          : "Missing in GSTR-2B",
+        amount: "—",
+        status: item.category === "partial_match" || item.category === "duplicate_candidate" ? "Needs review" : "Open",
+        tone: item.category === "partial_match" || item.category === "duplicate_candidate" ? "amber" : "red"
+      }))
+    : exceptions;
 
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
   const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
@@ -127,9 +143,9 @@ function App() {
 
           {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><button className="filter-button" type="button" disabled title="Client filters are not implemented in this preview."><Filter size={15}/> Filter</button></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>c.name.toLowerCase().includes(search.toLowerCase())||c.gstin.toLowerCase().includes(search.toLowerCase())).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}</tbody></table></div></section>}
 
-          {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch}/> }
+          {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch} items={reviewItems}/> }
 
-          {section === "Reconciliation" && <ReconciliationWorkspace/>}
+          {section === "Reconciliation" && <ReconciliationWorkspace onResult={setLiveResult}/>}
 
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
@@ -164,7 +180,7 @@ function App() {
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
           </div>}
           {section === "Reports" && <ReportsPanel/>}
-          {section === "Team" && <TeamPanel/>}
+          {section === "Team" && <TeamPanel items={reviewItems}/>}
           <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
         </div>
       </main>
@@ -201,12 +217,14 @@ function downloadDemoReport() {
 }
 
 
-function ExceptionWorkspace({search,onSearch}:{search:string;onSearch:(value:string)=>void}) {
+type ExceptionItem = { id: string; client: string; invoice: string; issue: string; amount: string; status: string; tone: string };
+
+function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(value:string)=>void;items:ExceptionItem[]}) {
   const [statuses,setStatuses] = useState<Record<string,string>>({});
   const [notes,setNotes] = useState<Record<string,string[]>>({});
   const [draft,setDraft] = useState("");
-  const [selected,setSelected] = useState(exceptions[0].id);
-  const visible = exceptions.filter(item=>(item.id+item.client+item.invoice+item.issue).toLowerCase().includes(search.toLowerCase()));
+  const [selected,setSelected] = useState(items[0]?.id ?? "");
+  const visible = items.filter(item=>(item.id+item.client+item.invoice+item.issue).toLowerCase().includes(search.toLowerCase()));
   const current = visible.find(item=>item.id===selected) || visible[0];
   const addNote = () => {
     if (!draft.trim() || !current) return;
@@ -218,7 +236,7 @@ function ExceptionWorkspace({search,onSearch}:{search:string;onSearch:(value:str
       <div className="panel-heading"><div><h3>Exception queue</h3><p>Review sample discrepancies — this is not a tax eligibility decision</p></div><span className="demo-tag-inline">DEMO DATA</span></div>
       <div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={event=>onSearch(event.target.value)} placeholder="Search reference, client or invoice"/></div></div>
       <div className="exception-review-grid">
-        <div className="exception-list">{visible.map(item=><button type="button" key={item.id} className={`exception-select-row ${selected===item.id || (!visible.some(row=>row.id===selected) && visible[0]?.id===item.id)?"selected":""}`} onClick={()=>setSelected(item.id)}><div><strong>{item.id}</strong><small>{item.client} · {item.invoice}</small><span>{item.issue}</span></div><Status value={statuses[item.id]||item.status}/></button>)}{visible.length===0&&<p className="empty-search">No sample exceptions match this search.</p>}</div>
+        <div className="exception-list">{visible.map(item=><button type="button" key={item.id} className={`exception-select-row ${selected===item.id || (!visible.some(row=>row.id===selected) && visible[0]?.id===item.id)?"selected":""}`} onClick={()=>setSelected(item.id)}><div><strong>{item.id}</strong><small>{item.client} · {item.invoice}</small><span>{item.issue}</span></div><Status value={statuses[item.id]||item.status}/></button>)}{visible.length===0&&<p className="empty-search">{items.length === 0 ? "No exceptions were detected in the latest preview." : "No sample exceptions match this search."}</p>}</div>
         {current&&<div className="exception-detail">
           <div className="detail-kicker">EXCEPTION DETAIL</div>
           <h3>{current.id}</h3><p>{current.client}</p>
@@ -265,7 +283,7 @@ function ReportsPanel() {
   </div>;
 }
 
-function TeamPanel() {
+function TeamPanel({items}:{items:ExceptionItem[]}) {
   const [assignments, setAssignments] = useState<Record<string,string>>({
     "EX-2048":"Priya Sharma", "EX-2047":"Unassigned", "EX-2046":"Rahul Das", "EX-2045":"Unassigned"
   });
@@ -281,7 +299,7 @@ function TeamPanel() {
     </section>
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3><UserPlus size={17}/> Exception assignments</h3><p>Change the sample owner for each open case</p></div></div>
-      <div className="assignment-list">{exceptions.map(item=><div className="assignment-row" key={item.id}><div><strong>{item.id}</strong><span>{item.client} · {item.issue}</span></div><select aria-label={`Assign ${item.id}`} value={assignments[item.id] || "Unassigned"} onChange={event=>setAssignments(current=>({...current,[item.id]:event.target.value}))}><option>Unassigned</option><option>Priya Sharma</option><option>Rahul Das</option><option>S. Alam</option></select></div>)}</div>
+      <div className="assignment-list">{items.map(item=><div className="assignment-row" key={item.id}><div><strong>{item.id}</strong><span>{item.client} · {item.issue}</span></div><select aria-label={`Assign ${item.id}`} value={assignments[item.id] || "Unassigned"} onChange={event=>setAssignments(current=>({...current,[item.id]:event.target.value}))}><option>Unassigned</option><option>Priya Sharma</option><option>Rahul Das</option><option>S. Alam</option></select></div>)}</div>
       <p className="settings-preview-note">Assignments are held only in this browser session. Login, permissions, shared storage and durable audit history are not implemented.</p>
     </section>
   </div>;
