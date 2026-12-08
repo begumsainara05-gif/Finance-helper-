@@ -304,3 +304,11 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 
 
 .workspace-switch:disabled, .notification:disabled, .filter-button:disabled, .row-more:disabled { cursor: not-allowed; opacity: .55; }
+
+
+.api-state { display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; color: #8a7e70; font-size: 9px; font-weight: 650; }
+.api-state::before { width: 7px; height: 7px; border-radius: 50%; background: #b9ab97; content: ""; }
+.api-state.online { color: #52775c; }
+.api-state.online::before { background: #6f9878; box-shadow: 0 0 0 3px #e9f2eb; }
+.api-state.offline { color: #a04f40; }
+.api-state.offline::before { background: #bb6555; box-shadow: 0 0 0 3px #f8eae3; }
