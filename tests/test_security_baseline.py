@@ -32,3 +32,68 @@ def test_baseline_security_headers_are_present_on_error_responses() -> None:
 def test_interactive_api_documentation_is_not_exposed_in_default_environment() -> None:
     assert client.get("/api/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+
+
+def test_csv_preview_rejects_invalid_utf8() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=b"\\xff",
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV must use UTF-8 encoding."
+
+
+def test_csv_preview_rejects_null_bytes() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + VALID_ROW).encode() + b"\\x00",
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV contains invalid null characters."
+
+
+def test_csv_preview_rejects_duplicate_headers() -> None:
+    duplicate_header = CSV_HEADER.replace(
+        "invoice_number,invoice_date",
+        "invoice_number,invoice_number",
+    )
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(duplicate_header + VALID_ROW).encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV contains duplicate column names."
+
+
+def test_csv_preview_reports_rows_with_extra_values() -> None:
+    extra_value_row = VALID_ROW.rstrip("\\n") + ",unexpected\\n"
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + extra_value_row).encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid_record_count"] == 0
+    assert body["invalid_record_count"] == 1
+    assert body["errors"][0]["row"] == 2
+    assert body["errors"][0]["message"] == "Row contains more values than the header."
+
+
+def test_csv_preview_rejects_malformed_quoted_csv() -> None:
+    malformed = CSV_HEADER + '"18AABCA1234F1Z5,18AACCN5678G1Z2,invoice'
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=malformed.encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV structure is malformed."
