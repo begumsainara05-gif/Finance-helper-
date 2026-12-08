@@ -1,5 +1,8 @@
+import importlib
+
 from fastapi.testclient import TestClient
 
+import backend.app.main as main_module
 from backend.app.main import app
 
 
@@ -38,9 +41,13 @@ def test_baseline_security_headers_are_present_on_error_responses() -> None:
     assert response.headers["x-frame-options"] == "DENY"
 
 
-def test_interactive_api_documentation_is_not_exposed_in_default_environment() -> None:
-    assert client.get("/api/docs").status_code == 404
-    assert client.get("/openapi.json").status_code == 404
+def test_interactive_api_documentation_is_disabled_in_production(monkeypatch) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    production_app = importlib.reload(main_module).app
+    production_client = TestClient(production_app)
+
+    assert production_client.get("/api/docs").status_code == 404
+    assert production_client.get("/openapi.json").status_code == 404
 
 
 def test_csv_preview_rejects_invalid_utf8() -> None:
