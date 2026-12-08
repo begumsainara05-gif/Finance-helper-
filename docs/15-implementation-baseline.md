@@ -22,8 +22,7 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Downloadable synthetic GSTR-2B and purchase-register fixtures.
 - Exception queue with session-only status/notes; the latest completed reconciliation preview supplies its generated exception cases.
 - Team assignment preview uses the latest preview's generated cases, with browser-session assignments.
-- Reports workspace with fixed synthetic CSV export.
-- Team assignment preview with session-only assignments.
+- Reports workspace summarizing the latest in-memory reconciliation preview and exporting a result workpaper; an empty state appears before the first run.
 - Settings preview with session-only preferences.
 - FastAPI health endpoint.
 - Bounded standard-template CSV preview endpoint (4 MiB, 5,000 rows; no persistence).
