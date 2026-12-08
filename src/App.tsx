@@ -43,6 +43,7 @@ function App() {
   const [dailySummary, setDailySummary] = useState(false);
 
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
+  const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
 
   return (
     <div className={`app-shell ${compactDensity ? "compact-density" : ""}`}>
@@ -85,7 +86,7 @@ function App() {
 
         <div className="page-content">
           <div className="welcome-row">
-            <div><div className="eyebrow">MONDAY, 8 DECEMBER 2026</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Track reconciliation runs across your client workspaces." : `Your practice's ${section.toLowerCase()} workspace.`}</p></div>
+            <div><div className="eyebrow">{todayLabel}</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Track reconciliation runs across your client workspaces." : `Your practice's ${section.toLowerCase()} workspace.`}</p></div>
             <div className="welcome-actions"><button className="button button-secondary" onClick={() => go("Clients")}><Plus size={16}/> Add client</button><button className="button button-primary" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button></div>
           </div>
 
