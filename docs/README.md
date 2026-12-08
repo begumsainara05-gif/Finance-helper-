@@ -1,0 +1,24 @@
+# Documentation Index
+
+This folder is the product and engineering source of truth for Finance Helper.
+
+| Document | Scope |
+|---|---|
+| [01 Product Vision](01-product-vision.md) | Vision, customer hypothesis and principles |
+| [02 Product Requirements](02-product-requirements.md) | Users, journeys and requirements |
+| [03 Version 0.1 MVP](03-v0.1-mvp-scope.md) | Exact first-release scope and exclusions |
+| [04 Master Roadmap](04-master-roadmap.md) | Sequencing and dependencies for future capabilities |
+| [05 UX/UI Design System](05-ux-ui-design-system.md) | Familiar, accessible interaction design |
+| [06 System Architecture](06-system-architecture.md) | Modules, boundaries and processing flow |
+| [07 Data Model](07-data-model.md) | Core entities, tenancy and lifecycle |
+| [08 API & Integrations](08-api-and-integration-strategy.md) | API and provider strategy |
+| [09 Security & Privacy](09-security-privacy-and-compliance.md) | Security, privacy and compliance gates |
+| [10 Reconciliation Engine](10-reconciliation-engine.md) | Deterministic matching and explainability |
+| [11 Automation & AI](11-automation-and-ai.md) | Deferred AI capabilities and safeguards |
+| [12 QA & Release](12-quality-testing-and-release.md) | Test strategy and release gates |
+| [13 Business & GTM](13-business-model-and-go-to-market.md) | Pricing hypotheses and CA distribution |
+| [14 Decision Log](14-decision-log-and-open-questions.md) | Decisions and unresolved questions |
+| [Official References](REFERENCES.md) | Starting points for domain/legal verification |
+
+## Governance
+The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
