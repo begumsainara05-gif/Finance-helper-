@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload, Download, Play, ShieldAlert } from "lucide-react";
 
 type SourceType = "gstr2b" | "purchase_register";
@@ -139,6 +139,15 @@ function FilePicker({label,description,file,onChange,preview}:{label:string;desc
 }
 
 export function ReconciliationWorkspace() {
+  const [apiStatus,setApiStatus] = useState<"checking"|"online"|"offline">("checking");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/health")
+      .then(response => { if (!response.ok) throw new Error("API unavailable"); return response.json(); })
+      .then(() => { if (active) setApiStatus("online"); })
+      .catch(() => { if (active) setApiStatus("offline"); });
+    return () => { active = false; };
+  }, []);
   const [gstrFile,setGstrFile] = useState<File|null>(null);
   const [purchaseFile,setPurchaseFile] = useState<File|null>(null);
   const [gstrPreview,setGstrPreview] = useState<ImportPreview|null>(null);
@@ -193,7 +202,7 @@ export function ReconciliationWorkspace() {
 
   return <div className="import-workspace">
     <section className="panel full-panel import-panel">
-      <div className="panel-heading"><div><h3>Start a reconciliation</h3><p>Upload two files using the Finance Helper standard CSV format</p></div><div className="import-download-actions"><button className="text-action" type="button" onClick={downloadTemplate}><Download size={14}/> CSV template</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("gstr2b")}><Download size={14}/> Sample GSTR-2B</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("purchase_register")}><Download size={14}/> Sample purchase register</button></div></div>
+      <div className="panel-heading"><div><h3>Start a reconciliation</h3><p>Upload two files using the Finance Helper standard CSV format</p><span className={`api-state ${apiStatus}`}>{apiStatus === "checking" ? "Checking API…" : apiStatus === "online" ? "API connected · Preview only" : "API offline · Start the development backend"}</span></div><div className="import-download-actions"><button className="text-action" type="button" onClick={downloadTemplate}><Download size={14}/> CSV template</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("gstr2b")}><Download size={14}/> Sample GSTR-2B</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("purchase_register")}><Download size={14}/> Sample purchase register</button></div></div>
       <div className="import-safety-note"><ShieldAlert size={17}/><span><strong>Development preview only.</strong> Use synthetic test data, never real taxpayer files. No files or records are saved; authentication and tenant isolation are not implemented.</span></div>
       <div className="import-file-grid">
         <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setResult(null);setError("");}} preview={gstrPreview}/>
