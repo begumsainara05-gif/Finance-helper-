@@ -24,7 +24,7 @@ class InvoiceRecord(BaseModel):
     recipient_gstin: str = Field(min_length=15, max_length=15)
     document_type: Literal["invoice", "credit_note", "debit_note"]
     invoice_number: str = Field(min_length=1, max_length=64)
-    invoice_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    invoice_date: str = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
     taxable_value: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
     igst: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=14, decimal_places=2)
     cgst: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=14, decimal_places=2)
