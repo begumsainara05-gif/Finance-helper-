@@ -287,3 +287,8 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
   .import-panel .panel-heading { flex-direction: column; }
   .import-download-actions { justify-content: flex-start; gap: 10px 14px; }
 }
+
+
+.import-result-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.import-result-actions .text-action { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; white-space: nowrap; }
+@media (max-width: 820px) { .results-panel .panel-heading { flex-direction: column; } .import-result-actions { justify-content: flex-start; } }
