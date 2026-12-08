@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: TypeScript check and production build
+  frontend:
+    name: TypeScript check and frontend build
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -21,7 +21,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
+      - name: Install frontend dependencies
         run: npm install
-      - name: Check TypeScript and build frontend
+      - name: Build frontend
         run: npm run build
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+      - name: Run API tests
+        run: pytest -q
