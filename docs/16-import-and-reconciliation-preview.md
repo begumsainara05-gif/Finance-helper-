@@ -4,7 +4,7 @@
 
 The current API supports a bounded, stateless preview flow for a **Finance Helper standard CSV template**. It does not claim to parse native GST portal downloads or arbitrary accounting exports. No files, parsed records, reconciliation results or taxpayer information are written to a database or object store.
 
-The preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They have no authentication or tenant isolation and are for local development with synthetic fixtures only. They are disabled by default; explicitly set `FINANCE_HELPER_ENV=development` to enable them. Do not expose them publicly or submit real client data.
+The preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They have no authentication or tenant isolation and are for local development with synthetic fixtures only. They are disabled by default; explicitly set `FINANCE_HELPER_ENV=development` to enable them. Interactive API docs and the OpenAPI schema are also hidden outside development mode. Do not expose them publicly or submit real client data.
 
 ## Standard CSV template
 
