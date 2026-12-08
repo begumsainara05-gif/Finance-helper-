@@ -310,6 +310,7 @@ def test_csv_preview_rejects_invalid_dates_and_money_values() -> None:
         + VALID_ROW.replace("180.00", "180.001")
         + VALID_ROW.replace("1000.00", "1e3")
         + VALID_ROW.replace("1000.00", "1000000000000.00")
+        + VALID_ROW.replace("2026-11-01", "20261101")
     )
     response = client.post(
         "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
@@ -320,7 +321,7 @@ def test_csv_preview_rejects_invalid_dates_and_money_values() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["valid_record_count"] == 0
-    assert body["invalid_record_count"] == 5
+    assert body["invalid_record_count"] == 6
 
 
 def test_bounded_body_reader_stops_consuming_chunks_after_limit() -> None:
