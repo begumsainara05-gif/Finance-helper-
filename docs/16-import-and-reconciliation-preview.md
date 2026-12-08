@@ -8,6 +8,8 @@ The preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They ha
 
 ## Standard CSV template
 
+Two fabricated example files are included in `samples/gstr2b-demo.csv` and `samples/purchase-register-demo.csv`. They intentionally contain exact, partial, missing and duplicate-key cases for testing.
+
 Use UTF-8 CSV with this exact lowercase header row and column order:
 
 ```csv
@@ -33,7 +35,7 @@ Rules:
 
 Or use `source_type=purchase_register`.
 
-Send the raw file bytes with `Content-Type: text/csv`. The response includes a SHA-256 file fingerprint, valid/invalid row counts, up to 25 display-preview rows, the full validated `records` array for the next in-memory reconciliation request, and up to 50 row errors. It explicitly returns `persisted: false`. The request body and parsed rows are discarded after the response. The browser holds the returned records only while the current preview is open.
+Send the raw file bytes with `Content-Type: text/csv`. The response includes a SHA-256 file fingerprint, valid/invalid row counts, up to 25 display-preview rows, the full validated `records` array for the next in-memory reconciliation request, and up to 50 row errors. It explicitly returns `persisted: false`. The request body and parsed rows are discarded after the response. The browser holds the returned records only while the current preview is open. The frontend provides a two-file workflow that validates both files and then submits their in-memory records for reconciliation.
 
 ### Reconcile two validated record arrays
 
