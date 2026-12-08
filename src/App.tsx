@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
@@ -134,7 +134,7 @@ function App() {
   );
 }
 
-function Stat({title,value,note,icon,tone,trend}:{title:string;value:string;note:string;icon:React.ReactNode;tone:string;trend?:"up"|"down"}) {
+function Stat({title,value,note,icon,tone,trend}:{title:string;value:string;note:string;icon:ReactNode;tone:string;trend?:"up"|"down"}) {
   return <div className="stat-card"><div className="stat-top"><span>{title}</span><div className={`stat-icon ${tone}`}>{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{trend && (trend==="up"?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>)}{note}</div></div>;
 }
 function Status({value}:{value:string}) {
