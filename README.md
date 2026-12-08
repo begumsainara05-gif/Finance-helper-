@@ -26,6 +26,21 @@ npm run build
 npm run preview
 ```
 
+## Run the backend API locally
+
+Requirements: Python 3.12+.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn backend.app.main:app --reload
+```
+
+On Windows, activate with `.venv\\Scripts\\activate`. API docs: `http://127.0.0.1:8000/api/docs`; health check: `http://127.0.0.1:8000/api/v1/health`.
+
+The current API only exposes a health check. It is not connected to the frontend and has no authentication or database. Do not use it with real taxpayer data.
+
 ## Product guardrails
 
 - Version 0.1 is import-first and focused on explainable reconciliation and exception management.
