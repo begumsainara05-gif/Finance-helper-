@@ -132,10 +132,10 @@ def _parse_csv(content: bytes) -> tuple[list[dict], list[dict]]:
                     "invoice_number": (row.get("invoice_number") or "").strip(),
                     "invoice_date": invoice_date.isoformat(),
                     "taxable_value": _parse_money(row.get("taxable_value") or "", row_number, "taxable_value"),
-                    "igst": _parse_money(row.get("igst") or "0", row_number, "igst"),
-                    "cgst": _parse_money(row.get("cgst") or "0", row_number, "cgst"),
-                    "sgst": _parse_money(row.get("sgst") or "0", row_number, "sgst"),
-                    "cess": _parse_money(row.get("cess") or "0", row_number, "cess"),
+                    "igst": _parse_money(row.get("igst") or "", row_number, "igst"),
+                    "cgst": _parse_money(row.get("cgst") or "", row_number, "cgst"),
+                    "sgst": _parse_money(row.get("sgst") or "", row_number, "sgst"),
+                    "cess": _parse_money(row.get("cess") or "", row_number, "cess"),
                     "source_row": row_number,
                 }
                 validated = InvoiceRecord.model_validate(parsed)
