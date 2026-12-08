@@ -52,7 +52,7 @@ describe("Finance Helper workspace interactions", () => {
   it("updates only the selected exception and accepts a non-empty review note", async () => {
     const user = userEvent.setup();
     renderApp();
-    await user.click(screen.getByRole("button", { name: "Exceptions" }));
+    await user.click(screen.getByRole("button", { name: /^Exceptions/ }));
     await user.click(screen.getByRole("button", { name: /EX-2048/ }));
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Review status" }), "Resolved");
@@ -81,6 +81,7 @@ describe("Finance Helper workspace interactions", () => {
   it("keeps unavailable actions disabled instead of pretending they work", async () => {
     const user = userEvent.setup();
     renderApp();
+    await user.click(screen.getByRole("button", { name: "Clients" }));
     expect(screen.getByRole("button", { name: /Add client/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Notifications unavailable in demo" })).toBeDisabled();
     expect(screen.getByTitle("Workspace switching requires authenticated organization access.")).toBeDisabled();
