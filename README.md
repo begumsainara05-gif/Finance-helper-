@@ -10,7 +10,7 @@ Start with the [documentation index](docs/README.md). The `docs/` directory cont
 
 ## Open the website preview on your phone
 
-The easiest way to view the current interface is GitHub Codespaces. The repository includes a phone-preview setup that installs frontend dependencies and starts Vite automatically.
+The easiest way to view the current interface is GitHub Codespaces. The repository includes a phone-preview setup that installs frontend and Python dependencies, starts FastAPI and Vite, and proxies API calls through the website preview.
 
 1. Open the [Finance Helper Codespace setup](https://github.com/codespaces/new?repo=begumsainara05-gif%2FFinance-helper-&ref=feat%2Fv0.1-foundation) while signed in to the GitHub account that has access to this private repository.
 2. Tap **Create codespace** and wait for the workspace to finish setting up. The first start can take a few minutes.
@@ -48,7 +48,7 @@ uvicorn backend.app.main:app --reload
 
 On Windows, activate with `.venv\\Scripts\\activate`. API docs: `http://127.0.0.1:8000/api/docs`; health check: `http://127.0.0.1:8000/api/v1/health`.
 
-The API exposes a health check, bounded standard-CSV validation/preview and a stateless reconciliation preview. It has no authentication, tenant isolation, database or durable storage. Preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They are not connected to the frontend yet. Use synthetic test files only; do not submit real taxpayer data.
+The API exposes a health check, bounded standard-CSV validation/preview and a stateless reconciliation preview. The Reconciliation screen is connected to these development endpoints. It has no authentication, tenant isolation, database or durable storage. Preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. Use only the downloadable synthetic samples; do not submit real taxpayer data.
 
 ## Product guardrails
 
