@@ -343,3 +343,10 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 .filter-select-label { height: 34px; border: 1px solid #e2d9c8; border-radius: 7px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; color: #75695c; background: #fcfbf9; }
 .filter-select { border: 0; outline: 0; color: #403329; background: transparent; font: inherit; font-size: 10px; min-width: 100px; }
 .filter-select:focus-visible { outline: 2px solid #c8a256; outline-offset: 3px; border-radius: 3px; }
+
+
+@media (max-width: 540px) {
+  .toolbar { flex-wrap: wrap; }
+  .toolbar .search-box { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .toolbar .filter-select-label { width: 100%; }
+}
