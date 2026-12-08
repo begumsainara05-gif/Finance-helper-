@@ -43,7 +43,8 @@ All visible client names, GSTIN-like identifiers, invoice references and amounts
 ## Quality and architecture records
 - `docs/17-auth-database-architecture-decision.md` compares database/authentication options and defines mandatory tenant-isolation invariants. PostgreSQL is the provisional data-model direction; no provider is selected.
 - `docs/18-interaction-quality-gates.md` defines the control inventory, interaction acceptance criteria and release-blocking UI defects.
-- Frontend automated interaction tests are not yet configured. TypeScript and Vite build success must not be represented as proof that every control works.
+- Frontend interaction tests are configured with Vitest, jsdom and React Testing Library. They cover navigation, keyboard activation, client filtering, exception review, assignments, settings, disabled actions and reconciliation success/error/reset flows.
+- CI runs the interaction suite before the production build. jsdom coverage does not replace real-browser responsive, cross-browser or assistive-technology testing.
 
 ## Next implementation sequence
 1. Add automated frontend interaction tests and browser-level smoke coverage for the highest-risk journeys.
