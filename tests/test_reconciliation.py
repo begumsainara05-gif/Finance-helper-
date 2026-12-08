@@ -54,6 +54,7 @@ def test_csv_preview_reports_invalid_rows_without_silently_accepting_them() -> N
     assert body["valid_record_count"] == 1
     assert body["invalid_record_count"] == 1
     assert body["errors"][0]["row"] == 3
+    assert "NOT-A-GSTIN" not in body["errors"][0]["message"]
 
 
 def test_csv_preview_rejects_unexpected_columns() -> None:
@@ -249,3 +250,12 @@ def test_synthetic_sample_files_reconcile_all_expected_categories() -> None:
         "missing_in_purchase_register": 1,
         "partial_match": 1,
     }
+
+
+def test_reconciliation_requires_both_sides_to_have_records() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        json={"gstr2b_records": [], "purchase_records": []},
+    )
+
+    assert response.status_code == 422
