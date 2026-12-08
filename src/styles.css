@@ -279,3 +279,11 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
   .import-actions > span { width: 100%; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .spin-icon { animation: none; } }
+
+
+.import-download-actions { display: flex; align-items: center; justify-content: flex-end; gap: 13px; flex-wrap: wrap; }
+.import-download-actions .text-action { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; white-space: nowrap; }
+@media (max-width: 820px) {
+  .import-panel .panel-heading { flex-direction: column; }
+  .import-download-actions { justify-content: flex-start; gap: 10px 14px; }
+}
