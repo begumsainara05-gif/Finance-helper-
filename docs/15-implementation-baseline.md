@@ -1,7 +1,7 @@
 # Implementation Baseline — v0.1
 
 ## Status
-Initial application foundation committed on `feat/v0.1-foundation`. This is an interface prototype only; it is not production-ready and does not yet process customer files or persist records.
+Initial application foundation committed on `feat/v0.1-foundation`. This is an interface prototype only; it is not production-ready and does not yet process customer files or persist records. The exception status/notes and team assignments are browser-session demonstrations only; the report export contains fixed synthetic sample figures.
 
 ## Stack decision
 - React 18 + TypeScript for typed, component-based UI.
