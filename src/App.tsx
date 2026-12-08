@@ -61,6 +61,12 @@ function App() {
       }))
     : exceptions;
 
+  const attentionBreakdown = [
+    { label: "Field differences", count: reviewItems.filter(item => item.issue === "Field differences" || item.issue.toLowerCase().includes("differs")).length, description: "Values need reviewer comparison", tone: "amber" },
+    { label: "Missing records", count: reviewItems.filter(item => item.issue.toLowerCase().includes("missing")).length, description: "Present in only one source", tone: "red" },
+    { label: "Duplicate candidates", count: reviewItems.filter(item => item.issue.toLowerCase().includes("duplicate")).length, description: "Potential duplicate keys", tone: "blue" }
+  ];
+
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
   const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
 
@@ -130,9 +136,7 @@ function App() {
               <section className="panel attention-panel">
                 <div className="panel-heading"><div><h3>Needs attention</h3><p>Items waiting for review</p></div><span className="attention-count">{liveResult ? reviewItems.length : 12}</span></div>
                 <div className="attention-list">
-                  <div className="attention-item"><div className="attention-symbol amber"><Activity size={16}/></div><div><strong>Value mismatch</strong><span>8 invoices need review</span></div><b>08</b></div>
-                  <div className="attention-item"><div className="attention-symbol red"><Clock3 size={16}/></div><div><strong>Missing records</strong><span>3 invoices not found</span></div><b>03</b></div>
-                  <div className="attention-item"><div className="attention-symbol blue"><Users size={16}/></div><div><strong>Unassigned cases</strong><span>1 case needs an owner</span></div><b>01</b></div>
+                  {attentionBreakdown.map((item,index)=><div className="attention-item" key={item.label}><div className={`attention-symbol ${item.tone}`}>{index===0?<Activity size={16}/>:index===1?<Clock3 size={16}/>:<Users size={16}/>}</div><div><strong>{item.label}</strong><span>{liveResult ? item.description : "Synthetic sample queue"}</span></div><b>{String(item.count).padStart(2,"0")}</b></div>)}
                 </div>
                 <button className="attention-link" onClick={() => go("Exceptions")}>Review all exceptions <ArrowRight size={14}/></button>
               </section>
