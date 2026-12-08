@@ -312,3 +312,11 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 .api-state.online::before { background: #6f9878; box-shadow: 0 0 0 3px #e9f2eb; }
 .api-state.offline { color: #a04f40; }
 .api-state.offline::before { background: #bb6555; box-shadow: 0 0 0 3px #f8eae3; }
+
+
+.result-pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 13px; }
+.result-pagination > span { color: #877b6e; font-size: 10px; }
+.result-pagination > div { display: flex; gap: 8px; }
+.result-pagination .button { min-height: 32px; padding: 7px 11px; font-size: 10px; }
+.result-pagination .button:disabled { cursor: not-allowed; opacity: .45; }
+@media (max-width: 540px) { .result-pagination { align-items: flex-start; flex-direction: column; } }
