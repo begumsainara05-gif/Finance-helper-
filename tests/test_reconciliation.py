@@ -357,3 +357,20 @@ def test_bounded_body_reader_returns_complete_body_within_limit() -> None:
         return await _read_bounded_body(ChunkedRequest(), 6, "body too large")
 
     assert asyncio.run(read()) == b"abcdef"
+
+
+def test_csv_preview_rejects_blank_required_amount_fields() -> None:
+    blank_taxable = VALID_ROW.replace("1000.00", "")
+    blank_tax = VALID_ROW.replace("180.00", "")
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + blank_taxable + blank_tax).encode(),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid_record_count"] == 0
+    assert body["invalid_record_count"] == 2
+    assert "taxable_value is required" in body["errors"][0]["message"]
+    assert "igst is required" in body["errors"][1]["message"]
