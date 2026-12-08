@@ -17,7 +17,9 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Responsive application shell and navigation.
 - Overview dashboard with synthetic practice metrics.
 - Client list with local search.
-- Reconciliation run overview with synthetic records.
+- Two-file standard-CSV import, validation and staging preview connected to FastAPI.
+- Stateless conservative reconciliation results with field-level differences and downloadable CSV workpaper.
+- Downloadable synthetic GSTR-2B and purchase-register fixtures.
 - Exception queue with session-only status and note interactions.
 - Reports workspace with fixed synthetic CSV export.
 - Team assignment preview with session-only assignments.
