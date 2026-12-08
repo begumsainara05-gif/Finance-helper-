@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
   LayoutGrid, Menu, MoreHorizontal, Plus, Search, Settings, ShieldCheck,
-  Users, X, Download, ClipboardList, UserPlus, CalendarDays
+  Users, X, Download, ClipboardList, UserPlus
 } from "lucide-react";
 
 type Section = "Overview" | "Clients" | "Reconciliation" | "Exceptions" | "Reports" | "Team" | "Settings";
@@ -217,7 +217,7 @@ function ReportsPanel() {
     <section className="panel full-panel audit-panel">
       <div className="panel-heading"><div><h3><ClipboardList size={17}/> Activity & audit preview</h3><p>Illustrative events only — not a persisted or tamper-proof audit log</p></div><span className="demo-tag-inline">SAMPLE DATA</span></div>
       <div className="audit-list">
-        <div className="audit-row"><span className="audit-dot"/></span><div><strong>Reconciliation run marked ready for review</strong><small>RUN-0024 · Aarav Industries · 08 Dec 2026, 10:42 AM</small></div></div>
+        <div className="audit-row"><span className="audit-dot"/><div><strong>Reconciliation run marked ready for review</strong><small>RUN-0024 · Aarav Industries · 08 Dec 2026, 10:42 AM</small></div></div>
         <div className="audit-row"><span className="audit-dot"/></span><div><strong>Exception EX-2048 added to review queue</strong><small>Taxable value differs · 08 Dec 2026, 10:31 AM</small></div></div>
         <div className="audit-row"><span className="audit-dot"/></span><div><strong>Sample purchase register loaded</strong><small>Northstar Traders · 08 Dec 2026, 09:55 AM</small></div></div>
       </div>
