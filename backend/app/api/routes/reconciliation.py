@@ -54,6 +54,20 @@ def _ensure_development_preview() -> None:
         )
 
 
+
+
+async def _read_bounded_body(request: Request, max_bytes: int, detail: str) -> bytes:
+    """Read request chunks only up to the configured byte limit."""
+    chunks: list[bytes] = []
+    total_bytes = 0
+    async for chunk in request.stream():
+        total_bytes += len(chunk)
+        if total_bytes > max_bytes:
+            raise HTTPException(status_code=413, detail=detail)
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def _parse_money(value: str, row_number: int, column: str) -> Decimal:
     normalized = value.strip() or "0"
     if not MONEY_PATTERN.fullmatch(normalized):
@@ -151,11 +165,13 @@ async def preview_import(
     declared_length = request.headers.get("content-length")
     if declared_length and declared_length.isdigit() and int(declared_length) > MAX_FILE_BYTES:
         raise HTTPException(status_code=413, detail=f"CSV exceeds the {MAX_FILE_BYTES // (1024 * 1024)} MB limit.")
-    content = await request.body()
+    content = await _read_bounded_body(
+        request,
+        MAX_FILE_BYTES,
+        f"CSV exceeds the {MAX_FILE_BYTES // (1024 * 1024)} MB limit.",
+    )
     if not content:
         raise HTTPException(status_code=422, detail="CSV file is empty.")
-    if len(content) > MAX_FILE_BYTES:
-        raise HTTPException(status_code=413, detail=f"CSV exceeds the {MAX_FILE_BYTES // (1024 * 1024)} MB limit.")
 
     valid_rows, errors = _parse_csv(content)
     return {
@@ -179,9 +195,11 @@ async def preview_reconciliation(request: Request) -> dict:
     declared_length = request.headers.get("content-length")
     if declared_length and declared_length.isdigit() and int(declared_length) > MAX_RECONCILIATION_BODY_BYTES:
         raise HTTPException(status_code=413, detail="Reconciliation request exceeds the 8 MiB limit.")
-    raw_body = await request.body()
-    if len(raw_body) > MAX_RECONCILIATION_BODY_BYTES:
-        raise HTTPException(status_code=413, detail="Reconciliation request exceeds the 8 MiB limit.")
+    raw_body = await _read_bounded_body(
+        request,
+        MAX_RECONCILIATION_BODY_BYTES,
+        "Reconciliation request exceeds the 8 MiB limit.",
+    )
     try:
         decoded = json.loads(raw_body)
         payload = ReconciliationRequest.model_validate(decoded)
