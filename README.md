@@ -60,7 +60,7 @@ The current API only exposes a health check. It is not connected to the frontend
 
 ## Current status
 
-The repository contains the initial React + TypeScript + Vite frontend foundation, a synthetic-data dashboard prototype, a minimal FastAPI health endpoint and automated build/test checks. It is **not production-ready**: authentication, backend business APIs, persistence, secure file processing and reconciliation are not implemented yet. The dashboard's demo figures are fabricated.
+The repository contains a React + TypeScript + Vite workspace with synthetic dashboard, client, reconciliation-run, exception-review, team-assignment, report-export and settings-preview screens; a minimal FastAPI health endpoint; and automated build/test checks. Exception edits, assignments and preferences are temporary browser state, and the downloadable report contains fixed synthetic data. It is **not production-ready**: authentication, backend business APIs, persistence, secure file processing and reconciliation are not implemented yet. The dashboard's demo figures are fabricated.
 
 ## Development sequence
 
