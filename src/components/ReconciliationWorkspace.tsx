@@ -133,7 +133,7 @@ function FilePicker({label,description,file,onChange,preview}:{label:string;desc
     <span className="import-file-icon"><FileSpreadsheet size={19}/></span>
     <span className="import-file-copy"><strong>{label}</strong><small>{description}</small><b>{file ? file.name : "Choose a CSV file"}</b></span>
     <span className="import-file-action"><Upload size={15}/>{file ? "Change" : "Browse"}</span>
-    <input type="file" accept=".csv,text/csv" onChange={event=>onChange(event.target.files?.[0] ?? null)}/>
+    <input type="file" accept=".csv,text/csv" onChange={event=>{onChange(event.currentTarget.files?.[0] ?? null);event.currentTarget.value="";}}/>
     {preview && <span className="import-file-count"><CheckCircle2 size={14}/> {preview.valid_record_count} valid rows · {preview.invalid_record_count} errors</span>}
   </label>;
 }
