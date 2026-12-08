@@ -236,7 +236,7 @@ function ExceptionWorkspace({search,onSearch,items,statuses,notes,onStatusChange
           {(notes[current.id]||[]).map((note,index)=><div className="review-note" key={index}>{note}<small>Added in this demo session</small></div>)}
           <textarea value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Add a review note…" rows={3}/>
           <button className="button button-primary add-note-button" type="button" onClick={addNote} disabled={!draft.trim()}>Add note</button>
-          <p className="settings-preview-note">Status changes and notes are temporary browser state. They are not saved to a server or recorded in a durable audit log.</p>
+          <p className="settings-preview-note">Status changes and notes remain available while navigating this app, but reset on refresh. They are not saved to a server or recorded in a durable audit log.</p>
         </div>}
       </div>
     </section>
@@ -304,7 +304,7 @@ function TeamPanel({items,assignments,onAssign}:{items:ExceptionItem[];assignmen
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3><UserPlus size={17}/> Exception assignments</h3><p>Change the sample owner for each open case</p></div></div>
       <div className="assignment-list">{items.map(item=><div className="assignment-row" key={item.id}><div><strong>{item.id}</strong><span>{item.client} · {item.issue}</span></div><select aria-label={`Assign ${item.id}`} value={assignments[item.id] || "Unassigned"} onChange={event=>onAssign(item.id,event.target.value)}><option>Unassigned</option><option>Priya Sharma</option><option>Rahul Das</option><option>S. Alam</option></select></div>)}</div>
-      <p className="settings-preview-note">Assignments are held only in this browser session. Login, permissions, shared storage and durable audit history are not implemented.</p>
+      <p className="settings-preview-note">Assignments remain available while navigating this app, but reset on refresh. Login, permissions, shared storage and durable audit history are not implemented.</p>
     </section>
   </div>;
 }
