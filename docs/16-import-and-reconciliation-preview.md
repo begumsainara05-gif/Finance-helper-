@@ -63,7 +63,7 @@ Rules version: `conservative-key-match-v0.1`.
 5. A unique key on both sides with field differences becomes `partial_match`, with field-level values included.
 6. Rows found on only one side become `missing_in_purchase_register` or `missing_in_gstr2b`.
 
-Results include source row references, category counts, rules version and a clear explanation. The engine is deterministic and stateless. It does not decide ITC eligibility, validate tax treatment, or prepare a GST filing.
+Results include source row references, category counts, rules version and a clear explanation. The browser-generated CSV workpaper includes the rules version, generation timestamp, source file SHA-256 fingerprints and category counts for traceability; it is still a preview artifact, not a persisted audit record. The engine is deterministic and stateless. It does not decide ITC eligibility, validate tax treatment, or prepare a GST filing.
 
 ## Before real data or production
 
