@@ -1,7 +1,7 @@
 # Implementation Baseline — v0.1
 
 ## Status
-Initial application foundation and development-only reconciliation preview APIs committed on `feat/v0.1-foundation`. The UI remains a prototype; the API validates a standard CSV template and compares canonical records without persistence. It is not production-ready. The exception status/notes and team assignments are browser-session demonstrations only; the report export contains fixed synthetic sample figures.
+Initial application foundation and development-only reconciliation preview APIs committed on `feat/v0.1-foundation`. The UI remains a prototype; the API validates a standard CSV template and compares canonical records without persistence. The overview and report metrics now derive from the latest in-memory reconciliation preview when one exists; before a run, sample dashboard figures are explicitly illustrative. The app is not production-ready.
 
 ## Stack decision
 - React 18 + TypeScript for typed, component-based UI.
