@@ -176,6 +176,27 @@ def test_reconciliation_returns_exact_partial_and_missing_categories() -> None:
     assert body["results"][2]["differences"][0]["field"] == "taxable_value"
 
 
+def test_reconciliation_rejects_wrong_content_type() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        content=b"{}",
+        headers={"content-type": "text/plain"},
+    )
+
+    assert response.status_code == 415
+
+
+def test_reconciliation_rejects_invalid_utf8_json() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        content=b"\\xff",
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Request body must be valid UTF-8 JSON."
+
+
 def test_reconciliation_flags_duplicate_keys_for_manual_review() -> None:
     record = {
         "supplier_gstin": "18AABCA1234F1Z5",
