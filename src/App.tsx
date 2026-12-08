@@ -317,7 +317,7 @@ function Stat({title,value,note,icon,tone,trend}:{title:string;value:string;note
   return <div className="stat-card"><div className="stat-top"><span>{title}</span><div className={`stat-icon ${tone}`}>{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{trend && (trend==="up"?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>)}{note}</div></div>;
 }
 function Status({value}:{value:string}) {
-  const tone=value==="Completed"?"green":value==="Open"||value==="Needs attention"?"red":value==="Assigned"?"blue":"amber";
+  const tone=value==="Completed"||value==="Resolved"?"green":value==="Open"||value==="Needs attention"?"red":value==="Assigned"?"blue":"amber";
   return <span className={`status ${tone}`}><i/>{value}</span>;
 }
 
