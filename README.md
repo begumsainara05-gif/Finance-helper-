@@ -8,6 +8,17 @@ Finance Helper is a CA-practice workspace for importing supported GST and purcha
 
 Start with the [documentation index](docs/README.md). The `docs/` directory contains the product vision, requirements, v0.1 scope, roadmap, UX/UI system, architecture, data model, API strategy, security/privacy requirements, reconciliation-engine specification, deferred AI strategy, QA/release process, business model, decision log and [implementation baseline](docs/15-implementation-baseline.md).
 
+## Open the website preview on your phone
+
+The easiest way to view the current interface is GitHub Codespaces. The repository includes a phone-preview setup that installs frontend dependencies and starts Vite automatically.
+
+1. Open the [Finance Helper Codespace setup](https://github.com/codespaces/new?repo=begumsainara05-gif%2FFinance-helper-&ref=feat%2Fv0.1-foundation) while signed in to the GitHub account that has access to this private repository.
+2. Tap **Create codespace** and wait for the workspace to finish setting up. The first start can take a few minutes.
+3. The website preview should open automatically when port 5173 is ready. If it does not, open the **Ports** tab, find **5173 — Finance Helper website**, and tap its open-in-browser icon.
+4. Keep the Codespace running while viewing the preview. Stop it from the Codespaces menu when finished to avoid using its free usage allowance unnecessarily.
+
+This is a development preview with fabricated data, not a public production deployment.
+
 ## Run the frontend locally
 
 Requirements: Node.js 20+ and npm.
@@ -17,9 +28,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. On a phone, you can use GitHub Codespaces: open the repository branch, select **Code → Codespaces → Create codespace**, then run the commands above in its terminal. In the **Ports** tab, open forwarded port 5173 in your browser.
-
-To verify a production build:
+Open the local URL printed by Vite. To verify a production build:
 
 ```bash
 npm run build
@@ -51,7 +60,7 @@ The current API only exposes a health check. It is not connected to the frontend
 
 ## Current status
 
-The repository contains the initial React + TypeScript + Vite frontend foundation and a synthetic-data dashboard prototype. It is **not production-ready**: authentication, backend APIs, persistence, secure file processing and reconciliation are not implemented yet. The dashboard's demo figures are fabricated.
+The repository contains the initial React + TypeScript + Vite frontend foundation, a synthetic-data dashboard prototype, a minimal FastAPI health endpoint and automated build/test checks. It is **not production-ready**: authentication, backend business APIs, persistence, secure file processing and reconciliation are not implemented yet. The dashboard's demo figures are fabricated.
 
 ## Development sequence
 
