@@ -11,6 +11,7 @@ import io
 import os
 from datetime import date
 from decimal import Decimal, InvalidOperation
+import json
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -23,6 +24,7 @@ router = APIRouter(prefix="/reconciliation", tags=["reconciliation-preview"])
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_ROWS = 5_000
 PREVIEW_ROWS = 25
+MAX_RECONCILIATION_BODY_BYTES = 8 * 1024 * 1024
 REQUIRED_COLUMNS = [
     "supplier_gstin",
     "recipient_gstin",
@@ -147,6 +149,7 @@ async def preview_import(
         "valid_record_count": len(valid_rows),
         "invalid_record_count": len(errors),
         "preview": valid_rows[:PREVIEW_ROWS],
+        "records": valid_rows,
         "errors": errors[:50],
         "errors_truncated": len(errors) > 50,
         "persisted": False,
@@ -155,6 +158,18 @@ async def preview_import(
 
 
 @router.post("/preview", summary="Run conservative deterministic reconciliation")
-def preview_reconciliation(payload: ReconciliationRequest) -> dict:
+async def preview_reconciliation(request: Request) -> dict:
     _ensure_development_preview()
+    declared_length = request.headers.get("content-length")
+    if declared_length and declared_length.isdigit() and int(declared_length) > MAX_RECONCILIATION_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Reconciliation request exceeds the 8 MiB limit.")
+    raw_body = await request.body()
+    if len(raw_body) > MAX_RECONCILIATION_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Reconciliation request exceeds the 8 MiB limit.")
+    try:
+        decoded = json.loads(raw_body)
+        payload = ReconciliationRequest.model_validate(decoded)
+    except (json.JSONDecodeError, ValidationError) as exc:
+        detail = exc.errors(include_url=False) if isinstance(exc, ValidationError) else "Request body must be valid JSON."
+        raise HTTPException(status_code=422, detail=detail) from exc
     return reconcile_records(payload.gstr2b_records, payload.purchase_records)
