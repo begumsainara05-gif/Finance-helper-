@@ -24,6 +24,8 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Team assignment preview uses the latest preview's generated cases, with assignments held in app memory across navigation and reset on refresh.
 - Reports workspace summarizing the latest in-memory reconciliation preview and exporting a result workpaper; an empty state appears before the first run.
 - Settings preview with session-only preferences.
+- Sidebar safety reminder now accurately toggles the demo notice; the overview period is presented as a static demo label rather than a non-functional data filter.
+- File pickers are disabled during an active reconciliation request; changing either source file invalidates both old validation previews and the previous result.
 - FastAPI health endpoint.
 - Bounded standard-template CSV preview endpoint (4 MiB, 5,000 rows; no persistence).
 - Stateless deterministic reconciliation preview with duplicate, exact, partial and one-sided missing categories.
@@ -38,11 +40,18 @@ All visible client names, GSTIN-like identifiers, invoice references and amounts
 - Interactive API documentation and the OpenAPI schema are disabled unless the development environment is explicitly enabled.
 - These are baseline hardening measures only; they do not replace authentication, authorization, tenant isolation, CSRF strategy for future cookie sessions, rate limiting, malware scanning, encrypted persistence or a production security review.
 
+## Quality and architecture records
+- `docs/17-auth-database-architecture-decision.md` compares database/authentication options and defines mandatory tenant-isolation invariants. PostgreSQL is the provisional data-model direction; no provider is selected.
+- `docs/18-interaction-quality-gates.md` defines the control inventory, interaction acceptance criteria and release-blocking UI defects.
+- Frontend automated interaction tests are not yet configured. TypeScript and Vite build success must not be represented as proof that every control works.
+
 ## Next implementation sequence
-1. Confirm native GSTR-2B and purchase-register file formats with a CA-reviewed sample corpus.
-2. Select and implement authentication, organization membership, database and tenant authorization.
-3. Implement secure quarantine, malware scanning, encrypted storage, durable import jobs and audit events.
-4. CA-review rules and test precision/recall before enabling real business workflows.
+1. Add automated frontend interaction tests and browser-level smoke coverage for the highest-risk journeys.
+2. Confirm native GSTR-2B and purchase-register file formats with a CA-reviewed sample corpus.
+3. Run synthetic-data proof-of-concepts for the shortlisted PostgreSQL/auth options; decide region, backup/recovery and operating costs.
+4. Implement authentication, organization membership and tenant authorization only after the architecture decision is approved.
+5. Implement secure quarantine, malware scanning, encrypted storage, durable import jobs and audit events.
+6. CA-review rules and test precision/recall before enabling real business workflows.
 
 ## Scope exclusions
 Automated GST filing, AI agents, banking integrations, payment holds/execution, supplier messaging and autonomous tax decisions remain excluded from v0.1.
