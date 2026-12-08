@@ -80,7 +80,7 @@ function downloadReconciliationCsv(result: ReconciliationResult) {
   ]);
   const csv = [headers,...rows].map(row=>row.map(value=>{
     const raw = String(value ?? "");
-    const safe = /^[\\s]*[=+@-]/.test(raw) ? "'" + raw : raw;
+    const safe = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
     return "\"" + safe.replace(/"/g,'""') + "\"";
   }).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob(["\uFEFF",csv], { type: "text/csv;charset=utf-8" }));
