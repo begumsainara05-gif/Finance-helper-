@@ -104,6 +104,18 @@ def test_reconciliation_returns_exact_partial_and_missing_categories() -> None:
         "supplier_gstin": "18AABCA1234F1Z5",
         "recipient_gstin": "18AACCN5678G1Z2",
         "document_type": "invoice",
+        "invoice_number": "INV-000",
+        "invoice_date": "2026-10-31",
+        "taxable_value": "250.00",
+        "igst": "45.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "source_row": 1,
+    }, {
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
         "invoice_number": "INV-001",
         "invoice_date": "2026-11-01",
         "taxable_value": "1000.00",
@@ -147,9 +159,9 @@ def test_reconciliation_returns_exact_partial_and_missing_categories() -> None:
     body = response.json()
     categories = [item["category"] for item in body["results"]]
     assert categories == [
+        "missing_in_purchase_register",
         "exact_match",
         "partial_match",
-        "missing_in_purchase_register",
         "missing_in_gstr2b",
     ]
     assert body["rules_version"] == "conservative-key-match-v0.1"
