@@ -33,7 +33,7 @@ Rules:
 
 Or use `source_type=purchase_register`.
 
-Send the raw file bytes with `Content-Type: text/csv`. The response includes a SHA-256 file fingerprint, valid/invalid row counts, up to 25 preview rows and up to 50 row errors. It explicitly returns `persisted: false`. The request body and parsed rows are discarded after the response.
+Send the raw file bytes with `Content-Type: text/csv`. The response includes a SHA-256 file fingerprint, valid/invalid row counts, up to 25 display-preview rows, the full validated `records` array for the next in-memory reconciliation request, and up to 50 row errors. It explicitly returns `persisted: false`. The request body and parsed rows are discarded after the response. The browser holds the returned records only while the current preview is open.
 
 ### Reconcile two validated record arrays
 
@@ -48,7 +48,7 @@ JSON body:
 }
 ```
 
-Each record uses the same canonical fields as the CSV plus `source_row` (the one-based CSV line number). Each side is limited to 5,000 records.
+Each record uses the same canonical fields as the CSV plus `source_row` (the one-based CSV line number). Each side is limited to 5,000 records and the JSON request body is limited to 8 MiB.
 
 ## Conservative matching rules
 
