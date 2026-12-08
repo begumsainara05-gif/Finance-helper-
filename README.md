@@ -23,6 +23,16 @@ The easiest way to view the current interface is GitHub Codespaces. The reposito
 
 If you already created a Codespace before the Python API was added, rebuild its container once from the Command Palette using **Codespaces: Rebuild Container**. This installs the Python feature and backend dependencies before the preview starts.
 
+### Quick reconciliation walkthrough
+
+1. Open **Reconciliation** in the left navigation.
+2. Download **Sample GSTR-2B** and **Sample purchase register**.
+3. Select each file in its matching upload card.
+4. Tap **Validate & reconcile**.
+5. Review the staging rows and the exact, partial, duplicate and missing classifications. Use **Export results CSV** for the preview workpaper.
+
+The sample pair is designed to produce one exact match, one partial match, one duplicate candidate, one GSTR-2B-only record and one purchase-only record.
+
 This is a development preview with fabricated data, not a public production deployment.
 
 ## Run the frontend locally
