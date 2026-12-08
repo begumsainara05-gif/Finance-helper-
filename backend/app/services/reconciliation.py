@@ -10,7 +10,7 @@ from collections import defaultdict
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 RULES_VERSION = "conservative-key-match-v0.1"
@@ -32,16 +32,28 @@ class InvoiceRecord(BaseModel):
     cess: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=14, decimal_places=2)
     source_row: int = Field(ge=1)
 
+    @field_validator("supplier_gstin", "recipient_gstin")
     @classmethod
-    def normalize_gstin(cls, value: str) -> str:
+    def validate_gstin(cls, value: str) -> str:
         normalized = value.strip().upper()
         if not GSTIN_PATTERN.fullmatch(normalized):
             raise ValueError("GSTIN must contain exactly 15 uppercase letters or digits")
         return normalized
 
+    @field_validator("invoice_number")
     @classmethod
     def normalize_invoice_number(cls, value: str) -> str:
-        return " ".join(value.strip().upper().split())
+        normalized = " ".join(value.strip().split())
+        if not normalized:
+            raise ValueError("Invoice number cannot be blank.")
+        return normalized
+
+    @field_validator("invoice_date")
+    @classmethod
+    def validate_invoice_date(cls, value: str) -> str:
+        from datetime import date
+        date.fromisoformat(value)
+        return value
 
 
 def _validate_gstin(value: str) -> str:
