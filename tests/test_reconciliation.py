@@ -270,3 +270,29 @@ def test_preview_api_is_disabled_when_environment_is_unset(monkeypatch) -> None:
     )
 
     assert response.status_code == 503
+
+
+def test_csv_preview_rejects_row_count_above_limit(monkeypatch) -> None:
+    from backend.app.api.routes import reconciliation
+
+    monkeypatch.setattr(reconciliation, "MAX_ROWS", 1)
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + VALID_ROW + VALID_ROW.replace("INV-001", "INV-002")).encode(),
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 413
+
+
+def test_reconciliation_rejects_oversized_json_body(monkeypatch) -> None:
+    from backend.app.api.routes import reconciliation
+
+    monkeypatch.setattr(reconciliation, "MAX_RECONCILIATION_BODY_BYTES", 10)
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        content=b'{"gstr2b_records": [], "purchase_records": []}',
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 413
