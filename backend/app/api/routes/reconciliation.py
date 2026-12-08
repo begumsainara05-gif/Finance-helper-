@@ -26,7 +26,7 @@ MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_ROWS = 5_000
 PREVIEW_ROWS = 25
 MAX_RECONCILIATION_BODY_BYTES = 8 * 1024 * 1024
-MONEY_PATTERN = re.compile(r"^\d+(?:\.\d{1,2})?$")
+MONEY_PATTERN = re.compile(r"^[0-9]+(?:\.[0-9]{1,2})?$")
 REQUIRED_COLUMNS = [
     "supplier_gstin",
     "recipient_gstin",
