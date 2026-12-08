@@ -1,0 +1,68 @@
+# Import and Reconciliation Preview API (Development Only)
+
+## Status and safety boundary
+
+The current API supports a bounded, stateless preview flow for a **Finance Helper standard CSV template**. It does not claim to parse native GST portal downloads or arbitrary accounting exports. No files, parsed records, reconciliation results or taxpayer information are written to a database or object store.
+
+The preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They have no authentication or tenant isolation and are for local development with synthetic fixtures only. Do not expose them publicly or submit real client data.
+
+## Standard CSV template
+
+Use UTF-8 CSV with this exact lowercase header row and column order:
+
+```csv
+supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,taxable_value,igst,cgst,sgst,cess
+18AABCA1234F1Z5,18AACCN5678G1Z2,invoice,INV-001,2026-11-01,1000.00,180.00,0.00,0.00,0.00
+```
+
+Rules:
+- `document_type`: `invoice`, `credit_note` or `debit_note`.
+- `invoice_date`: ISO date `YYYY-MM-DD`.
+- GSTIN values: 15 uppercase letters/digits (format check only; not a checksum or government validation).
+- Monetary values: non-negative decimal values with at most two decimal places.
+- Tax fields may be zero; all ten columns are required.
+- Maximum file size: 4 MiB. Maximum data rows: 5,000.
+- Unsupported columns, duplicate headers, invalid encoding and malformed CSV are rejected.
+- Invalid rows are reported with their source line number; they are not silently accepted.
+
+## Endpoints
+
+### Validate and preview one CSV
+
+`POST /api/v1/reconciliation/imports/preview?source_type=gstr2b`
+
+Or use `source_type=purchase_register`.
+
+Send the raw file bytes with `Content-Type: text/csv`. The response includes a SHA-256 file fingerprint, valid/invalid row counts, up to 25 preview rows and up to 50 row errors. It explicitly returns `persisted: false`. The request body and parsed rows are discarded after the response.
+
+### Reconcile two validated record arrays
+
+`POST /api/v1/reconciliation/preview`
+
+JSON body:
+
+```json
+{
+  "gstr2b_records": [],
+  "purchase_records": []
+}
+```
+
+Each record uses the same canonical fields as the CSV plus `source_row` (the one-based CSV line number). Each side is limited to 5,000 records.
+
+## Conservative matching rules
+
+Rules version: `conservative-key-match-v0.1`.
+
+1. Candidate key is supplier GSTIN + document type + invoice number after trimming, uppercasing and collapsing whitespace.
+2. Punctuation is not removed; no fuzzy matching or monetary tolerance is applied.
+3. More than one row for a key on either side becomes `duplicate_candidate` and requires manual review.
+4. A unique key on both sides is `exact_match` only when recipient GSTIN, invoice date, taxable value and all tax components are equal.
+5. A unique key on both sides with field differences becomes `partial_match`, with field-level values included.
+6. Rows found on only one side become `missing_in_purchase_register` or `missing_in_gstr2b`.
+
+Results include source row references, category counts, rules version and a clear explanation. The engine is deterministic and stateless. It does not decide ITC eligibility, validate tax treatment, or prepare a GST filing.
+
+## Before real data or production
+
+Still required: CA-reviewed native source schemas and rules; authentication; organization membership and server-side tenant isolation; encrypted quarantine/object storage; malware scanning; durable import/job lifecycle; database persistence and migrations; idempotent jobs; audit event storage; retention/deletion controls; monitoring; backups and restore testing; privacy/legal review; security testing; and explicit production configuration. Do not infer production readiness from passing CI.
