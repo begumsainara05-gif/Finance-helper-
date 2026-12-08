@@ -55,7 +55,7 @@ function App() {
           <button className="icon-button close-nav" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button>
         </div>
 
-        <button className="workspace-switch">
+        <button className="workspace-switch" type="button" disabled title="Workspace switching requires authenticated organization access.">
           <div className="workspace-avatar">AC</div>
           <div className="workspace-copy"><strong>Atlas & Co.</strong><span>CA Practice</span></div>
           <ChevronDown size={15} />
@@ -81,13 +81,13 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{section}</strong></div></div>
-          <div className="topbar-actions"><div className="demo-pill"><span/> DEMO WORKSPACE</div><button className="icon-button notification" aria-label="Notifications"><Bell size={18}/><i/></button><div className="topbar-avatar">SA</div></div>
+          <div className="topbar-actions"><div className="demo-pill"><span/> DEMO WORKSPACE</div><button className="icon-button notification" aria-label="Notifications unavailable in demo" disabled title="Notification delivery is not connected."><Bell size={18}/><i/></button><div className="topbar-avatar">SA</div></div>
         </header>
 
         <div className="page-content">
           <div className="welcome-row">
             <div><div className="eyebrow">{todayLabel}</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Track reconciliation runs across your client workspaces." : `Your practice's ${section.toLowerCase()} workspace.`}</p></div>
-            <div className="welcome-actions"><button className="button button-secondary" onClick={() => go("Clients")}><Plus size={16}/> Add client</button><button className="button button-primary" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button></div>
+            <div className="welcome-actions"><button className="button button-secondary" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button><button className="button button-primary" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button></div>
           </div>
 
           {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>All figures and client records are synthetic sample data. No real taxpayer information is used.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
@@ -121,11 +121,11 @@ function App() {
 
             <section className="panel exceptions-panel">
               <div className="panel-heading"><div><h3>Recent exceptions</h3><p>Latest discrepancies from your reconciliation runs</p></div><button className="text-action" onClick={() => go("Exceptions")}>See all exceptions <ArrowRight size={14}/></button></div>
-              <div className="table-wrap"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>ISSUE</th><th>AMOUNT</th><th>STATUS</th><th/></tr></thead><tbody>{exceptions.slice(0,3).map(e => <tr key={e.id}><td><strong className="ref-id">{e.id}</strong><small className="sub-cell">{e.invoice}</small></td><td>{e.client}</td><td>{e.issue}</td><td className="amount">{e.amount}</td><td><Status value={e.status}/></td><td><button className="row-more" aria-label={`More options for ${e.id}`}><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div>
+              <div className="table-wrap"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>ISSUE</th><th>AMOUNT</th><th>STATUS</th><th/></tr></thead><tbody>{exceptions.slice(0,3).map(e => <tr key={e.id}><td><strong className="ref-id">{e.id}</strong><small className="sub-cell">{e.invoice}</small></td><td>{e.client}</td><td>{e.issue}</td><td className="amount">{e.amount}</td><td><Status value={e.status}/></td><td><button className="row-more" type="button" disabled aria-label={`More options unavailable for ${e.id}`} title="Actions are not connected in this demo."><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div>
             </section>
           </>}
 
-          {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" onClick={() => alert("Client creation will be connected to the backend in a later implementation step.")}><Plus size={16}/> Add client</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><button className="filter-button"><Filter size={15}/> Filter</button></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>c.name.toLowerCase().includes(search.toLowerCase())||c.gstin.toLowerCase().includes(search.toLowerCase())).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}</tbody></table></div></section>}
+          {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><button className="filter-button" type="button" disabled title="Client filters are not implemented in this preview."><Filter size={15}/> Filter</button></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>c.name.toLowerCase().includes(search.toLowerCase())||c.gstin.toLowerCase().includes(search.toLowerCase())).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}</tbody></table></div></section>}
 
           {section === "Exceptions" && <ExceptionWorkspace search={search} onSearch={setSearch}/> }
 
