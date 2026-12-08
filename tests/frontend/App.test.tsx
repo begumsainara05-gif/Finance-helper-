@@ -18,10 +18,21 @@ describe("Finance Helper workspace interactions", () => {
     renderApp();
 
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.getByRole("button", { name: "Close navigation" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reports" }));
 
-    expect(screen.getByText("Workspace").parentElement).toHaveTextContent("Reports");
-    expect(screen.getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Reports");
+    expect(screen.queryByRole("button", { name: "Close navigation" })).not.toBeInTheDocument();
+  });
+
+
+  it("supports keyboard activation for navigation controls", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const reportsButton = screen.getByRole("button", { name: "Reports" });
+    reportsButton.focus();
+    await user.keyboard("{Enter}");
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Reports");
   });
 
   it("composes client search with the status filter", async () => {
