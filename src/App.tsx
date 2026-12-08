@@ -85,7 +85,7 @@ function App() {
           {navigation.map(({ label, icon: Icon }) => (
             <button key={label} className={`nav-item ${section === label ? "active" : ""}`} onClick={() => go(label)}>
               <Icon size={18} strokeWidth={1.8}/><span>{label}</span>
-              {label === "Exceptions" && <span className="nav-count">12</span>}
+              {label === "Exceptions" && <span className="nav-count">{liveResult ? reviewItems.length : 12}</span>}
             </button>
           ))}
         </nav>
@@ -236,7 +236,7 @@ function ExceptionWorkspace({search,onSearch,items}:{search:string;onSearch:(val
   };
   return <div className="exception-workspace">
     <section className="panel full-panel">
-      <div className="panel-heading"><div><h3>Exception queue</h3><p>Review sample discrepancies — this is not a tax eligibility decision</p></div><span className="demo-tag-inline">DEMO DATA</span></div>
+      <div className="panel-heading"><div><h3>Exception queue</h3><p>Review differences from the latest CSV preview or sample queue — not a tax eligibility decision</p></div><span className="demo-tag-inline">DEMO DATA</span></div>
       <div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={event=>onSearch(event.target.value)} placeholder="Search reference, client or invoice"/></div></div>
       <div className="exception-review-grid">
         <div className="exception-list">{visible.map(item=><button type="button" key={item.id} className={`exception-select-row ${selected===item.id || (!visible.some(row=>row.id===selected) && visible[0]?.id===item.id)?"selected":""}`} onClick={()=>setSelected(item.id)}><div><strong>{item.id}</strong><small>{item.client} · {item.invoice}</small><span>{item.issue}</span></div><Status value={statuses[item.id]||item.status}/></button>)}{visible.length===0&&<p className="empty-search">{items.length === 0 ? "No exceptions were detected in the latest preview." : "No sample exceptions match this search."}</p>}</div>
