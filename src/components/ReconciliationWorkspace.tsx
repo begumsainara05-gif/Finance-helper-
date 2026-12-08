@@ -21,6 +21,7 @@ type ImportPreview = {
   valid_record_count: number;
   invalid_record_count: number;
   records: InvoiceRecord[];
+  preview: InvoiceRecord[];
   errors: { row: number; message: string }[];
   errors_truncated: boolean;
   persisted: false;
@@ -197,7 +198,8 @@ export function ReconciliationWorkspace() {
       <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || busy}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={busy}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
       {error && <div className="import-error"><AlertCircle size={16}/><span>{error}</span></div>}
       {(gstrPreview || purchasePreview) && <div className="import-validation-grid">
-        {[{title:"GSTR-2B validation",preview:gstrPreview},{title:"Purchase register validation",preview:purchasePreview}].map(item=>item.preview&&<div className="validation-card" key={item.title}><strong>{item.title}</strong><span>{item.preview.valid_record_count} valid · {item.preview.invalid_record_count} invalid</span><small>SHA-256: {item.preview.file_sha256.slice(0,18)}…</small>{item.preview.errors.slice(0,4).map(issue=><p key={issue.row}>Row {issue.row}: {issue.message}</p>)}</div>)}
+        {[{title:"GSTR-2B validation",preview:gstrPreview},{title:"Purchase register validation",preview:purchasePreview}].map(item=>item.preview&&<div className="validation-card" key={item.title}><strong>{item.title}</strong><span>{item.preview.valid_record_count} valid · {item.preview.invalid_record_count} invalid</span><small>SHA-256: {item.preview.file_sha256.slice(0,18)}…</small>{item.preview.errors.slice(0,4).map(issue=><p key={issue.row}>Row {issue.row}: {issue.message}</p>)}
+          {item.preview.preview.length > 0 && <div className="staging-preview"><strong>First {item.preview.preview.length} validated rows</strong><div className="table-wrap"><table><thead><tr><th>ROW</th><th>INVOICE</th><th>DATE</th><th>TAXABLE VALUE</th></tr></thead><tbody>{item.preview.preview.slice(0,5).map(row=><tr key={row.source_row}><td>{row.source_row}</td><td>{row.invoice_number}</td><td>{row.invoice_date}</td><td>₹{Number(row.taxable_value).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>)}</tbody></table></div></div>}</div>)}
       </div>}
     </section>
     {result && <section className="panel full-panel results-panel">
