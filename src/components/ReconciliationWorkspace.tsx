@@ -65,6 +65,27 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
+function downloadReconciliationCsv(result: ReconciliationResult) {
+  const headers = ["category","supplier_gstin","document_type","invoice_number","gstr2b_source_rows","purchase_source_rows","field_differences","explanation"];
+  const rows = result.results.map(item => [
+    item.category,
+    item.match_key.supplier_gstin,
+    item.match_key.document_type,
+    item.match_key.invoice_number,
+    item.gstr2b_rows.join("; "),
+    item.purchase_rows.join("; "),
+    item.differences.map(diff=>`${diff.field}: GSTR-2B=${diff.gstr2b_value}; Purchase=${diff.purchase_value}`).join(" | "),
+    item.explanation
+  ]);
+  const csv = [headers,...rows].map(row=>row.map(value=>"\"" + String(value ?? "").replace(/"/g,'""') + "\"").join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\\uFEFF",csv], { type: "text/csv;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "finance-helper-reconciliation-preview.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 function downloadSyntheticSample(sourceType: SourceType) {
   const header = "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,taxable_value,igst,cgst,sgst,cess";
   const supplier = "18AABCA1234F1Z5";
@@ -180,7 +201,7 @@ export function ReconciliationWorkspace() {
       </div>}
     </section>
     {result && <section className="panel full-panel results-panel">
-      <div className="panel-heading"><div><h3>Reconciliation preview</h3><p>Rules {result.rules_version} · {result.gstr2b_count.toLocaleString()} GSTR-2B rows compared with {result.purchase_count.toLocaleString()} purchase rows</p></div><span className="demo-tag-inline">NOT SAVED</span></div>
+      <div className="panel-heading"><div><h3>Reconciliation preview</h3><p>Rules {result.rules_version} · {result.gstr2b_count.toLocaleString()} GSTR-2B rows compared with {result.purchase_count.toLocaleString()} purchase rows</p></div><div className="import-result-actions"><button className="text-action" type="button" onClick={()=>downloadReconciliationCsv(result)}><Download size={14}/> Export results CSV</button><span className="demo-tag-inline">NOT SAVED</span></div></div>
       <div className="result-count-grid">
         {[
           ["Exact matches",result.category_counts.exact_match || 0,"exact_match"],
