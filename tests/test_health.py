@@ -19,3 +19,12 @@ def test_api_docs_are_available() -> None:
     response = client.get("/api/docs")
 
     assert response.status_code == 200
+
+
+def test_api_sets_baseline_security_and_no_store_headers() -> None:
+    response = client.get("/api/v1/health")
+
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
