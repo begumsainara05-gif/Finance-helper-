@@ -8,12 +8,13 @@
 - Human approval for tax-sensitive, financial and external actions.
 - Synthetic data only in prototypes/test environments.
 - Familiar, low-friction UX; do not copy Meta branding or proprietary assets.
+- PostgreSQL is the preferred data model for the relational domain; provider selection remains deferred pending synthetic proof-of-concept and security/operations review (ADR-001).
 
 ## Open product questions
 Which firm segment has the strongest unmet need? Which file formats are common? How much time is spent per client? Which mismatch categories are costly? What tools are used today? What would trigger switching? What price and support burden are viable?
 
 ## Open technical questions
-Exact supported file schemas/versions; file limits; stack and hosting; auth implementation; storage region; recovery objectives; CA-reviewed test corpus.
+Exact supported file schemas/versions; file limits; stack and hosting; auth implementation; storage region; recovery objectives; CA-reviewed test corpus; provider selection, JWT verification path, RLS execution model, private object storage and restore evidence.
 
 ## Open legal questions
 Applicable DPDP provisions at launch; processor/controller roles; authorized GSTN/GSP/ASP routes; filing approvals; supplier messaging consent; banking partner permissions.
