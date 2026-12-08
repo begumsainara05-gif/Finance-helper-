@@ -334,3 +334,7 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 
 
 .exception-detail .detail-fact strong { max-width: 65%; overflow-wrap: anywhere; }
+
+
+.hidden-workspace { display: none; }
+.active-workspace { display: block; }
