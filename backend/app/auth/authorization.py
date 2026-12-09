@@ -123,6 +123,13 @@ async def authorized_tenant_transaction(
                 raise RuntimeError("identity uniqueness invariant was violated")
             internal_user_id = _canonical_uuid(mapped_rows[0][0], "internal_user_id")
 
+            # Clear verified provider claims before switching to the ordinary
+            # application role; only the resolved internal user/org context remains.
+            await connection.execute(
+                "SELECT set_config('app.verified_issuer', '', true), "
+                "set_config('app.verified_subject', '', true)"
+            )
+
             # Phase 2: switch to the ordinary RLS-enforced application role.
             # The deployment login principal must be explicitly granted membership
             # in both non-login roles; that runtime role is not created by this POC.
