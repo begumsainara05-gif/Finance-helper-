@@ -12,7 +12,7 @@ from typing import Callable
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from psycopg import Error as PsycopgError
-from psycopg_pool import AsyncConnectionPool, PoolError
+from psycopg_pool import AsyncConnectionPool, PoolClosed, PoolTimeout, TooManyRequests
 
 from backend.app.auth.authorization import (
     ALLOWED_PERMISSIONS,
@@ -73,7 +73,7 @@ def require_authorized_tenant(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="The organization selection is invalid.",
             ) from exc
-        except (PsycopgError, PoolError) as exc:
+        except (PsycopgError, PoolClosed, PoolTimeout, TooManyRequests) as exc:
             # Do not expose DSNs, SQL, provider details or database error messages.
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
