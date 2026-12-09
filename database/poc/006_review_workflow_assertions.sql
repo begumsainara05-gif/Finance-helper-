@@ -27,6 +27,23 @@ VALUES
  '34000000-0000-4000-8000-000000000001',
  'workflow-case-c-001', 'open');
 
+-- A second tenant's valid run/case is used only for negative cross-tenant assertions.
+INSERT INTO finance_helper_poc.reconciliation_runs
+    (id, organization_id, client_id, idempotency_key, rules_version, status)
+VALUES
+('34000000-0000-4000-8000-000000000002',
+ '11000000-0000-4000-8000-000000000002',
+ '13000000-0000-4000-8000-000000000002',
+ 'workflow-run-b-001', 'synthetic-rules-v1', 'completed');
+INSERT INTO finance_helper_poc.exception_cases
+    (id, organization_id, client_id, reconciliation_run_id, case_key, status)
+VALUES
+('35000000-0000-4000-8000-000000000002',
+ '11000000-0000-4000-8000-000000000002',
+ '13000000-0000-4000-8000-000000000002',
+ '34000000-0000-4000-8000-000000000002',
+ 'workflow-case-b-001', 'open');
+
 BEGIN;
 SET LOCAL ROLE finance_helper_app;
 SELECT set_config('app.current_user_id', '32000000-0000-4000-8000-000000000001', true);
@@ -87,9 +104,54 @@ BEGIN
         RAISE EXCEPTION 'FAIL: cross-tenant workflow rows became visible';
     END IF;
     RAISE NOTICE 'PASS: active tenant can read its own match, comment, assignment and audit rows only';
-END $$;
 
-DO $$
+    BEGIN
+        INSERT INTO finance_helper_poc.match_results
+            (organization_id, client_id, reconciliation_run_id, result_key,
+             category, rule_id, explanation)
+        VALUES
+            ('11000000-0000-4000-8000-000000000002',
+             '13000000-0000-4000-8000-000000000002',
+             '34000000-0000-4000-8000-000000000002',
+             'forbidden-cross-tenant-result', 'needs_review',
+             'synthetic-negative-test', 'Must be rejected');
+        RAISE EXCEPTION 'FAIL: cross-tenant match-result insert was accepted';
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'PASS: RLS blocks cross-tenant match-result insert';
+    END;
+
+    BEGIN
+        INSERT INTO finance_helper_poc.case_comments
+            (organization_id, client_id, exception_case_id, author_user_id, body)
+        VALUES
+            ('31000000-0000-4000-8000-000000000001',
+             '33000000-0000-4000-8000-000000000001',
+             '35000000-0000-4000-8000-000000000002',
+             '32000000-0000-4000-8000-000000000001',
+             'Must fail composite tenant/client reference');
+        RAISE EXCEPTION 'FAIL: cross-tenant case reference was accepted';
+    EXCEPTION WHEN foreign_key_violation THEN
+        RAISE NOTICE 'PASS: composite foreign key blocks cross-tenant case reference';
+    END;
+
+    BEGIN
+        INSERT INTO finance_helper_poc.exception_assignment_events
+            (organization_id, client_id, exception_case_id, action,
+             assignee_user_id, changed_by_user_id)
+        VALUES
+            ('31000000-0000-4000-8000-000000000001',
+             '33000000-0000-4000-8000-000000000001',
+             '35000000-0000-4000-8000-000000000001',
+             'assigned',
+             '12000000-0000-4000-8000-000000000002',
+             '32000000-0000-4000-8000-000000000001');
+        RAISE EXCEPTION 'FAIL: cross-tenant assignee was accepted';
+    EXCEPTION WHEN foreign_key_violation THEN
+        RAISE NOTICE 'PASS: assignment requires a same-organization membership';
+    END;
+END $;
+
+DO $
 BEGIN
     BEGIN
         UPDATE finance_helper_poc.audit_events
