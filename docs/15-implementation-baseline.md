@@ -38,40 +38,40 @@ All visible client names, GSTIN-like identifiers, invoice references and amounts
 - API responses include no-store, no-cache, MIME-sniffing, framing, referrer and browser-permission headers.
 - CORS uses an explicit origin allowlist, rejects wildcard configuration and does not reflect untrusted origins.
 - Interactive API documentation and the OpenAPI schema are disabled unless the development environment is explicitly enabled.
-- These are baseline hardening measures only; they do not replace authentication, authorization, tenant isolation, CSRF strategy for future cookie sessions, rate limiting, malware scanning, encrypted persistence or a production security review.
+- These are baseline hardening measures only; they do not replace authentication, authorization, tenant isolation, rate limiting, malware scanning, encrypted persistence or a production security review.
 
 ## Quality and architecture records
 - `docs/17-auth-database-architecture-decision.md` compares database/authentication options and defines mandatory tenant-isolation invariants. PostgreSQL is the provisional data-model direction; no provider is selected.
-- `docs/18-interaction-quality-gates.md` defines the control inventory, interaction acceptance criteria and release-blocking UI defects.
+- `docs/18-interaction-quality-gates.md` defines the control inventory, interaction acceptance criteria and known browser/assistive-technology limits.
+- `docs/19-postgresql-schema-and-tenant-safety-plan.md` defines provider-neutral tables, tenant constraints, request authorization, private file lifecycle and migration gates.
+- `docs/20-provider-evaluation-and-synthetic-poc.md` records the provider comparison and synthetic-only acceptance gates.
+- `docs/22-api-security-performance-and-scalability.md` now defines access/refresh-token safeguards, distributed rate limiting, database pool/query controls, latency measurement, observability, load-balancing prerequisites and release-blocking tests. These are requirements, not implemented runtime controls.
 - Frontend interaction tests use Vitest 5.1.2, jsdom and React Testing Library. They cover navigation and keyboard activation, client search/filter composition, exception search/status/note persistence and keyboard-only note submission, assignments, settings, disabled actions, reconciliation success/error/reset, result pagination, stale-result invalidation on file replacement, and report CSV export encoding/formula neutralization.
 - Playwright 1.65.2 runs Chromium browser smoke tests for desktop client filtering, 390px mobile navigation, keyboard-only exception note submission, and a real browser CSV download using synthetic API fixtures.
-- `package-lock.json` is committed. CI uses `npm ci` and fails on moderate-or-higher npm advisories; the current audit reports zero vulnerabilities. The dependency tree is locked to Vitest 5.1.2 and Playwright 1.65.2.
 - Chromium smoke coverage does not replace Firefox/WebKit testing, full responsive device testing, or assistive-technology conformance. Real browser tests use synthetic mocked API responses and do not verify the backend's live deployment.
 
 ## Next implementation sequence
 1. Expand browser validation to Firefox/WebKit, more narrow viewport sizes, actual screen-reader/assistive-technology checks and live-backend integration after the API is safely deployable.
 2. Confirm native GSTR-2B and purchase-register file formats with a CA-reviewed sample corpus.
 3. Run synthetic-data proof-of-concepts for the shortlisted PostgreSQL/auth options; decide region, backup/recovery and operating costs.
-4. Implement authentication, organization membership and tenant authorization only after the architecture decision is approved.
-5. Implement secure quarantine, malware scanning, encrypted storage, durable import jobs and audit events.
-6. CA-review rules and test precision/recall before enabling real business workflows.
+4. Implement verified identity, server-side subject mapping, organization membership and tenant authorization only after the architecture decision is approved.
+5. Add bounded, observable database access and transaction-safe tenant context; then implement secure quarantine, malware scanning, encrypted storage, durable import jobs and audit events.
+6. Add distributed rate limiting and session/refresh-token controls before public protected APIs.
+7. Establish synthetic load-test baselines and service objectives. Add multiple API replicas/load balancing only when measured traffic justifies it and statelessness/shared coordination are proven.
+8. CA-review rules and test precision/recall before enabling real business workflows.
 
 ## Scope exclusions
 Automated GST filing, AI agents, banking integrations, payment holds/execution, supplier messaging and autonomous tax decisions remain excluded from v0.1.
-
 
 ## CI maintenance (2026-12-09)
 - Updated GitHub Actions checkout, setup-node and setup-python to current Node 24-compatible major releases.
 - Replaced the deprecated plain-httpx Starlette TestClient integration with `httpx2`.
 - Follow-up CI passed frontend interaction tests, production build, Chromium browser tests and backend tests; npm audit reports zero vulnerabilities.
 
-
 ## Backend dependency audit gate (2026-12-09)
 - CI installs the Python dependency auditor and runs `pip-audit -r requirements.txt` before backend tests. A known vulnerable resolved dependency now fails the backend job rather than relying only on frontend npm auditing.
 - This is an advisory database check of the declared Python dependency graph; it does not replace dependency pinning, code review, runtime hardening or a production security assessment.
-
 - The first Python dependency audit identified advisory PYSEC-2026-1845 in pytest 8.4.2; pytest was upgraded to the published fixed line (9.0.3+) and the audit remains a blocking CI gate. Confirm the latest CI result before treating the remediation as verified.
-
 
 ## Architecture preparation update (2026-12-09)
 - Added `docs/17-auth-database-architecture-decision.md`: PostgreSQL remains the provisional relational model; Supabase and Neon remain candidates for synthetic-data proof-of-concept only. No provider or production data path is approved.
@@ -80,19 +80,16 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - These are design artifacts only. No database, authentication provider, object storage, production secrets or real-data upload path was added.
 - Next gate: run isolated synthetic-data proofs of concept for Supabase Postgres/Auth and Neon Postgres plus a separately evaluated identity provider; compare region, JWT verification, RLS behavior through the actual FastAPI connection path, private storage, backups/restore, retention, quotas and total operating cost. Do not start persistent customer-data implementation until the ADR is formally resolved.
 
-
 ## Strict JSON boundary hardening (2026-12-09)
 - Reconciliation JSON parsing now rejects duplicate keys at all nesting levels and rejects non-standard numeric constants (`NaN`, `Infinity`, `-Infinity`).
 - Structured Pydantic request-validation errors are handled before generic JSON parsing errors so clients retain actionable schema feedback.
 - Added regression coverage for duplicate top-level keys, duplicate nested invoice fields and all three non-standard numeric constants.
 - These changes harden the development preview parser only; they do not make the endpoint authenticated, tenant-isolated or suitable for real taxpayer data. The latest feature-branch CI run (2026-12-09, run 48357696977) completed successfully, including backend tests, frontend interaction tests, production build, Chromium browser smoke tests and both dependency-audit gates.
 
-
 ## Production CORS default hardening (2026-12-09)
 - Localhost CORS origins are now supplied only when `FINANCE_HELPER_ENV=development`.
 - In production mode, an absent `FINANCE_HELPER_CORS_ORIGINS` produces an empty allowlist (deny all browser origins); deployment must explicitly configure exact trusted origins.
 - Added a regression test for the production default. CORS is not authentication or authorization, and non-browser clients are not restricted by CORS.
-
 
 ## Synthetic PostgreSQL constraint experiment (2026-12-09)
 - Added `database/poc/001_tenant_schema.sql`, an isolated draft schema for organizations, identity-subject references, memberships, clients, import jobs, source records, reconciliation runs and exception cases.
@@ -101,17 +98,10 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - This experiment demonstrates only selected relational constraints. It does not implement or prove authentication, authorization, RLS, tenant request context, concurrency, storage, retention, backups or recovery. Provider selection remains open; no real data or production persistence is approved.
 - Before relying on this draft, run it in a disposable PostgreSQL instance, review the SQL with a database engineer, add automated migration tests and separately prove API authorization plus RLS using the actual FastAPI database role/connection path.
 
-## Latest CI verification (2026-12-09)
-- Feature-branch workflow run `48357696977` for commit `07973fc2f1b8ed36e344459a0502a9dfc6bad633` completed with conclusion `success`.
-- Both jobs completed successfully: TypeScript/frontend build and interaction/browser checks; backend dependency audit and API tests.
-- This verification applies to the commit tested by that run. The PostgreSQL POC files and documentation added afterward are not included in that CI run; they require a fresh workflow run.
-
-
 ## PostgreSQL POC CI integration (2026-12-09)
 - Added a dedicated GitHub Actions job using a disposable PostgreSQL 16 container. It applies the draft schema and runs the four SQL constraint assertions with `ON_ERROR_STOP=1`.
 - The job is isolated from the application backend and uses a CI-only test password; no external database, provider account, persistent service or customer data is involved.
 - First PostgreSQL job result: success in workflow run `48359610079`. The overall workflow's frontend Chromium installation was still running when this note was recorded; do not infer the full workflow result from the PostgreSQL job alone.
-
 
 ## Provider evaluation plan (2026-12-09)
 - Added `docs/20-provider-evaluation-and-synthetic-poc.md` with a current Supabase-versus-Neon comparison, provider-specific integration checks and 12 blocking synthetic-data POC gates.
@@ -119,3 +109,8 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Current free-tier comparison is not a production-readiness verdict: Supabase Free has no automatic backups and pauses projects after inactivity; Neon Free publishes a 6-hour instant-restore window. Restore/export drills and a documented recovery plan remain mandatory.
 - Supabase RLS requires explicit grants and operation policies; privileged secret/service-role access bypasses RLS. The FastAPI request path must verify tokens and use a least-privilege database role with transaction-safe tenant context.
 - No provider account, paid service, database project, credential, SDK or production persistence was created. The provider decision remains deferred; all future POC fixtures must be fabricated.
+
+## API security and performance architecture (2026-12-09)
+- Added `docs/22-api-security-performance-and-scalability.md` and linked it from the documentation index.
+- This is a requirements and acceptance-test baseline only. Access/refresh tokens, rate limiting, distributed state, database persistence, production telemetry, load testing and load balancing are not yet implemented.
+- The current preview API remains development-only, stateless and synthetic-data-only. Do not represent this planning work as production security or performance capability.
