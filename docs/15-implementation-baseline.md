@@ -86,3 +86,9 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Structured Pydantic request-validation errors are handled before generic JSON parsing errors so clients retain actionable schema feedback.
 - Added regression coverage for duplicate top-level keys, duplicate nested invoice fields and all three non-standard numeric constants.
 - These changes harden the development preview parser only; they do not make the endpoint authenticated, tenant-isolated or suitable for real taxpayer data. Await CI before marking the changes verified.
+
+
+## Production CORS default hardening (2026-12-09)
+- Localhost CORS origins are now supplied only when `FINANCE_HELPER_ENV=development`.
+- In production mode, an absent `FINANCE_HELPER_CORS_ORIGINS` produces an empty allowlist (deny all browser origins); deployment must explicitly configure exact trusted origins.
+- Added a regression test for the production default. CORS is not authentication or authorization, and non-browser clients are not restricted by CORS.
