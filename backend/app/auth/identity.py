@@ -13,7 +13,8 @@ from urllib.parse import urlparse
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jwt import InvalidTokenError, PyJWKClient, PyJWKClientError
+from jwt import PyJWKClient
+from jwt.exceptions import InvalidTokenError, PyJWKClientError
 
 bearer_scheme = HTTPBearer(auto_error=False)
 ALLOWED_ALGORITHMS = ("RS256", "ES256")
