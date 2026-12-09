@@ -11,7 +11,7 @@
 1. Switch to the restricted `finance_helper_identity_resolver` role.
 2. Set transaction-local verified issuer and subject from a `VerifiedIdentity` value produced by token verification.
 3. Resolve exactly one internal user from `external_identities`.
-4. Reset role and switch to the RLS-enforced `finance_helper_app` role.
+4. Switch directly to the RLS-enforced `finance_helper_app` role with `SET LOCAL ROLE`; no session-scoped role reset is used.
 5. Set transaction-local internal user and requested organization IDs.
 6. Re-check active membership in that organization.
 7. Check the requested permission using the database's `SECURITY INVOKER` permission function.
@@ -40,7 +40,7 @@ The disposable PostgreSQL 16 CI job tests:
 
 - This is still a POC helper using the `finance_helper_poc` schema, not a production migration.
 - No provider is selected, no database login principal is created, and no role-membership grant for a runtime login is provisioned.
-- The runtime database principal must be explicitly granted membership in both non-login roles; test that exact role-switch behavior through the selected provider and pooler.
+- The runtime database principal must be explicitly granted membership in both non-login roles; test that exact role-switch behavior through the selected provider and pooler. The helper uses transaction-local role changes only, which is compatible in design with transaction pooling, but provider-specific behavior still requires a real integration test.
 - The helper is not yet wired into FastAPI dependencies or business routes.
 - Protected code must use only the yielded connection. Opening a second connection or performing the action after the context exits would break the same-transaction guarantee.
 - No real taxpayer/customer data, credentials, production persistence or deployment is involved.
