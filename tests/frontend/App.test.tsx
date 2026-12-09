@@ -97,4 +97,77 @@ describe("Finance Helper workspace interactions", () => {
     expect(screen.getByRole("button", { name: "Notifications unavailable in demo" })).toBeDisabled();
     expect(screen.getByTitle("Workspace switching requires authenticated organization access.")).toBeDisabled();
   });
+
+  it("searches the exception queue and preserves review edits while navigating", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: /^Exceptions/ }));
+    await user.type(screen.getByPlaceholderText("Search reference, client or invoice"), "MR/1198/26");
+    expect(screen.getByRole("heading", { name: "EX-2047" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /EX-2048/ })).not.toBeInTheDocument();
+
+    await user.clear(screen.getByPlaceholderText("Search reference, client or invoice"));
+    await user.click(screen.getByRole("button", { name: /EX-2048/ }));
+    await user.selectOptions(screen.getByLabelText("Review status"), "Resolved");
+    await user.click(screen.getByRole("button", { name: "Team" }));
+    await user.click(screen.getByRole("button", { name: /^Exceptions/ }));
+    expect(screen.getByLabelText("Review status")).toHaveValue("Resolved");
+  });
+
+  it("exports a correctly encoded, formula-safe report CSV", async () => {
+    const user = userEvent.setup();
+    const fixture = {
+      rules_version: "test-v1",
+      gstr2b_count: 1,
+      purchase_count: 1,
+      result_count: 1,
+      category_counts: { exact_match: 1 },
+      results: [{
+        category: "exact_match",
+        match_key: { supplier_gstin: "18AABCA1234F1Z5", document_type: "invoice", invoice_number: "=1+1" },
+        gstr2b_rows: [2],
+        purchase_rows: [2],
+        differences: [],
+        explanation: "Synthetic test result."
+      }],
+      disclaimer: "Synthetic test result only."
+    };
+    const preview = (source_type: "gstr2b" | "purchase_register") => ({
+      source_type, file_sha256: "a".repeat(64), valid_record_count: 1, invalid_record_count: 0,
+      records: [], preview: [], errors: [], errors_truncated: false, persisted: false
+    });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/v1/health")) return { ok: true, status: 200, json: async () => ({ status: "ok" }) };
+      if (url.includes("/imports/preview")) return { ok: true, status: 200, json: async () => preview(url.includes("source_type=gstr2b") ? "gstr2b" : "purchase_register") };
+      if (url === "/api/v1/reconciliation/preview") return { ok: true, status: 200, json: async () => fixture };
+      return { ok: false, status: 404, json: async () => ({ detail: "Unexpected request" }) };
+    }));
+    let exportedBlob: Blob | null = null;
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn((blob: Blob) => { exportedBlob = blob; return "blob:finance-helper-report"; }),
+      revokeObjectURL: vi.fn()
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const { container } = render(<App />);
+    await user.click(screen.getByRole("button", { name: "Reconciliation" }));
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await user.upload(inputs[0], new File(["synthetic"], "gstr2b.csv", { type: "text/csv" }));
+    await user.upload(inputs[1], new File(["synthetic"], "purchase.csv", { type: "text/csv" }));
+    await user.click(screen.getByRole("button", { name: /Validate & reconcile/ }));
+    await screen.findByRole("heading", { name: "Reconciliation preview" });
+    await user.click(screen.getByRole("button", { name: "Reports" }));
+    await user.click(screen.getByRole("button", { name: "Export workpaper" }));
+
+    expect(click).toHaveBeenCalledOnce();
+    expect(click.mock.instances[0]).toBeInstanceOf(HTMLAnchorElement);
+    expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe("finance-helper-latest-reconciliation-workpaper.csv");
+    expect(exportedBlob).not.toBeNull();
+    const csv = await exportedBlob!.text();
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain("\r\n");
+    expect(csv).toContain("'=1+1");
+    expect(csv).not.toContain("\\\\r\\\\n");
+  });
+
 });
