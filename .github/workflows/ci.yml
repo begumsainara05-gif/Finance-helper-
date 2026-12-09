@@ -43,6 +43,8 @@ jobs:
               }));
             }
           '
+      - name: Enforce dependency security audit
+        run: npm audit --audit-level=moderate
       - name: Validate Codespaces preview configuration
         run: |
           node -e 'JSON.parse(require("node:fs").readFileSync(".devcontainer/devcontainer.json", "utf8"))'
