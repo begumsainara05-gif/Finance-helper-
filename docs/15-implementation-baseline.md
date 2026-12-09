@@ -58,3 +58,9 @@ All visible client names, GSTIN-like identifiers, invoice references and amounts
 
 ## Scope exclusions
 Automated GST filing, AI agents, banking integrations, payment holds/execution, supplier messaging and autonomous tax decisions remain excluded from v0.1.
+
+
+## CI maintenance (2026-12-09)
+- Updated GitHub Actions checkout, setup-node and setup-python to current Node 24-compatible major releases.
+- Replaced the deprecated plain-httpx Starlette TestClient integration with `httpx2`.
+- Follow-up CI passed frontend interaction tests, production build, Chromium browser tests and backend tests; npm audit reports zero vulnerabilities.
