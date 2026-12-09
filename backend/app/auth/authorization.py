@@ -130,10 +130,11 @@ async def authorized_tenant_transaction(
                 "set_config('app.verified_subject', '', true)"
             )
 
-            # Phase 2: switch to the ordinary RLS-enforced application role.
+            # Phase 2: switch directly to the ordinary RLS-enforced application
+            # role using transaction-local state only. Avoid RESET ROLE / session-
+            # scoped SET so this transaction remains safe behind transaction poolers.
             # The deployment login principal must be explicitly granted membership
             # in both non-login roles; that runtime role is not created by this POC.
-            await connection.execute("RESET ROLE")
             await connection.execute("SET LOCAL ROLE finance_helper_app")
             await connection.execute(
                 "SELECT set_config('app.current_user_id', %s, true), "
