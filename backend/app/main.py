@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import os
 
 from fastapi import FastAPI, Request
@@ -6,6 +7,34 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.health import router as health_router
 from backend.app.api.routes.reconciliation import router as reconciliation_router
+from backend.app.db.postgres import open_postgres_pool
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Own the optional PostgreSQL pool for exactly one application lifespan.
+
+    No DSN means no connection attempt and tenant persistence remains unavailable.
+    An explicitly supplied but invalid/unreachable DSN aborts startup rather than
+    leaving a partially configured app. The pool is always closed on shutdown.
+    """
+    application.state.postgres_pool = None
+    if os.getenv("FINANCE_HELPER_DATABASE_URL", "").strip():
+        try:
+            application.state.postgres_pool = await open_postgres_pool()
+        except Exception:
+            # Driver exceptions may contain connection details; never echo them.
+            raise RuntimeError(
+                "Database pool initialization failed; application startup aborted."
+            ) from None
+    try:
+        yield
+    finally:
+        pool = application.state.postgres_pool
+        application.state.postgres_pool = None
+        if pool is not None:
+            await pool.close()
+
 
 is_development = os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
 
@@ -16,6 +45,7 @@ app = FastAPI(
     docs_url="/api/docs" if is_development else None,
     openapi_url="/openapi.json" if is_development else None,
     redoc_url=None,
+    lifespan=lifespan,
 )
 
 # Local browser origins are a development convenience only. Production is
@@ -39,7 +69,12 @@ app.add_middleware(
     allow_origins=cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Idempotency-Key",
+        "X-Organization-ID",
+    ],
 )
 
 app.include_router(health_router, prefix="/api/v1")
