@@ -6,12 +6,14 @@ INSERT INTO finance_helper_poc.users (id, identity_subject) VALUES
 ('12000000-0000-4000-8000-000000000003', 'synthetic-reviewer-user'),
 ('12000000-0000-4000-8000-000000000004', 'synthetic-preparer-user'),
 ('12000000-0000-4000-8000-000000000005', 'synthetic-viewer-user'),
-('12000000-0000-4000-8000-000000000006', 'synthetic-invalid-role-user');
+('12000000-0000-4000-8000-000000000006', 'synthetic-owner-user'),
+('12000000-0000-4000-8000-000000000007', 'synthetic-invalid-role-user');
 
 INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status) VALUES
 ('11000000-0000-4000-8000-000000000001', '12000000-0000-4000-8000-000000000003', 'reviewer', 'active'),
 ('11000000-0000-4000-8000-000000000001', '12000000-0000-4000-8000-000000000004', 'preparer', 'active'),
-('11000000-0000-4000-8000-000000000001', '12000000-0000-4000-8000-000000000005', 'viewer', 'active');
+('11000000-0000-4000-8000-000000000001', '12000000-0000-4000-8000-000000000005', 'viewer', 'active'),
+('11000000-0000-4000-8000-000000000001', '12000000-0000-4000-8000-000000000006', 'owner', 'active');
 
 INSERT INTO finance_helper_poc.reconciliation_runs
     (id, organization_id, client_id, idempotency_key, rules_version)
@@ -127,7 +129,7 @@ COMMIT;
 -- Owner: can manage organization membership policy and tenant records.
 BEGIN;
 SET LOCAL ROLE finance_helper_app;
-SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000001', true);
+SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000006', true);
 SELECT set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
 DO $$
 DECLARE can_manage_members BOOLEAN; affected_rows INTEGER;
@@ -152,7 +154,7 @@ BEGIN
         INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role)
         VALUES (
             '11000000-0000-4000-8000-000000000001',
-            '12000000-0000-4000-8000-000000000006',
+            '12000000-0000-4000-8000-000000000007',
             'superuser'
         );
         RAISE EXCEPTION 'FAIL: unrecognized role label was accepted';
