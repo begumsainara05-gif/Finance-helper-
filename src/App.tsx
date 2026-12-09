@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
+import { downloadCsvFile } from "./utils/downloadCsv";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
@@ -160,7 +161,7 @@ function App() {
             </section>
           </>}
 
-          {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input value={clientSearch} onChange={e=>setClientSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><label className="filter-select-label"><Filter size={15}/><select className="filter-select" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event=>setClientStatusFilter(event.target.value)}><option>All statuses</option><option>In review</option><option>Completed</option><option>Needs attention</option></select></label></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).length===0&&<tr><td colSpan={6} className="muted-cell">No sample clients match these filters.</td></tr>}</tbody></table></div></section>}
+          {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input aria-label="Search clients or GSTIN" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><label className="filter-select-label"><Filter size={15}/><select className="filter-select" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event=>setClientStatusFilter(event.target.value)}><option>All statuses</option><option>In review</option><option>Completed</option><option>Needs attention</option></select></label></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).length===0&&<tr><td colSpan={6} className="muted-cell">No sample clients match these filters.</td></tr>}</tbody></table></div></section>}
 
           {section === "Exceptions" && <ExceptionWorkspace search={exceptionSearch} onSearch={setExceptionSearch} items={reviewItems} statuses={exceptionStatuses} notes={exceptionNotes} onStatusChange={(id,value)=>setExceptionStatuses(current=>({...current,[id]:value}))} onAddNote={(id,note)=>setExceptionNotes(current=>({...current,[id]:[...(current[id]||[]),note]}))}/>} 
 
@@ -223,7 +224,7 @@ function ExceptionWorkspace({search,onSearch,items,statuses,notes,onStatusChange
   return <div className="exception-workspace">
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3>Exception queue</h3><p>Review differences from the latest CSV preview or sample queue — not a tax eligibility decision</p></div><span className="demo-tag-inline">DEMO DATA</span></div>
-      <div className="toolbar"><div className="search-box"><Search size={16}/><input value={search} onChange={event=>onSearch(event.target.value)} placeholder="Search reference, client or invoice"/></div></div>
+      <div className="toolbar"><div className="search-box"><Search size={16}/><input aria-label="Search exceptions" value={search} onChange={event=>onSearch(event.target.value)} placeholder="Search reference, client or invoice"/></div></div>
       <div className="exception-review-grid">
         <div className="exception-list">{visible.map(item=><button type="button" key={item.id} className={`exception-select-row ${selected===item.id || (!visible.some(row=>row.id===selected) && visible[0]?.id===item.id)?"selected":""}`} onClick={()=>setSelected(item.id)}><div><strong>{item.id}</strong><small>{item.client} · {item.invoice}</small><span>{item.issue}</span></div><Status value={statuses[item.id]||item.status}/></button>)}{visible.length===0&&<p className="empty-search">{items.length === 0 ? "No exceptions were detected in the latest preview." : "No sample exceptions match this search."}</p>}</div>
         {current&&<div className="exception-detail">
@@ -236,7 +237,7 @@ function ExceptionWorkspace({search,onSearch,items,statuses,notes,onStatusChange
           <select id="exception-status" value={statuses[current.id]||current.status} onChange={event=>onStatusChange(current.id,event.target.value)}><option>Open</option><option>Needs review</option><option>Assigned</option><option>Resolved</option></select>
           <div className="notes-heading">Review notes <span>{(notes[current.id]||[]).length}</span></div>
           {(notes[current.id]||[]).map((note,index)=><div className="review-note" key={index}>{note}<small>Added in this demo session</small></div>)}
-          <textarea value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Add a review note…" rows={3}/>
+          <textarea aria-label="Review note" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="Add a review note…" rows={3}/>
           <button className="button button-primary add-note-button" type="button" onClick={addNote} disabled={!draft.trim()}>Add note</button>
           <p className="settings-preview-note">Status changes and notes remain available while navigating this app, but reset on refresh. They are not saved to a server or recorded in a durable audit log.</p>
         </div>}
@@ -265,12 +266,7 @@ function downloadLatestRunReport(result: ReconciliationResult) {
     const safe=/^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
     return '"' + safe.replace(/"/g,'""') + '"';
   }).join(",")).join("\r\n");
-  const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
-  const anchor=document.createElement("a");
-  anchor.href=url;
-  anchor.download="finance-helper-latest-reconciliation-workpaper.csv";
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadCsvFile(["\uFEFF", csv], "finance-helper-latest-reconciliation-workpaper.csv");
 }
 
 function ReportsPanel({result}:{result:ReconciliationResult|null}) {
