@@ -20,3 +20,12 @@ Duplicate records, invoice-number formatting, credit/debit notes, amendments, pe
 
 ## Quality metrics
 Precision, recall, false-positive/negative rates, ambiguous-case rate, manual override rate and processing time. Same inputs + same rules version/configuration must produce reproducible results.
+
+
+## Implemented explainability contract (2026-12-09)
+
+Each classification now includes a stable `rule_id`, a `requires_manual_review` flag and a nullable `review_reason`. The rule IDs distinguish exact matches, field-difference matches, duplicate-key ambiguity and each one-sided missing category. These IDs complement the existing run-level `rules_version`; they do not change the conservative matching key or introduce fuzzy matching.
+
+Duplicate source-row references are emitted in ascending source-row order. Duplicate candidates are never paired automatically. A partial match includes field-level source values and an explicit review reason. An exact match has no engine-generated review flag, but the overall disclaimer remains: this output is not an ITC eligibility decision or a substitute for professional review.
+
+The rule trace is descriptive metadata, not a confidence score. It must not be interpreted as a probability, tax conclusion or CA-approved rule.
