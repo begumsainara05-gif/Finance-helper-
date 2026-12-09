@@ -43,11 +43,11 @@ All visible client names, GSTIN-like identifiers, invoice references and amounts
 ## Quality and architecture records
 - `docs/17-auth-database-architecture-decision.md` compares database/authentication options and defines mandatory tenant-isolation invariants. PostgreSQL is the provisional data-model direction; no provider is selected.
 - `docs/18-interaction-quality-gates.md` defines the control inventory, interaction acceptance criteria and release-blocking UI defects.
-- Frontend interaction tests are configured with Vitest, jsdom and React Testing Library. They cover navigation, keyboard activation, client filtering, exception review, assignments, settings, disabled actions and reconciliation success/error/reset flows.
+- Frontend interaction tests are configured with Vitest, jsdom and React Testing Library. They cover navigation and keyboard activation, client search/filter composition, exception search/status/note persistence and keyboard-only note submission, assignments, settings, disabled actions, reconciliation success/error/reset, result pagination, stale-result invalidation on file replacement, and report CSV export encoding/formula neutralization.
 - CI runs the interaction suite before the production build. jsdom coverage does not replace real-browser responsive, cross-browser or assistive-technology testing.
 
 ## Next implementation sequence
-1. Add automated frontend interaction tests and browser-level smoke coverage for the highest-risk journeys.
+1. Add browser-level smoke coverage for the highest-risk journeys and verify actual CSV downloads, narrow mobile layouts, cross-browser behavior and assistive-technology compatibility.
 2. Confirm native GSTR-2B and purchase-register file formats with a CA-reviewed sample corpus.
 3. Run synthetic-data proof-of-concepts for the shortlisted PostgreSQL/auth options; decide region, backup/recovery and operating costs.
 4. Implement authentication, organization membership and tenant authorization only after the architecture decision is approved.
