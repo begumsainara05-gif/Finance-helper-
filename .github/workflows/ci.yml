@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 22
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
       - name: Audit frontend dependency advisories
         run: |
           npm audit --json > /tmp/npm-audit.json || true
@@ -68,37 +68,3 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run API tests
         run: pytest -q
-
-  dependency-lock:
-    name: Verify and commit npm dependency lockfile
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/v0.1-foundation'
-    needs: [frontend, backend]
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Generate lockfile and install exact dependency tree
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          npm ci
-      - name: Enforce dependency security audit
-        run: npm audit --audit-level=moderate
-      - name: Run frontend interaction tests
-        run: npm run test
-      - name: Build frontend
-        run: npm run build
-      - name: Commit lockfile on the feature branch
-        run: |
-          if git status --short -- package-lock.json | grep -q .; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: lock frontend dependency tree"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
