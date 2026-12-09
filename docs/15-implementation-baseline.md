@@ -69,3 +69,5 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 ## Backend dependency audit gate (2026-12-09)
 - CI installs the Python dependency auditor and runs `pip-audit -r requirements.txt` before backend tests. A known vulnerable resolved dependency now fails the backend job rather than relying only on frontend npm auditing.
 - This is an advisory database check of the declared Python dependency graph; it does not replace dependency pinning, code review, runtime hardening or a production security assessment.
+
+- The first Python dependency audit identified advisory PYSEC-2026-1845 in pytest 8.4.2; pytest was upgraded to the published fixed line (9.0.3+) and the audit remains a blocking CI gate. Confirm the latest CI result before treating the remediation as verified.
