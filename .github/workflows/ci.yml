@@ -76,3 +76,32 @@ jobs:
           pip-audit -r requirements.txt
       - name: Run API tests
         run: pytest -q
+
+  postgres-poc:
+    name: PostgreSQL synthetic tenant constraints
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: finance_helper
+          POSTGRES_PASSWORD: poc-only-password
+          POSTGRES_DB: finance_helper_poc_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U finance_helper -d finance_helper_poc_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Apply isolated synthetic schema
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/001_tenant_schema.sql
+      - name: Run tenant constraint assertions
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/002_tenant_constraint_checks.sql
