@@ -85,10 +85,23 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Reconciliation JSON parsing now rejects duplicate keys at all nesting levels and rejects non-standard numeric constants (`NaN`, `Infinity`, `-Infinity`).
 - Structured Pydantic request-validation errors are handled before generic JSON parsing errors so clients retain actionable schema feedback.
 - Added regression coverage for duplicate top-level keys, duplicate nested invoice fields and all three non-standard numeric constants.
-- These changes harden the development preview parser only; they do not make the endpoint authenticated, tenant-isolated or suitable for real taxpayer data. Await CI before marking the changes verified.
+- These changes harden the development preview parser only; they do not make the endpoint authenticated, tenant-isolated or suitable for real taxpayer data. The latest feature-branch CI run (2026-12-09, run 48357696977) completed successfully, including backend tests, frontend interaction tests, production build, Chromium browser smoke tests and both dependency-audit gates.
 
 
 ## Production CORS default hardening (2026-12-09)
 - Localhost CORS origins are now supplied only when `FINANCE_HELPER_ENV=development`.
 - In production mode, an absent `FINANCE_HELPER_CORS_ORIGINS` produces an empty allowlist (deny all browser origins); deployment must explicitly configure exact trusted origins.
 - Added a regression test for the production default. CORS is not authentication or authorization, and non-browser clients are not restricted by CORS.
+
+
+## Synthetic PostgreSQL constraint experiment (2026-12-09)
+- Added `database/poc/001_tenant_schema.sql`, an isolated draft schema for organizations, identity-subject references, memberships, clients, import jobs, source records, reconciliation runs and exception cases.
+- Added `database/poc/002_tenant_constraint_checks.sql` with synthetic negative checks for cross-organization client references, duplicate organization-scoped import idempotency keys and source-record/import ownership mismatch.
+- Added `database/poc/README.md` with disposable-database instructions and explicit non-production limits. These scripts are not wired into application startup or CI and have not been executed against PostgreSQL in this environment.
+- This experiment demonstrates only selected relational constraints. It does not implement or prove authentication, authorization, RLS, tenant request context, concurrency, storage, retention, backups or recovery. Provider selection remains open; no real data or production persistence is approved.
+- Before relying on this draft, run it in a disposable PostgreSQL instance, review the SQL with a database engineer, add automated migration tests and separately prove API authorization plus RLS using the actual FastAPI database role/connection path.
+
+## Latest CI verification (2026-12-09)
+- Feature-branch workflow run `48357696977` for commit `07973fc2f1b8ed36e344459a0502a9dfc6bad633` completed with conclusion `success`.
+- Both jobs completed successfully: TypeScript/frontend build and interaction/browser checks; backend dependency audit and API tests.
+- This verification applies to the commit tested by that run. The PostgreSQL POC files and documentation added afterward are not included in that CI run; they require a fresh workflow run.
