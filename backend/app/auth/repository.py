@@ -11,7 +11,7 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
-from backend.app.auth.identity import VerifiedIdentity
+from backend.app.auth.models import VerifiedIdentity
 
 
 @dataclass(frozen=True)
