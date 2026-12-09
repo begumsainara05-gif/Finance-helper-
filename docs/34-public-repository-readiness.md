@@ -17,7 +17,7 @@ At the reviewed PR #17 snapshot:
 - The repository `.gitignore` excludes `.env` and `.env.*`, with an explicit exception for `.env.example`. This protects future untracked local files only; it does not remove a file already committed.
 - Targeted GitHub code searches on the default branch returned no matches for `BEGIN PRIVATE KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `sk_live_` or `password=`.
 
-**These are narrow checks, not a completed full secret scan.** GitHub code search covered the default branch, not every historical commit, tag or open feature branch. PR #18 adds a Gitleaks CI job that checks out full history and scans all fetched refs; its successful result is still required before publication. No claim is made that the complete Git history is secret-free until that job passes and any findings are reviewed.
+**These initial checks were narrow, but the full-history gate has now passed.** GitHub code search covered only the default branch. The Gitleaks job in PR #18 checked out full history and scanned all fetched refs; it passed with no findings on PR #18 head `c26e26d3a5747819c9cb31d1b13ea63fbc703404` in Actions run `48393711186` (run #680). This result applies to the refs fetched at that run; rerun the scan if any branch or tag changes before publication.
 
 The two committed CSV samples are fabricated fixtures. Their GSTIN-like values fail the GSTIN checksum calculation and are not valid taxpayer identifiers. Keep them synthetic; never replace them with real customer records.
 
@@ -39,6 +39,6 @@ The two committed CSV samples are fabricated fixtures. Their GSTIN-like values f
 
 ## 5. Current recommendation
 
-The reviewed working tree appears intentionally prototype-oriented and the obvious targeted credential searches found no matches. However, the full-history secret scan and complete review of all refs/open discussions remain outstanding. Treat those as mandatory gates before making the repository public.
+The reviewed working tree appears intentionally prototype-oriented. The full-history secret scan passed for the fetched refs at the stated commit. The repository currently has 16 open draft PRs (#2–#13, #15–#18), plus the branch left behind by closed PR #14; their code and discussions will become publicly visible. Before changing visibility, finish reviewing those discussions and issues, decide the license question, and rerun the history scan if any refs change.
 
 This review is not a penetration test, compliance assessment, provider integration test or production security certification.
