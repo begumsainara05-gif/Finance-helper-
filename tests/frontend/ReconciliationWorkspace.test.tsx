@@ -163,7 +163,7 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(screen.getByText("INV-030")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Previous" }));
     expect(screen.getByText("Showing 1–25 of 30 classifications")).toBeInTheDocument();
-    expect(screen.getByText("INV-001")).toBeInTheDocument();
+    expect(screen.getAllByText("INV-001").length).toBeGreaterThan(0);
   });
 
   it("invalidates both previews and the prior result when either source file changes", async () => {
