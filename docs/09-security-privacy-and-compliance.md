@@ -21,9 +21,16 @@ A match is a data comparison, not a legal conclusion or proof of ITC eligibility
 ## Launch blockers
 No production data while critical/high vulnerabilities, cross-tenant leakage, uncontrolled privileged access, unclear retention or missing recovery evidence remain.
 
-
 ## API boundary hardening in the development preview
 
 - The API defaults to no browser CORS origins outside explicit development mode. Production deployments must configure exact trusted origins; an absent allowlist denies browser origins.
 - Reconciliation JSON parsing rejects duplicate object keys and non-standard numeric constants.
 - These controls reduce ambiguous input and accidental browser exposure; they do not provide identity, authorization, tenant isolation, rate limiting or protection from non-browser clients.
+
+## Additional API and session security gates
+
+- Verified access-token validation, server-side subject mapping, active membership checks and revocation are mandatory before protected persistent APIs.
+- Refresh-token handling must use provider-managed secure sessions or reviewed rotation, reuse detection and revocation. Browser storage and CSRF controls must be designed together.
+- Rate limiting must be applied at the trusted edge and by verified actor/tenant for authenticated operations. A process-local limiter is not sufficient across multiple workers.
+- Database connection pooling, transaction-local tenant context, query timeouts, least privilege and explicit tenant predicates are mandatory for persistent tenant data.
+- See [22 API Security & Performance](22-api-security-performance-and-scalability.md) for the detailed threat controls, sequencing and release-blocking tests.
