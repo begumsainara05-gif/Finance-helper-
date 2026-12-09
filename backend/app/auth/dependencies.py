@@ -8,7 +8,6 @@ requested target and is always checked against current database membership.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from types import TracebackType
 from typing import Callable
 
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -60,7 +59,11 @@ def require_authorized_tenant(
         )
         try:
             context = await transaction.__aenter__()
-        except (IdentityNotMappedError, ActiveMembershipRequiredError, PermissionDeniedError) as exc:
+        except (
+            IdentityNotMappedError,
+            ActiveMembershipRequiredError,
+            PermissionDeniedError,
+        ) as exc:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Organization access is not authorized.",
