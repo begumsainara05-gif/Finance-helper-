@@ -33,6 +33,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [27 PostgreSQL Connection Foundation](27-postgresql-connection-foundation.md) | Explicit PostgreSQL pool configuration and transaction-local tenant context; not yet used by routes |
 | [28 Async PostgreSQL Pool Integration](28-async-postgres-pool-integration.md) | Real PostgreSQL 16 async pool, transaction context reset and concurrent tenant tests |
 | [29 Server-Side Identity & Membership Resolution](29-server-side-identity-membership-resolution.md) | Restricted resolver role, issuer+subject lookup and active organization membership repository |
+| [30 Same-Transaction Tenant Authorization](30-same-transaction-tenant-authorization.md) | Resolve identity, re-check active membership and enforce role permission in the same transaction as protected SQL |
 
 ## Experimental engineering artifacts
 
