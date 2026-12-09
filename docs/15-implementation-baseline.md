@@ -79,3 +79,10 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Added `docs/19-postgresql-schema-and-tenant-safety-plan.md`: provider-neutral logical tables, composite tenant/client constraints, least-privilege request flow, private file lifecycle, migration sequence and cross-tenant blocking tests.
 - These are design artifacts only. No database, authentication provider, object storage, production secrets or real-data upload path was added.
 - Next gate: run isolated synthetic-data proofs of concept for Supabase Postgres/Auth and Neon Postgres plus a separately evaluated identity provider; compare region, JWT verification, RLS behavior through the actual FastAPI connection path, private storage, backups/restore, retention, quotas and total operating cost. Do not start persistent customer-data implementation until the ADR is formally resolved.
+
+
+## Strict JSON boundary hardening (2026-12-09)
+- Reconciliation JSON parsing now rejects duplicate keys at all nesting levels and rejects non-standard numeric constants (`NaN`, `Infinity`, `-Infinity`).
+- Structured Pydantic request-validation errors are handled before generic JSON parsing errors so clients retain actionable schema feedback.
+- Added regression coverage for duplicate top-level keys, duplicate nested invoice fields and all three non-standard numeric constants.
+- These changes harden the development preview parser only; they do not make the endpoint authenticated, tenant-isolated or suitable for real taxpayer data. Await CI before marking the changes verified.
