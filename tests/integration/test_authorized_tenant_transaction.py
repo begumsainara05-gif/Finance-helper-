@@ -115,6 +115,11 @@ def test_authorized_transaction_scopes_read_to_verified_user_and_org(database_ur
                 assert context.organization_id == ORG_A
                 assert context.role == "owner"
                 assert visible == [CLIENT_A]
+                cursor = await context.connection.execute(
+                    "SELECT current_setting('app.verified_issuer', true), "
+                    "current_setting('app.verified_subject', true)"
+                )
+                assert await cursor.fetchone() == ("", "")
         finally:
             await pool.close()
 
