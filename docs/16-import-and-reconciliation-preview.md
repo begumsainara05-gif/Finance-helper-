@@ -68,3 +68,8 @@ Results include source row references, category counts, rules version and a clea
 ## Before real data or production
 
 Still required: CA-reviewed native source schemas and rules; authentication; organization membership and server-side tenant isolation; encrypted quarantine/object storage; malware scanning; durable import/job lifecycle; database persistence and migrations; idempotent jobs; audit event storage; retention/deletion controls; monitoring; backups and restore testing; privacy/legal review; security testing; and explicit production configuration. Do not infer production readiness from passing CI.
+
+
+## Strict JSON request parsing (2026-12-09)
+
+The reconciliation preview parser rejects duplicate object keys at every nesting level and rejects non-standard numeric constants (`NaN`, `Infinity`, and `-Infinity`). This avoids ambiguous payload interpretation and non-finite monetary inputs. Invalid strict JSON returns HTTP 422. Pydantic schema errors retain their structured validation details. This hardening does not add authentication, persistence or tenant isolation.
