@@ -2,7 +2,7 @@
 
 **Status: experimental draft only. Not a production migration.**
 
-This isolated experiment checks a small subset of the relational invariants described in:
+This isolated experiment checks a subset of the relational invariants described in:
 - `docs/17-auth-database-architecture-decision.md`
 - `docs/19-postgresql-schema-and-tenant-safety-plan.md`
 
@@ -11,23 +11,32 @@ This isolated experiment checks a small subset of the relational invariants desc
 - Use only a disposable local PostgreSQL database and fabricated records.
 - Do not connect a production project, upload real taxpayer/business records, or put secrets in these files.
 - This POC does not select Supabase, Neon, or any other provider.
-- It does not implement authentication, authorization, row-level security, file storage, retention, audit logging, or production backups.
-- Passing these SQL checks does not prove application-level tenant isolation.
+- It does not implement production authentication, account linking, authorization, file storage, retention, or backups.
+- Passing these SQL checks does not prove application-level tenant isolation or secure provider integration.
 - Do not integrate these scripts into the application's startup path or production migration chain.
 
-## Run manually
+## Automated order
 
-1. Create a disposable PostgreSQL database using a local development installation.
-2. Apply `001_tenant_schema.sql` with a PostgreSQL client.
-3. Apply `002_tenant_constraint_checks.sql`.
-4. Confirm four `PASS` notices and successful completion.
-5. Confirm the test transaction rolled back; the test data should not remain.
-6. Drop the disposable database when finished.
+The CI PostgreSQL 16 job applies:
+1. `001_tenant_schema.sql`
+2. `002_tenant_constraint_checks.sql`
+3. `003_tenant_rls_policies.sql`
+4. `004_tenant_rls_assertions.sql`
+5. `007_provider_identity_mapping.sql`
+6. `008_provider_identity_mapping_assertions.sql`
 
-The test script expects the schema to be freshly created. To reset an existing disposable test database, manually drop the `finance_helper_poc` schema with `CASCADE` before reapplying the schema file.
+All identities and records are synthetic. The mapping assertion transaction rolls back its inserted fixtures.
+
+## Provider identity mapping experiment
+
+The initial POC stored one `identity_subject` directly on each internal user. That is insufficient for a provider-neutral account model: the same subject string can exist under different issuers, and one person may deliberately link multiple providers.
+
+The 007/008 experiment replaces that field with an `external_identities` table keyed uniquely by the pair `(issuer, subject)`, referencing one internal user. This allows multiple external identities per internal user while preventing one issuer+subject pair from being attached to two internal users. It deliberately does not use email for automatic account linking.
+
+The application role receives no direct access to this global identity mapping table in this POC. A future integration must verify the token first, derive issuer and subject only from verified claims, resolve the internal user server-side, and then independently verify active organization membership. Account linking requires a separate authenticated, user-confirmed flow.
 
 ## What this proves—and does not prove
 
-The draft schema demonstrates composite organization/client foreign keys and organization-scoped idempotency constraints for a narrow import workflow. It also checks that source rows cannot be attached to an import belonging to a different client.
+The POC demonstrates basic schema uniqueness and referential constraints for issuer-scoped identity mapping, in addition to the existing tenant constraint/RLS checks.
 
-It does **not** prove RLS behavior, membership enforcement, API authorization, revocation, concurrency safety under real workloads, migration rollback/forward compatibility, backup restoration, or data retention. Those remain mandatory gates before any real data path is considered.
+It does **not** prove provider token verification, email verification semantics, secure account linking, API authorization, membership revocation through FastAPI, session lifecycle, concurrency behavior, migration rollback/forward compatibility, backup restoration, or production tenant isolation. Those remain mandatory gates before any real data path is considered.
