@@ -194,7 +194,7 @@ def test_reconciliation_rejects_invalid_utf8_json() -> None:
     )
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "Request body must be valid UTF-8 JSON."
+    assert response.json()["detail"] == "Request body must be valid strict UTF-8 JSON."
 
 
 def test_reconciliation_flags_duplicate_keys_for_manual_review() -> None:
