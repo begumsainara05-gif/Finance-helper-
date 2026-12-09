@@ -74,7 +74,7 @@ For each route/section, record every button, link, select, input, switch, file p
 ## Test strategy
 - Keep TypeScript strict checking and production build in CI.
 - Add component/integration tests for user-visible interactions before expanding functionality.
-- Add browser-level smoke tests for the highest-risk workflows: navigation, file selection, validation, reconciliation, exception review, assignment and export.
+- Add browser-level smoke tests for the highest-risk workflows: navigation, file selection, validation, reconciliation, exception review, assignment and export. Current Vitest/jsdom tests do not validate actual browser downloads, mobile rendering, cross-browser behavior or assistive-technology compatibility.
 - Use synthetic fixtures only.
 - Test both success and failure paths, including slow/offline API responses and repeated clicks.
 - Test keyboard-only use and narrow mobile viewport.
@@ -86,4 +86,4 @@ For each route/section, record every button, link, select, input, switch, file p
 - Several controls are deliberately disabled with explanatory titles because their backend capability is not implemented (workspace switch, notifications, client creation).
 - The sidebar help action currently reopens the demo safety notice rather than opening a help centre; its label must be corrected or a real help surface must be implemented.
 - The overview period control changes the displayed month label but does not filter the dashboard data; it must not be presented as a real data filter until period-specific data exists.
-- UI behavior is not yet covered by automated frontend interaction tests. A successful TypeScript/Vite build alone does not verify button behavior.
+- Automated frontend interaction coverage now includes navigation and keyboard activation, client search/filter composition, exception search/status/note persistence, keyboard-only note submission, team assignment, settings toggles, disabled controls, reconciliation success/error/reset, result pagination, stale-result invalidation after file replacement, and report CSV export encoding/formula neutralization. A successful TypeScript/Vite build alone does not verify button behavior.
