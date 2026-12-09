@@ -23,6 +23,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [16 Import & Reconciliation Preview](16-import-and-reconciliation-preview.md) | Development CSV contract, limits, deterministic rules and safety boundary |
 | [17 Auth & Database ADR](17-auth-database-architecture-decision.md) | Provider comparison, provisional Postgres direction and tenant-isolation invariants |
 | [18 Interaction Quality Gates](18-interaction-quality-gates.md) | Functional-control inventory, UI test expectations and current audit findings |
+| [19 PostgreSQL Schema & Tenant Safety](19-postgresql-schema-and-tenant-safety-plan.md) | Provider-neutral relational schema, tenant constraints, authorization flow and migration gates |
 
 ## Governance
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
