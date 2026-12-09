@@ -238,12 +238,12 @@ async def preview_reconciliation(request: Request) -> dict:
             status_code=422,
             detail="JSON objects must not contain duplicate keys.",
         ) from exc
+    except ValidationError as exc:
+        detail = exc.errors(include_url=False, include_context=False, include_input=False)
+        raise HTTPException(status_code=422, detail=detail) from exc
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise HTTPException(
             status_code=422,
             detail="Request body must be valid strict UTF-8 JSON.",
         ) from exc
-    except ValidationError as exc:
-        detail = exc.errors(include_url=False, include_context=False, include_input=False)
-        raise HTTPException(status_code=422, detail=detail) from exc
     return reconcile_records(payload.gstr2b_records, payload.purchase_records)
