@@ -6,7 +6,7 @@ Finance Helper is an India-first CA-practice workspace prototype. Its current im
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md). The `docs/` directory contains the product vision, requirements, v0.1 scope, roadmap, UX/UI system, architecture, data model, API strategy, security/privacy requirements, reconciliation-engine specification, deferred AI strategy, QA/release process, business model, decision log, [implementation baseline](docs/15-implementation-baseline.md) and [CSV preview API contract](docs/16-import-and-reconciliation-preview.md).
+Start with the [documentation index](docs/README.md). The `docs/` directory contains the product vision, requirements, v0.1 scope, roadmap, UX/UI system, architecture, data model, API strategy, security/privacy requirements, reconciliation-engine specification, deferred AI strategy, QA/release process, business model, decision log, [implementation baseline](docs/15-implementation-baseline.md), [CSV preview API contract](docs/16-import-and-reconciliation-preview.md), [authentication/database architecture decision](docs/17-auth-database-architecture-decision.md), [interaction quality gates](docs/18-interaction-quality-gates.md) and [PostgreSQL schema/tenant-safety plan](docs/19-postgresql-schema-and-tenant-safety-plan.md).
 
 ## Try the synthetic reconciliation samples
 
