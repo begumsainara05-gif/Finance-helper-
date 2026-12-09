@@ -48,7 +48,32 @@ BEGIN
     END;
 END $$;
 
-DO $$
+INSERT INTO finance_helper_poc.reconciliation_runs
+    (id, organization_id, client_id, idempotency_key, rules_version)
+VALUES
+('40000000-0000-4000-8000-000000000001',
+ '10000000-0000-4000-8000-000000000001',
+ '20000000-0000-4000-8000-000000000001',
+ 'synthetic-run-a-001',
+ 'poc-v1');
+
+DO $
+BEGIN
+    BEGIN
+        INSERT INTO finance_helper_poc.exception_cases
+            (organization_id, client_id, reconciliation_run_id, case_key)
+        VALUES
+            ('10000000-0000-4000-8000-000000000001',
+             '20000000-0000-4000-8000-000000000002',
+             '40000000-0000-4000-8000-000000000001',
+             'cross-client-run-attempt');
+        RAISE EXCEPTION 'FAIL: exception case referenced another client run in the same organization';
+    EXCEPTION WHEN foreign_key_violation THEN
+        RAISE NOTICE 'PASS: exception case cannot reference a run belonging to another client';
+    END;
+END $;
+
+DO $
 BEGIN
     BEGIN
         INSERT INTO finance_helper_poc.source_records
