@@ -76,3 +76,24 @@ jobs:
           pip-audit -r requirements.txt
       - name: Run API tests
         run: pytest -q
+
+  supabase-tenant-rls:
+    name: Supabase migration and tenant RLS tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 2.108.0
+      - name: Start local Supabase stack
+        run: supabase start
+      - name: Apply migrations and reset synthetic database
+        run: supabase db reset
+      - name: Run tenant isolation policies
+        run: supabase test db
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
