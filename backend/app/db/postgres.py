@@ -7,7 +7,7 @@ and provider-specific database roles are implemented and integration-tested.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from os import getenv
 from typing import AsyncIterator
 from urllib.parse import parse_qs, urlsplit
@@ -23,7 +23,7 @@ class DatabaseConfigurationError(ValueError):
 
 @dataclass(frozen=True)
 class PostgresSettings:
-    conninfo: str
+    conninfo: str = field(repr=False)
     min_size: int = 1
     max_size: int = 5
     timeout: float = 5.0
