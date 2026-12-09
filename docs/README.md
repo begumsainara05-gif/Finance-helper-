@@ -29,6 +29,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [23 Authentication & Account Access](23-authentication-and-account-access.md) | Email/Google sign-in, account recovery, sessions, organization membership and roles |
 | [24 Provider Identity Mapping POC](24-provider-identity-mapping-poc.md) | Synthetic issuer+subject mapping constraints and account-linking boundaries |
 | [25 Premium Authentication UI](25-premium-auth-experience-design.md) | Approved cream-and-cocoa visual specification for future auth screens |
+| [26 Role-Based Authorization POC](26-role-based-authorization-poc.md) | Synthetic role-specific PostgreSQL policies and denied-action assertions |
 
 ## Experimental engineering artifacts
 

@@ -34,6 +34,8 @@ CREATE POLICY organization_member_read ON finance_helper_poc.organizations
         )
     );
 
+-- Baseline tenant RLS. 009 replaces the broad member policy with role-specific
+-- SELECT/INSERT/UPDATE policies before the assertion suite runs.
 DO $$
 DECLARE table_name TEXT;
 BEGIN
