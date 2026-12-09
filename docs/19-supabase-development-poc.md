@@ -18,7 +18,7 @@ Prove the initial Supabase Auth and PostgreSQL boundary using synthetic identiti
 
 ## Required local environment
 
-Copy the variable names from `.env.example` when that file is available; never commit actual project URLs, keys, passwords or tokens. The backend needs:
+Copy `.env.example` to `.env` and replace the local placeholder values; never commit actual project URLs, keys, passwords or tokens. The backend needs:
 
 - `SUPABASE_URL`: local Supabase API URL for local development, or an HTTPS project URL for a remote development project.
 - `SUPABASE_PUBLISHABLE_KEY`: the project's publishable key. This is not a service-role/secret key.
