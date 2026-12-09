@@ -9,7 +9,7 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Lucide React for consistent interface icons.
 - CSS design tokens and responsive styles; no heavy UI framework.
 - Python + FastAPI for the modular-monolith API; pytest for backend tests.
-- GitHub Actions workflow checks the frontend build and backend tests on pushes and pull requests.
+- GitHub Actions runs frontend interaction tests, a Chromium Playwright smoke suite, npm dependency auditing, a locked production build, and backend tests on pushes and pull requests. Frontend installs use the committed npm lockfile with `npm ci`.
 - A GitHub Codespaces devcontainer installs frontend and backend dependencies, starts FastAPI on private port 8000 and Vite on private port 5173, and proxies browser API requests to FastAPI.
 - Backend/database/provider choices remain open pending a deployment and security review. The documented modular-monolith architecture remains authoritative.
 
@@ -43,11 +43,13 @@ All visible client names, GSTIN-like identifiers, invoice references and amounts
 ## Quality and architecture records
 - `docs/17-auth-database-architecture-decision.md` compares database/authentication options and defines mandatory tenant-isolation invariants. PostgreSQL is the provisional data-model direction; no provider is selected.
 - `docs/18-interaction-quality-gates.md` defines the control inventory, interaction acceptance criteria and release-blocking UI defects.
-- Frontend interaction tests are configured with Vitest, jsdom and React Testing Library. They cover navigation and keyboard activation, client search/filter composition, exception search/status/note persistence and keyboard-only note submission, assignments, settings, disabled actions, reconciliation success/error/reset, result pagination, stale-result invalidation on file replacement, and report CSV export encoding/formula neutralization.
-- CI runs the interaction suite before the production build. jsdom coverage does not replace real-browser responsive, cross-browser or assistive-technology testing.
+- Frontend interaction tests use Vitest 5.1.2, jsdom and React Testing Library. They cover navigation and keyboard activation, client search/filter composition, exception search/status/note persistence and keyboard-only note submission, assignments, settings, disabled actions, reconciliation success/error/reset, result pagination, stale-result invalidation on file replacement, and report CSV export encoding/formula neutralization.
+- Playwright 1.65.2 runs Chromium browser smoke tests for desktop client filtering, 390px mobile navigation, keyboard-only exception note submission, and a real browser CSV download using synthetic API fixtures.
+- `package-lock.json` is committed. CI uses `npm ci` and fails on moderate-or-higher npm advisories; the current audit reports zero vulnerabilities. The dependency tree is locked to Vitest 5.1.2 and Playwright 1.65.2.
+- Chromium smoke coverage does not replace Firefox/WebKit testing, full responsive device testing, or assistive-technology conformance. Real browser tests use synthetic mocked API responses and do not verify the backend's live deployment.
 
 ## Next implementation sequence
-1. Add browser-level smoke coverage for the highest-risk journeys and verify actual CSV downloads, narrow mobile layouts, cross-browser behavior and assistive-technology compatibility.
+1. Expand browser validation to Firefox/WebKit, more narrow viewport sizes, actual screen-reader/assistive-technology checks and live-backend integration after the API is safely deployable.
 2. Confirm native GSTR-2B and purchase-register file formats with a CA-reviewed sample corpus.
 3. Run synthetic-data proof-of-concepts for the shortlisted PostgreSQL/auth options; decide region, backup/recovery and operating costs.
 4. Implement authentication, organization membership and tenant authorization only after the architecture decision is approved.
