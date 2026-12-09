@@ -27,11 +27,13 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |
 | [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
 | [23 Authentication & Account Access](23-authentication-and-account-access.md) | Email/Google sign-in, account recovery, sessions, organization membership and roles |
-| [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
+| [24 Provider Identity Mapping POC](24-provider-identity-mapping-poc.md) | Synthetic issuer+subject mapping constraints and account-linking boundaries |
+| [25 Premium Authentication UI](25-premium-auth-experience-design.md) | Approved cream-and-cocoa visual specification for future auth screens |
 
 ## Experimental engineering artifacts
 
 The `database/poc/` folder contains a disposable, synthetic-data-only PostgreSQL constraint experiment. It is not part of the application startup or production migration path. Read its README before using it.
 
 ## Governance
+
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
