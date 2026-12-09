@@ -20,7 +20,7 @@ This isolated experiment checks a small subset of the relational invariants desc
 1. Create a disposable PostgreSQL database using a local development installation.
 2. Apply `001_tenant_schema.sql` with a PostgreSQL client.
 3. Apply `002_tenant_constraint_checks.sql`.
-4. Confirm three `PASS` notices and successful completion.
+4. Confirm four `PASS` notices and successful completion.
 5. Confirm the test transaction rolled back; the test data should not remain.
 6. Drop the disposable database when finished.
 
