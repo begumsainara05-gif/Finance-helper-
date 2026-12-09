@@ -119,3 +119,11 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Current free-tier comparison is not a production-readiness verdict: Supabase Free has no automatic backups and pauses projects after inactivity; Neon Free publishes a 6-hour instant-restore window. Restore/export drills and a documented recovery plan remain mandatory.
 - Supabase RLS requires explicit grants and operation policies; privileged secret/service-role access bypasses RLS. The FastAPI request path must verify tokens and use a least-privilege database role with transaction-safe tenant context.
 - No provider account, paid service, database project, credential, SDK or production persistence was created. The provider decision remains deferred; all future POC fixtures must be fabricated.
+
+
+## Reconciliation explainability contract (2026-12-09)
+
+- Added per-classification rule identifiers and explicit manual-review metadata (`requires_manual_review`, `review_reason`) while preserving the conservative invoice key and existing classification behavior.
+- Duplicate candidates remain unpaired; their source-row references are normalized to ascending numeric order for stable review output.
+- Added regression tests for duplicate ambiguity, exact-match rule metadata, partial-match review reasons and stable duplicate row ordering.
+- The new metadata is not a confidence score and does not establish CA approval, ITC eligibility or production readiness. The API remains stateless, development-only and synthetic-data-only.

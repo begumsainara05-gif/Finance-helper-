@@ -29,6 +29,9 @@ type ImportPreview = {
 };
 type MatchResult = {
   category: string;
+  rule_id?: string;
+  requires_manual_review?: boolean;
+  review_reason?: string | null;
   match_key: { supplier_gstin: string; document_type: string; invoice_number: string };
   gstr2b_rows: number[];
   purchase_rows: number[];
@@ -75,9 +78,12 @@ function downloadTemplate() {
 }
 
 function downloadReconciliationCsv(result: ReconciliationResult, gstrPreview: ImportPreview | null, purchasePreview: ImportPreview | null) {
-  const headers = ["category","supplier_gstin","document_type","invoice_number","gstr2b_source_rows","purchase_source_rows","field_differences","explanation"];
+  const headers = ["category","rule_id","requires_manual_review","review_reason","supplier_gstin","document_type","invoice_number","gstr2b_source_rows","purchase_source_rows","field_differences","explanation"];
   const rows = result.results.map(item => [
     item.category,
+    item.rule_id ?? "legacy-result",
+    item.requires_manual_review === true ? "yes" : "no",
+    item.review_reason ?? "",
     item.match_key.supplier_gstin,
     item.match_key.document_type,
     item.match_key.invoice_number,
@@ -269,8 +275,8 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
           ["Missing in GSTR-2B",result.category_counts.missing_in_gstr2b || 0,"missing_in_gstr2b"]
         ].map(([label,count,key])=><div className={`result-count-card ${key}`} key={String(key)}><span>{label}</span><strong>{Number(count).toLocaleString()}</strong></div>)}
       </div>
-      <div className="table-wrap"><table className="result-table"><thead><tr><th>CLASSIFICATION</th><th>SUPPLIER GSTIN</th><th>DOCUMENT</th><th>GSTR-2B ROW</th><th>PURCHASE ROW</th><th>DETAIL</th></tr></thead><tbody>
-        {visibleResults.map((item,index)=><tr key={`${item.match_key.invoice_number}-${index}`}><td><span className={`result-category ${item.category}`}>{item.category.replaceAll("_"," ")}</span></td><td>{item.match_key.supplier_gstin}</td><td>{item.match_key.invoice_number}</td><td>{item.gstr2b_rows.join(", ") || "—"}</td><td>{item.purchase_rows.join(", ") || "—"}</td><td>{item.differences.length ? item.differences.map(diff=>`${diff.field}: ${diff.gstr2b_value} → ${diff.purchase_value}`).join("; ") : item.explanation}</td></tr>)}
+      <div className="table-wrap"><table className="result-table"><thead><tr><th>CLASSIFICATION</th><th>SUPPLIER GSTIN</th><th>DOCUMENT</th><th>GSTR-2B ROW</th><th>PURCHASE ROW</th><th>RULE / REVIEW</th><th>DETAIL</th></tr></thead><tbody>
+        {visibleResults.map((item,index)=><tr key={`${item.match_key.invoice_number}-${index}`}><td><span className={`result-category ${item.category}`}>{item.category.replaceAll("_"," ")}</span></td><td>{item.match_key.supplier_gstin}</td><td>{item.match_key.invoice_number}</td><td>{item.gstr2b_rows.join(", ") || "—"}</td><td>{item.purchase_rows.join(", ") || "—"}</td><td><strong>{item.rule_id ?? "Legacy result"}</strong>{item.requires_manual_review && <small className="result-review-reason">{item.review_reason}</small>}</td><td>{item.differences.length ? item.differences.map(diff=>`${diff.field}: ${diff.gstr2b_value} → ${diff.purchase_value}`).join("; ") : item.explanation}</td></tr>)}
       </tbody></table></div>
       <div className="result-pagination"><span>Showing {result.results.length ? resultPage * pageSize + 1 : 0}–{Math.min((resultPage + 1) * pageSize,result.results.length)} of {result.results.length} classifications</span><div><button className="button button-secondary" type="button" disabled={resultPage===0} onClick={()=>setResultPage(page=>Math.max(0,page-1))}>Previous</button><button className="button button-secondary" type="button" disabled={resultPage>=pageCount-1} onClick={()=>setResultPage(page=>Math.min(pageCount-1,page+1))}>Next</button></div></div>
       <p className="reconciliation-disclaimer">{result.disclaimer} Identical keys are not proof of ITC eligibility. All classifications require professional review.</p>
