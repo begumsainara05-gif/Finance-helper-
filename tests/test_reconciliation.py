@@ -449,3 +449,123 @@ def test_reconciliation_rejects_nonstandard_json_numeric_constants(constant: str
     )
     assert response.status_code == 422
     assert response.json()["detail"] == "Request body must be valid strict UTF-8 JSON."
+
+
+
+def test_reconciliation_exposes_rule_trace_and_manual_review_reason() -> None:
+    base = {
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-TRACE",
+        "invoice_date": "2026-11-01",
+        "taxable_value": "1000.00",
+        "igst": "180.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "source_row": 2,
+    }
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        json={
+            "gstr2b_records": [base, {**base, "source_row": 3}],
+            "purchase_records": [{**base, "source_row": 4}],
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["category"] == "duplicate_candidate"
+    assert result["rule_id"] == "duplicate-key-ambiguity-v1"
+    assert result["requires_manual_review"] is True
+    assert result["review_reason"] == "Duplicate invoice-key candidates require manual resolution."
+    assert result["gstr2b_rows"] == [2, 3]
+    assert result["purchase_rows"] == [4]
+
+
+def test_exact_match_has_explicit_rule_id_and_no_engine_generated_review_flag() -> None:
+    record = {
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-EXACT",
+        "invoice_date": "2026-11-01",
+        "taxable_value": "1000.00",
+        "igst": "180.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "source_row": 2,
+    }
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        json={"gstr2b_records": [record], "purchase_records": [record]},
+    )
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["category"] == "exact_match"
+    assert result["rule_id"] == "exact-key-all-fields-v1"
+    assert result["requires_manual_review"] is False
+    assert result["review_reason"] is None
+    assert result["differences"] == []
+    assert "not a determination" in response.json()["disclaimer"]
+
+
+def test_duplicate_source_rows_are_reported_in_stable_numeric_order() -> None:
+    from backend.app.services.reconciliation import InvoiceRecord, reconcile_records
+
+    base = {
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-ORDER",
+        "invoice_date": "2026-11-01",
+        "taxable_value": "1000.00",
+        "igst": "180.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+    }
+    first = InvoiceRecord.model_validate({**base, "source_row": 9})
+    second = InvoiceRecord.model_validate({**base, "source_row": 3})
+    purchase = InvoiceRecord.model_validate({**base, "source_row": 7})
+
+    result = reconcile_records([first, second], [purchase])
+    assert result["results"][0]["gstr2b_rows"] == [3, 9]
+    assert result["results"][0]["purchase_rows"] == [7]
+    assert result["results"][0]["requires_manual_review"] is True
+
+
+def test_partial_match_exposes_differences_and_review_reason() -> None:
+    base = {
+        "supplier_gstin": "18AABCA1234F1Z5",
+        "recipient_gstin": "18AACCN5678G1Z2",
+        "document_type": "invoice",
+        "invoice_number": "INV-PARTIAL",
+        "invoice_date": "2026-11-01",
+        "taxable_value": "1000.00",
+        "igst": "180.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "cess": "0.00",
+        "source_row": 2,
+    }
+    purchase = {**base, "taxable_value": "1050.00", "source_row": 5}
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        json={"gstr2b_records": [base], "purchase_records": [purchase]},
+    )
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["category"] == "partial_match"
+    assert result["rule_id"] == "exact-key-field-differences-v1"
+    assert result["requires_manual_review"] is True
+    assert result["review_reason"]
+    assert result["differences"] == [{
+        "field": "taxable_value",
+        "gstr2b_value": "1000.00",
+        "purchase_value": "1050.00",
+    }]
