@@ -1,10 +1,19 @@
 name: Finance Helper CI
 
 on:
+  # Validate proposed changes once through the PR event. Running the same
+  # feature-branch commit again on push wastes Actions minutes.
   pull_request:
     branches: [main, "feat/**", "test/**"]
+  # Keep post-merge/default-branch validation.
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
+
+# Keep only the newest run for each PR or branch; older runs become obsolete
+# as soon as a newer commit arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
