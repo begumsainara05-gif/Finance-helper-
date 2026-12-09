@@ -26,7 +26,6 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [19 PostgreSQL Schema & Tenant Safety](19-postgresql-schema-and-tenant-safety-plan.md) | Provider-neutral relational schema, tenant constraints, authorization flow and migration gates |
 | [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |
 | [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
-| [22 API Security & Performance](22-api-security-performance-and-scalability.md) | Access/refresh tokens, rate limiting, database calls, latency, load balancing and observability |
 | [23 Authentication & Account Access](23-authentication-and-account-access.md) | Email/Google sign-in, account recovery, sessions, organization membership and roles |
 | [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
 
