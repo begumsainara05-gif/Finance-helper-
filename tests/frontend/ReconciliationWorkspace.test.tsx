@@ -191,4 +191,41 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(screen.getByRole("button", { name: /Validate & reconcile/ })).toBeEnabled();
   });
 
+  it("downloads the standard template and both named synthetic CSV samples", async () => {
+    const user = userEvent.setup();
+    const blobs: Blob[] = [];
+    vi.stubGlobal("fetch", vi.fn(async () => apiResponse({ status: "ok" })));
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn((blob: Blob) => {
+        blobs.push(blob);
+        return `blob:finance-helper-sample-${blobs.length}`;
+      }),
+      revokeObjectURL: vi.fn()
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<ReconciliationWorkspace onResult={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: /CSV template/ }));
+    await user.click(screen.getByRole("button", { name: /Sample GSTR-2B/ }));
+    await user.click(screen.getByRole("button", { name: /Sample purchase register/ }));
+
+    expect(click).toHaveBeenCalledTimes(3);
+    expect(click.mock.contexts.map(anchor => (anchor as HTMLAnchorElement).download)).toEqual([
+      "finance-helper-standard-template.csv",
+      "finance-helper-synthetic-gstr2b.csv",
+      "finance-helper-synthetic-purchase-register.csv"
+    ]);
+    const readText = (blob: Blob) => new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+    const contents = await Promise.all(blobs.map(readText));
+    expect(contents[0]).toContain("supplier_gstin,recipient_gstin,document_type");
+    expect(contents[1]).toContain("INV-001");
+    expect(contents[1]).toContain("DUP-100");
+    expect(contents[2]).toContain("INV-004");
+  });
+
 });
