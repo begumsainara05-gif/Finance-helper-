@@ -17,12 +17,16 @@ app = FastAPI(
     redoc_url=None,
 )
 
-# Development origins only. Set an explicit comma-separated allowlist per environment.
+# Local browser origins are a development convenience only. Production is
+# fail-closed and requires an explicit deployment-specific allowlist.
+default_cors_origins = (
+    "http://localhost:5173,http://127.0.0.1:5173" if is_development else ""
+)
 cors_origins = [
     origin.strip()
     for origin in os.getenv(
         "FINANCE_HELPER_CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
+        default_cors_origins,
     ).split(",")
     if origin.strip()
 ]
