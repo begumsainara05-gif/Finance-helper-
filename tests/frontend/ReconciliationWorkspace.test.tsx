@@ -130,4 +130,65 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(fileInputs[1].files).toHaveLength(0);
     expect(screen.getByRole("button", { name: /Validate & reconcile/ })).toBeDisabled();
   });
+
+  it("paginates reconciliation results and returns to the first page", async () => {
+    const user = userEvent.setup();
+    const manyResults = {
+      ...result,
+      result_count: 30,
+      category_counts: { partial_match: 30 },
+      results: Array.from({ length: 30 }, (_, index) => ({
+        ...result.results[0],
+        category: "partial_match",
+        match_key: { ...result.results[0].match_key, invoice_number: `INV-${String(index + 1).padStart(3, "0")}` },
+        explanation: `Synthetic row ${index + 1}`
+      }))
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/v1/health")) return apiResponse({ status: "ok" });
+      if (url.includes("/imports/preview")) return apiResponse(preview(url.includes("source_type=gstr2b") ? "gstr2b" : "purchase_register"));
+      if (url === "/api/v1/reconciliation/preview") return apiResponse(manyResults);
+      return apiResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<ReconciliationWorkspace onResult={vi.fn()} />);
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await user.upload(inputs[0], new File(["gstr"], "gstr.csv", { type: "text/csv" }));
+    await user.upload(inputs[1], new File(["purchase"], "purchase.csv", { type: "text/csv" }));
+    await user.click(screen.getByRole("button", { name: /Validate & reconcile/ }));
+    await screen.findByText("Showing 1–25 of 30 classifications");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Showing 26–30 of 30 classifications")).toBeInTheDocument();
+    expect(screen.getByText("INV-030")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByText("Showing 1–25 of 30 classifications")).toBeInTheDocument();
+    expect(screen.getByText("INV-001")).toBeInTheDocument();
+  });
+
+  it("invalidates both previews and the prior result when either source file changes", async () => {
+    const user = userEvent.setup();
+    const onResult = vi.fn();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/v1/health")) return apiResponse({ status: "ok" });
+      if (url.includes("/imports/preview")) return apiResponse(preview(url.includes("source_type=gstr2b") ? "gstr2b" : "purchase_register"));
+      if (url === "/api/v1/reconciliation/preview") return apiResponse(result);
+      return apiResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<ReconciliationWorkspace onResult={onResult} />);
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await user.upload(inputs[0], new File(["gstr"], "gstr.csv", { type: "text/csv" }));
+    await user.upload(inputs[1], new File(["purchase"], "purchase.csv", { type: "text/csv" }));
+    await user.click(screen.getByRole("button", { name: /Validate & reconcile/ }));
+    await screen.findByRole("heading", { name: "Reconciliation preview" });
+    await user.upload(inputs[0], new File(["replacement"], "replacement.csv", { type: "text/csv" }));
+
+    expect(screen.queryByRole("heading", { name: "Reconciliation preview" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/SHA-256:/)).not.toBeInTheDocument();
+    expect(onResult).toHaveBeenLastCalledWith(null);
+    expect(screen.getByRole("button", { name: /Validate & reconcile/ })).toBeEnabled();
+  });
+
 });
