@@ -24,7 +24,9 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [17 Auth & Database ADR](17-auth-database-architecture-decision.md) | Provider comparison, provisional Postgres direction and tenant-isolation invariants |
 | [18 Interaction Quality Gates](18-interaction-quality-gates.md) | Functional-control inventory, UI test expectations and current audit findings |
 | [19 PostgreSQL Schema & Tenant Safety](19-postgresql-schema-and-tenant-safety-plan.md) | Provider-neutral relational schema, tenant constraints, authorization flow and migration gates |
-| [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |\n| [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
+| [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |
+| [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
+| [22 FastAPI/PostgreSQL Security Harness](22-fastapi-postgres-security-test-harness.md) | Synthetic pooled-connection, concurrency and membership-revocation integration tests |
 
 ## Experimental engineering artifacts
 
