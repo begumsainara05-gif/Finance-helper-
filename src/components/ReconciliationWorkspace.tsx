@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { downloadCsvFile } from "../utils/downloadCsv";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload, Download, Play, ShieldAlert } from "lucide-react";
 
 type SourceType = "gstr2b" | "purchase_register";
@@ -70,12 +71,7 @@ function downloadTemplate() {
     "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,taxable_value,igst,cgst,sgst,cess",
     "18AABCA1234F1Z5,18AACCN5678G1Z2,invoice,INV-001,2026-11-01,1000.00,180.00,0.00,0.00,0.00"
   ].join("\r\n");
-  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "finance-helper-standard-template.csv";
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadCsvFile([content], "finance-helper-standard-template.csv");
 }
 
 function downloadReconciliationCsv(result: ReconciliationResult, gstrPreview: ImportPreview | null, purchasePreview: ImportPreview | null) {
@@ -108,12 +104,7 @@ function downloadReconciliationCsv(result: ReconciliationResult, gstrPreview: Im
     const safe = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
     return "\"" + safe.replace(/"/g,'""') + "\"";
   }).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\uFEFF",csv], { type: "text/csv;charset=utf-8" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "finance-helper-reconciliation-preview.csv";
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadCsvFile(["\uFEFF", csv], "finance-helper-reconciliation-preview.csv");
 }
 
 function downloadSyntheticSample(sourceType: SourceType) {
@@ -133,12 +124,7 @@ function downloadSyntheticSample(sourceType: SourceType) {
     [supplier,recipient,"invoice","DUP-100","2026-11-04","300.00","54.00","0.00","0.00","0.00"]
   ];
   const content = [header,...rows.map(row=>row.join(","))].join("\r\n");
-  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = sourceType === "gstr2b" ? "finance-helper-synthetic-gstr2b.csv" : "finance-helper-synthetic-purchase-register.csv";
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadCsvFile([content], sourceType === "gstr2b" ? "finance-helper-synthetic-gstr2b.csv" : "finance-helper-synthetic-purchase-register.csv");
 }
 
 async function uploadPreview(file: File, sourceType: SourceType): Promise<ImportPreview> {
@@ -157,7 +143,7 @@ function FilePicker({label,description,file,onChange,preview,disabled}:{label:st
     <span className="import-file-icon"><FileSpreadsheet size={19}/></span>
     <span className="import-file-copy"><strong>{label}</strong><small>{description}</small><b>{file ? file.name : "Choose a CSV file"}</b></span>
     <span className="import-file-action"><Upload size={15}/>{file ? "Change" : "Browse"}</span>
-    <input type="file" accept=".csv,text/csv" disabled={disabled} onChange={event=>{onChange(event.currentTarget.files?.[0] ?? null);event.currentTarget.value="";}}/>
+    <input aria-label={label} type="file" accept=".csv,text/csv" disabled={disabled} onChange={event=>{onChange(event.currentTarget.files?.[0] ?? null);event.currentTarget.value="";}}/>
     {preview && <span className="import-file-count"><CheckCircle2 size={14}/> {preview.valid_record_count} valid rows · {preview.invalid_record_count} errors</span>}
   </label>;
 }
