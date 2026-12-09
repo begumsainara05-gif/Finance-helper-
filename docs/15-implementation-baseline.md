@@ -97,7 +97,7 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 ## Synthetic PostgreSQL constraint experiment (2026-12-09)
 - Added `database/poc/001_tenant_schema.sql`, an isolated draft schema for organizations, identity-subject references, memberships, clients, import jobs, source records, reconciliation runs and exception cases.
 - Added `database/poc/002_tenant_constraint_checks.sql` with synthetic negative checks for cross-organization client references, duplicate organization-scoped import idempotency keys and source-record/import ownership mismatch.
-- Added `database/poc/README.md` with disposable-database instructions and explicit non-production limits. These scripts are not wired into application startup or CI and have not been executed against PostgreSQL in this environment.
+- Added `database/poc/README.md` with disposable-database instructions and explicit non-production limits. The scripts are not wired into application startup or production migrations. GitHub Actions now runs them against an ephemeral PostgreSQL 16 service; the PostgreSQL job passed in run `48359610079`.
 - This experiment demonstrates only selected relational constraints. It does not implement or prove authentication, authorization, RLS, tenant request context, concurrency, storage, retention, backups or recovery. Provider selection remains open; no real data or production persistence is approved.
 - Before relying on this draft, run it in a disposable PostgreSQL instance, review the SQL with a database engineer, add automated migration tests and separately prove API authorization plus RLS using the actual FastAPI database role/connection path.
 
@@ -105,3 +105,9 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Feature-branch workflow run `48357696977` for commit `07973fc2f1b8ed36e344459a0502a9dfc6bad633` completed with conclusion `success`.
 - Both jobs completed successfully: TypeScript/frontend build and interaction/browser checks; backend dependency audit and API tests.
 - This verification applies to the commit tested by that run. The PostgreSQL POC files and documentation added afterward are not included in that CI run; they require a fresh workflow run.
+
+
+## PostgreSQL POC CI integration (2026-12-09)
+- Added a dedicated GitHub Actions job using a disposable PostgreSQL 16 container. It applies the draft schema and runs the four SQL constraint assertions with `ON_ERROR_STOP=1`.
+- The job is isolated from the application backend and uses a CI-only test password; no external database, provider account, persistent service or customer data is involved.
+- First PostgreSQL job result: success in workflow run `48359610079`. The overall workflow's frontend Chromium installation was still running when this note was recorded; do not infer the full workflow result from the PostgreSQL job alone.
