@@ -15,7 +15,7 @@ CREATE TABLE finance_helper_poc.organizations (
 -- Stores only an opaque identity-provider subject; never passwords or tokens.
 CREATE TABLE finance_helper_poc.users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    identity_subject TEXT NOT NULL UNIQUE,
+    identity_subject TEXT NOT NULL UNIQUE CHECK (length(trim(identity_subject)) BETWEEN 1 AND 255),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -82,6 +82,7 @@ CREATE TABLE finance_helper_poc.reconciliation_runs (
         CHECK (status IN ('queued', 'processing', 'completed', 'failed')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (organization_id, id),
+    UNIQUE (organization_id, client_id, id),
     UNIQUE (organization_id, idempotency_key),
     FOREIGN KEY (organization_id, client_id)
         REFERENCES finance_helper_poc.clients (organization_id, id)
@@ -99,8 +100,8 @@ CREATE TABLE finance_helper_poc.exception_cases (
     UNIQUE (organization_id, reconciliation_run_id, case_key),
     FOREIGN KEY (organization_id, client_id)
         REFERENCES finance_helper_poc.clients (organization_id, id),
-    FOREIGN KEY (organization_id, reconciliation_run_id)
-        REFERENCES finance_helper_poc.reconciliation_runs (organization_id, id)
+    FOREIGN KEY (organization_id, client_id, reconciliation_run_id)
+        REFERENCES finance_helper_poc.reconciliation_runs (organization_id, client_id, id)
 );
 
 CREATE INDEX import_jobs_client_status_created_idx
