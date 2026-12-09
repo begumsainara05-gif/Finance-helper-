@@ -57,7 +57,7 @@ VALUES
  'synthetic-run-a-001',
  'poc-v1');
 
-DO $
+DO $$
 BEGIN
     BEGIN
         INSERT INTO finance_helper_poc.exception_cases
@@ -71,9 +71,9 @@ BEGIN
     EXCEPTION WHEN foreign_key_violation THEN
         RAISE NOTICE 'PASS: exception case cannot reference a run belonging to another client';
     END;
-END $;
+END $$;
 
-DO $
+DO $$
 BEGIN
     BEGIN
         INSERT INTO finance_helper_poc.source_records
