@@ -8,7 +8,8 @@ INSERT INTO finance_helper_poc.organizations (id, name) VALUES
 
 INSERT INTO finance_helper_poc.clients (id, organization_id, display_name) VALUES
 ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Synthetic Client A'),
-('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Synthetic Client B');
+('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Synthetic Client B'),
+('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'Synthetic Client A2');
 
 INSERT INTO finance_helper_poc.import_jobs
     (id, organization_id, client_id, idempotency_key)
@@ -64,7 +65,7 @@ BEGIN
             (organization_id, client_id, reconciliation_run_id, case_key)
         VALUES
             ('10000000-0000-4000-8000-000000000001',
-             '20000000-0000-4000-8000-000000000002',
+             '20000000-0000-4000-8000-000000000003',
              '40000000-0000-4000-8000-000000000001',
              'cross-client-run-attempt');
         RAISE EXCEPTION 'FAIL: exception case referenced another client run in the same organization';
