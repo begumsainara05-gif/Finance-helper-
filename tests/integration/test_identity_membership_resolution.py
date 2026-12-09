@@ -7,7 +7,7 @@ import os
 import psycopg
 import pytest
 
-from backend.app.auth.identity import VerifiedIdentity
+from backend.app.auth.models import VerifiedIdentity
 from backend.app.auth.repository import (
     get_active_membership,
     list_active_memberships,
