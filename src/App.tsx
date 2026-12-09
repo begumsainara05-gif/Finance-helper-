@@ -111,7 +111,7 @@ function App() {
         <button className={`nav-item ${section === "Settings" ? "active" : ""}`} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Demo safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
-          <div className="profile-row"><div className="profile-avatar">SA</div><div className="profile-copy"><strong>S. Alam</strong><span>Practice admin</span></div><MoreHorizontal size={18}/></div>
+          <div className="profile-row"><div className="profile-avatar">SA</div><div className="profile-copy"><strong>S. Alam</strong><span>Practice admin</span></div><span className="profile-demo-label">DEMO</span></div>
         </div>
       </aside>
 
