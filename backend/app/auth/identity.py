@@ -6,7 +6,6 @@ internal user, organization membership, role or tenant authorization.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
 from functools import lru_cache
 from urllib.parse import urlparse
 
@@ -16,17 +15,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError, PyJWKClientError
 
+from backend.app.auth.models import VerifiedIdentity
+
 bearer_scheme = HTTPBearer(auto_error=False)
 ALLOWED_ALGORITHMS = ("RS256", "ES256")
 CLOCK_SKEW_SECONDS = 30
-
-
-@dataclass(frozen=True)
-class VerifiedIdentity:
-    """Minimal verified identity; subject is not an internal database user ID."""
-
-    subject: str
-    issuer: str
 
 
 def _auth_configuration() -> tuple[str, str, str]:
