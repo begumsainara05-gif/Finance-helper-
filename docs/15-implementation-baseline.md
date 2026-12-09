@@ -11,7 +11,7 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Python + FastAPI for the modular-monolith API; pytest for backend tests.
 - GitHub Actions runs frontend interaction tests, a Chromium Playwright smoke suite, npm dependency auditing, Python dependency auditing with pip-audit, a locked frontend production build, and backend tests on pushes and pull requests. Frontend installs use the committed npm lockfile with `npm ci`.
 - A GitHub Codespaces devcontainer installs frontend and backend dependencies, starts FastAPI on private port 8000 and Vite on private port 5173, and proxies browser API requests to FastAPI.
-- Backend/database/provider choices remain open pending a deployment and security review. The documented modular-monolith architecture remains authoritative.
+- PostgreSQL remains the preferred relational model. Supabase is selected only for a local synthetic-data proof of concept on `feat/supabase-dev-poc`; no remote project or production provider is approved. FastAPI remains the business/API boundary.
 
 ## Current implementation
 - Responsive application shell and navigation.
@@ -51,7 +51,7 @@ All visible client names, GSTIN-like identifiers, invoice references and amounts
 ## Next implementation sequence
 1. Expand browser validation to Firefox/WebKit, more narrow viewport sizes, actual screen-reader/assistive-technology checks and live-backend integration after the API is safely deployable.
 2. Confirm native GSTR-2B and purchase-register file formats with a CA-reviewed sample corpus.
-3. Run synthetic-data proof-of-concepts for the shortlisted PostgreSQL/auth options; decide region, backup/recovery and operating costs.
+3. Validate the Supabase local migration, tenant RLS tests and Auth token-verification proof of concept with synthetic data; separately decide production region, backup/recovery and operating costs.
 4. Implement authentication, organization membership and tenant authorization only after the architecture decision is approved.
 5. Implement secure quarantine, malware scanning, encrypted storage, durable import jobs and audit events.
 6. CA-review rules and test precision/recall before enabling real business workflows.
