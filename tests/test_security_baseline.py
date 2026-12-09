@@ -148,3 +148,18 @@ def test_cors_preflight_only_allows_configured_origin_and_method() -> None:
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
     assert "POST" in response.headers["access-control-allow-methods"]
+
+
+
+def test_production_cors_defaults_to_deny_all_origins(monkeypatch) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.delenv("FINANCE_HELPER_CORS_ORIGINS", raising=False)
+    production_app = importlib.reload(main_module).app
+    cors = next(
+        middleware
+        for middleware in production_app.user_middleware
+        if middleware.cls.__name__ == "CORSMiddleware"
+    )
+
+    assert cors.kwargs["allow_origins"] == []
+    assert cors.kwargs["allow_credentials"] is False
