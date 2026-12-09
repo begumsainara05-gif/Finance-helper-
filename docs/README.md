@@ -30,7 +30,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 
 ## Experimental engineering artifacts
 
-The `database/poc/` folder contains a disposable, synthetic-data-only PostgreSQL constraint experiment. It is not part of the application startup or production migration path. Read its README before using it.
+The `database/poc/` folder contains disposable, synthetic-data-only PostgreSQL constraint and RLS experiments. They are not part of the application startup or production migration path. Read the POC documentation before using them.
 
 ## Governance
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
