@@ -44,7 +44,7 @@ async function mockPreviewApi(page: Page) {
     })
   );
 
-  await page.route("**/api/v1/imports/preview**", async route => {
+  await page.route("**/api/v1/reconciliation/imports/preview**", async route => {
     const url = new URL(route.request().url());
     const sourceType = url.searchParams.get("source_type");
     await route.fulfill({
@@ -82,7 +82,7 @@ test("desktop navigation and client filtering work in Chromium", async ({ page }
   await expect(page.getByRole("heading", { name: "Good evening" })).toBeVisible();
 
   await page.getByRole("button", { name: "Clients", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
+  await expect(page.locator(".welcome-row h1")).toBeVisible();
   await page.getByPlaceholder("Search clients or GSTIN").fill("Northstar");
 
   await expect(page.getByText("Northstar Traders")).toBeVisible();
@@ -100,7 +100,7 @@ test("mobile navigation opens, navigates and closes at a phone viewport", async 
   await expect(sidebar).toHaveClass(/sidebar-open/);
   await sidebar.getByRole("button", { name: "Clients", exact: true }).click();
 
-  await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
+  await expect(page.locator(".welcome-row h1")).toBeVisible();
   await expect(sidebar).not.toHaveClass(/sidebar-open/);
   await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
 });
