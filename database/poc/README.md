@@ -26,14 +26,25 @@ The CI PostgreSQL 16 job applies:
 6. `010_role_based_authorization_assertions.sql`
 7. `007_provider_identity_mapping.sql`
 8. `008_provider_identity_mapping_assertions.sql`
+9. `011_identity_resolver_role.sql`
+10. `012_identity_resolver_assertions.sql`
 
 All identities and records are synthetic.
 
 ## Provider identity mapping experiment
 
-The initial POC stores one temporary `identity_subject` on each internal user. The 007/008 experiment replaces that field with an `external_identities` table keyed uniquely by `(issuer, subject)`, referencing one internal user. This allows multiple provider identities per internal user and prevents one external identity from mapping to two internal users. It deliberately does not use email for automatic account linking.
+The 007/008 experiment replaces the initial single-provider subject field with an `external_identities` table keyed uniquely by `(issuer, subject)`, referencing one internal user. It supports multiple provider identities per internal user and prevents one external identity from mapping to two internal users. It deliberately does not use email for automatic account linking.
 
-The application role receives no direct access to this global identity mapping table. A future integration must verify the token first, derive issuer and subject only from verified claims, resolve the internal user server-side, and then independently verify active organization membership. Account linking requires a separate authenticated, user-confirmed flow.
+## Restricted resolver role
+
+The 011/012 experiment creates `finance_helper_identity_resolver`, a NOLOGIN, NOSUPERUSER, NOBYPASSRLS role. It has SELECT-only access to the identity, membership and organization lookup tables:
+- External identities are visible only for the exact transaction-local verified issuer+subject pair.
+- Memberships are visible only when active and tied to the transaction-local internal user ID.
+- Organization names are visible only where that user has an active membership.
+- The resolver cannot read or write tenant business tables.
+- The normal application role cannot read the global identity mapping table.
+
+The Python repository in `backend/app/auth/repository.py` uses this role for provider-neutral identity and active-membership lookup. It is not connected to a FastAPI route. A real runtime login role, role membership grants, provider pooler behavior and same-transaction authorization for protected business operations remain unimplemented.
 
 ## Role authorization experiment
 
@@ -49,6 +60,6 @@ This matrix is a provisional v0.1 access-control starting point, not a final pro
 
 ## What this proves—and does not prove
 
-The POC demonstrates PostgreSQL issuer-scoped identity constraints, tenant visibility, membership revocation behavior and role-specific access to a small set of synthetic tables.
+The POC demonstrates PostgreSQL issuer-scoped identity constraints, exact identity resolver RLS, active-membership visibility, tenant visibility, membership revocation behavior and role-specific access to a small set of synthetic tables.
 
-It does **not** prove provider token verification, email verification semantics, secure account linking, FastAPI database integration, API authorization middleware, session lifecycle, invitation flows, production migration safety, concurrency behavior, backup restoration, or production tenant isolation. Those remain mandatory gates before any real data path is considered.
+It does **not** prove a live provider integration, email verification semantics, secure account linking, FastAPI route authorization, session lifecycle, invitation flows, production migration safety, backup restoration, or production tenant isolation. Those remain mandatory gates before any real data path is considered.
