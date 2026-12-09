@@ -5,7 +5,8 @@
 INSERT INTO finance_helper_poc.users (id, identity_subject) VALUES
 ('12000000-0000-4000-8000-000000000003', 'synthetic-reviewer-user'),
 ('12000000-0000-4000-8000-000000000004', 'synthetic-preparer-user'),
-('12000000-0000-4000-8000-000000000005', 'synthetic-viewer-user');
+('12000000-0000-4000-8000-000000000005', 'synthetic-viewer-user'),
+('12000000-0000-4000-8000-000000000006', 'synthetic-invalid-role-user');
 
 INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status) VALUES
 ('11000000-0000-4000-8000-000000000001', '12000000-0000-4000-8000-000000000003', 'reviewer', 'active'),
@@ -151,12 +152,10 @@ BEGIN
         INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role)
         VALUES (
             '11000000-0000-4000-8000-000000000001',
-            '12000000-0000-4000-8000-000000000005',
+            '12000000-0000-4000-8000-000000000006',
             'superuser'
         );
         RAISE EXCEPTION 'FAIL: unrecognized role label was accepted';
-    EXCEPTION WHEN unique_violation THEN
-        RAISE NOTICE 'PASS: duplicate membership remains rejected';
     EXCEPTION WHEN check_violation THEN
         RAISE NOTICE 'PASS: unrecognized role label is rejected';
     END;
