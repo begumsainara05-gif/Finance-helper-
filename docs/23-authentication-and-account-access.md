@@ -1,6 +1,6 @@
 # Authentication, Accounts and Organization Access
 
-- Status: **Identity verification foundation in development; provider and account lifecycle not selected**
+- Status: **Token verification plus provider-neutral identity/membership repository foundation; provider and account lifecycle not selected**
 - Date: 2026-12-10
 - Data boundary: synthetic development only; no live identity provider, customer account, email delivery or taxpayer data
 
@@ -44,13 +44,13 @@ The sign-in screen should offer clear links between Sign in and Create account, 
 
 ## Backend identity foundation
 
-The current feature branch adds a provider-neutral access-token verifier:
-- Configured trusted JWKS URL, issuer and API audience are required; absent configuration returns 503 rather than silently accepting a request.
-- HTTPS is required for remote JWKS configuration.
-- Only RS256 and ES256 are accepted; token signature, issuer, audience, expiry, not-before and non-empty subject are checked.
-- The API returns only an authentication boolean from the protected session-check endpoint; provider subject and untrusted organization/role claims are not returned.
-- The verifier does **not** map provider subjects to internal users, check email verification, check organization membership, issue tokens, create accounts, implement Google OAuth, manage refresh tokens or protect reconciliation endpoints.
-- No identity provider has been selected. The implementation is an integration foundation and must be reviewed against the chosen provider's official access-token format before production use.
+The development branch contains:
+- A provider-neutral OIDC/JWKS access-token verifier. It requires configured JWKS URL, issuer and API audience; remote JWKS requires HTTPS; only RS256 and ES256 are accepted; signature, issuer, audience, expiry, not-before and non-empty subject are checked.
+- A restricted PostgreSQL identity resolver role in the synthetic POC. It is non-login, non-superuser and cannot bypass RLS. It can resolve only the exact transaction-local verified issuer+subject pair.
+- Provider-neutral repository functions to resolve an internal user ID and list/check active organization memberships. They accept a `VerifiedIdentity` object and server-resolved UUIDs, not raw browser claims.
+- RLS assertions for wrong issuer, revoked membership, restricted identity-table access and resolver read-only boundaries.
+
+These repository primitives are **not yet connected to a FastAPI request dependency, application startup, or protected business route**. A real deployment login role and its membership in the resolver/application roles have not been provisioned or tested. A protected action must re-check active membership and permission in the same database transaction as its data operation; a prior membership-list response is not authorization for a later write.
 
 ## Release-blocking tests
 
@@ -67,4 +67,4 @@ The current feature branch adds a provider-neutral access-token verifier:
 
 ## Current truth
 
-As of 2026-12-10, Finance Helper does not yet provide user registration, email delivery, password login, Google sign-in, password reset, refresh-token sessions, internal-user mapping, organization membership authorization or a protected persistent business workflow. The new access-token verification endpoint is a narrow development foundation only. The existing reconciliation preview remains development-only and synthetic-data-only. Do not onboard customers or upload real business/tax records.
+As of 2026-12-10, Finance Helper does not provide user registration, email delivery, password login, Google sign-in, password reset, refresh-token sessions, a selected identity provider, production database configuration or a protected persistent business workflow. Token verification and provider-neutral identity/membership repository foundations are in development and tested only against synthetic PostgreSQL. The existing reconciliation preview remains development-only and synthetic-data-only. Do not onboard customers or upload real business/tax records.

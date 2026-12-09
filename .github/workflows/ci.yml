@@ -2,7 +2,7 @@ name: Finance Helper CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**", "test/**"]
   push:
     branches: [main, "feat/**"]
 
@@ -78,7 +78,7 @@ jobs:
         run: pytest -q
 
   postgres-poc:
-    name: PostgreSQL synthetic tenant constraints and async pool integration
+    name: PostgreSQL tenant, identity and async pool integration
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -135,9 +135,17 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/008_provider_identity_mapping_assertions.sql
-      - name: Test async application pool and tenant transaction helper
+      - name: Apply restricted identity resolver role and RLS
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/011_identity_resolver_role.sql
+      - name: Run identity resolver privilege and membership assertions
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/012_identity_resolver_assertions.sql
+      - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_ENV: development
-        run: pytest -q tests/integration/test_async_postgres_connection.py
+        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py
