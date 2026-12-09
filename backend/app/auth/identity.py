@@ -48,7 +48,17 @@ def _auth_configuration() -> tuple[str, str, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication configuration is invalid.",
         )
-    if not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+    issuer_url = urlparse(issuer)
+    issuer_is_local_development = (
+        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+        and issuer_url.hostname in {"localhost", "127.0.0.1"}
+    )
+    if (
+        not parsed.hostname or parsed.username or parsed.password or parsed.fragment
+        or not issuer_url.hostname or issuer_url.username or issuer_url.password
+        or issuer_url.fragment
+        or (issuer_url.scheme != "https" and not issuer_is_local_development)
+    ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication configuration is invalid.",
@@ -68,7 +78,14 @@ def verify_access_token(token: str) -> VerifiedIdentity:
     try:
         header = jwt.get_unverified_header(token)
         algorithm = header.get("alg")
-        if algorithm not in ALLOWED_ALGORITHMS or not header.get("kid"):
+        if (
+            algorithm not in ALLOWED_ALGORITHMS
+            or not isinstance(header.get("kid"), str)
+            or not header.get("kid")
+            or "crit" in header
+            or "jku" in header
+            or "x5u" in header
+        ):
             raise InvalidTokenError("Unsupported token header.")
 
         signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token)
