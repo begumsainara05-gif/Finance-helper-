@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
 
@@ -30,7 +31,7 @@ def test_database_settings_accept_remote_tls_dsn_without_exposing_secret(monkeyp
     assert settings.min_size == 1
     assert settings.max_size == 5
     assert settings.timeout == 5.0
-    assert "secret" not in str(settings)
+    assert "secret" not in repr(settings)
 
 
 @pytest.mark.parametrize(
@@ -87,33 +88,37 @@ class FakePool:
         yield self._connection
 
 
-@pytest.mark.asyncio
-async def test_tenant_context_is_set_transaction_locally_with_parameters():
-    connection = FakeConnection()
-    pool = FakePool(connection)
-    async with tenant_transaction(
-        pool,
-        internal_user_id="11111111-1111-4111-8111-111111111111",
-        organization_id="22222222-2222-4222-8222-222222222222",
-    ) as yielded:
-        assert yielded is connection
-    connection.execute.assert_awaited_once_with(
-        "SELECT set_config('app.current_user_id', %s, true), "
-        "set_config('app.current_organization_id', %s, true)",
-        ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"),
-    )
-    assert connection.transaction_calls == 1
-
-
-@pytest.mark.asyncio
-async def test_tenant_context_rejects_non_uuid_before_acquiring_connection():
-    connection = FakeConnection()
-    pool = FakePool(connection)
-    with pytest.raises(ValueError, match="valid UUID"):
+def test_tenant_context_is_set_transaction_locally_with_parameters():
+    async def scenario():
+        connection = FakeConnection()
+        pool = FakePool(connection)
         async with tenant_transaction(
             pool,
-            internal_user_id="untrusted-user",
+            internal_user_id="11111111-1111-4111-8111-111111111111",
             organization_id="22222222-2222-4222-8222-222222222222",
-        ):
-            pass
-    connection.execute.assert_not_awaited()
+        ) as yielded:
+            assert yielded is connection
+        connection.execute.assert_awaited_once_with(
+            "SELECT set_config('app.current_user_id', %s, true), "
+            "set_config('app.current_organization_id', %s, true)",
+            ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"),
+        )
+        assert connection.transaction_calls == 1
+
+    asyncio.run(scenario())
+
+
+def test_tenant_context_rejects_non_uuid_before_acquiring_connection():
+    async def scenario():
+        connection = FakeConnection()
+        pool = FakePool(connection)
+        with pytest.raises(ValueError, match="valid UUID"):
+            async with tenant_transaction(
+                pool,
+                internal_user_id="untrusted-user",
+                organization_id="22222222-2222-4222-8222-222222222222",
+            ):
+                pass
+        connection.execute.assert_not_awaited()
+
+    asyncio.run(scenario())
