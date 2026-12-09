@@ -1,0 +1,165 @@
+import importlib
+
+from fastapi.testclient import TestClient
+
+import backend.app.main as main_module
+from backend.app.main import app
+
+
+client = TestClient(app)
+
+CSV_HEADER = (
+    "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,"
+    "taxable_value,igst,cgst,sgst,cess\n"
+)
+VALID_ROW = (
+    "18AABCA1234F1Z5,18AACCN5678G1Z2,invoice,INV-001,2026-11-01,"
+    "1000.00,180.00,0.00,0.00,0.00\n"
+)
+
+
+def test_baseline_security_headers_are_present_on_successful_responses() -> None:
+    response = client.get("/api/v1/health")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == (
+        "camera=(), microphone=(), geolocation=()"
+    )
+
+
+def test_baseline_security_headers_are_present_on_error_responses() -> None:
+    response = client.get("/route-that-does-not-exist")
+
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+
+
+def test_interactive_api_documentation_is_disabled_in_production(monkeypatch) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    production_app = importlib.reload(main_module).app
+    production_client = TestClient(production_app)
+
+    assert production_client.get("/api/docs").status_code == 404
+    assert production_client.get("/openapi.json").status_code == 404
+
+
+def test_csv_preview_rejects_invalid_utf8() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=b"\xff",
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV must use UTF-8 encoding."
+
+
+def test_csv_preview_rejects_null_bytes() -> None:
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + VALID_ROW).encode() + b"\x00",
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV contains invalid null characters."
+
+
+def test_csv_preview_rejects_duplicate_headers() -> None:
+    duplicate_header = CSV_HEADER.replace(
+        "invoice_number,invoice_date",
+        "invoice_number,invoice_number",
+    )
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(duplicate_header + VALID_ROW).encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV contains duplicate column names."
+
+
+def test_csv_preview_reports_rows_with_extra_values() -> None:
+    extra_value_row = VALID_ROW.rstrip("\n") + ",unexpected\n"
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(CSV_HEADER + extra_value_row).encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid_record_count"] == 0
+    assert body["invalid_record_count"] == 1
+    assert body["errors"][0]["row"] == 2
+    assert body["errors"][0]["message"] == "Row contains more values than the header."
+
+
+def test_csv_preview_rejects_malformed_quoted_csv() -> None:
+    malformed = CSV_HEADER + '"18AABCA1234F1Z5,18AACCN5678G1Z2,invoice'
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=malformed.encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV structure is malformed."
+
+
+def test_cors_does_not_reflect_untrusted_origins() -> None:
+    response = client.get(
+        "/api/v1/health",
+        headers={"origin": "https://untrusted.example"},
+    )
+
+    assert response.status_code == 200
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_allows_configured_local_development_origin() -> None:
+    response = client.get(
+        "/api/v1/health",
+        headers={"origin": "http://localhost:5173"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_cors_preflight_only_allows_configured_origin_and_method() -> None:
+    response = client.options(
+        "/api/v1/reconciliation/preview",
+        headers={
+            "origin": "http://localhost:5173",
+            "access-control-request-method": "POST",
+            "access-control-request-headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "POST" in response.headers["access-control-allow-methods"]
+
+
+
+def test_production_cors_defaults_to_deny_all_origins(monkeypatch) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.delenv("FINANCE_HELPER_CORS_ORIGINS", raising=False)
+    production_app = importlib.reload(main_module).app
+    cors = next(
+        middleware
+        for middleware in production_app.user_middleware
+        if middleware.cls.__name__ == "CORSMiddleware"
+    )
+
+    assert cors.kwargs["allow_origins"] == []
+    assert cors.kwargs["allow_credentials"] is False

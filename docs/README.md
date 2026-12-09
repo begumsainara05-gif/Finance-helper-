@@ -19,6 +19,16 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [13 Business & GTM](13-business-model-and-go-to-market.md) | Pricing hypotheses and CA distribution |
 | [14 Decision Log](14-decision-log-and-open-questions.md) | Decisions and unresolved questions |
 | [Official References](REFERENCES.md) | Starting points for domain/legal verification |
+| [15 Implementation Baseline](15-implementation-baseline.md) | Stack decision, current code status and next steps |
+| [16 Import & Reconciliation Preview](16-import-and-reconciliation-preview.md) | Development CSV contract, limits, deterministic rules and safety boundary |
+| [17 Auth & Database ADR](17-auth-database-architecture-decision.md) | Provider comparison, provisional Postgres direction and tenant-isolation invariants |
+| [18 Interaction Quality Gates](18-interaction-quality-gates.md) | Functional-control inventory, UI test expectations and current audit findings |
+| [19 PostgreSQL Schema & Tenant Safety](19-postgresql-schema-and-tenant-safety-plan.md) | Provider-neutral relational schema, tenant constraints, authorization flow and migration gates |
+| [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |\n| [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
+
+## Experimental engineering artifacts
+
+The `database/poc/` folder contains a disposable, synthetic-data-only PostgreSQL constraint experiment. It is not part of the application startup or production migration path. Read its README before using it.
 
 ## Governance
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.

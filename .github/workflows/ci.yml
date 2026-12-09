@@ -1,0 +1,115 @@
+name: Finance Helper CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feat/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: TypeScript check and frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Audit frontend dependency advisories
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const report = JSON.parse(fs.readFileSync("/tmp/npm-audit.json", "utf8"));
+            const metadata = report.metadata?.vulnerabilities ?? {};
+            console.log("npm audit summary:", JSON.stringify(metadata));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+                advisories: (item.via ?? []).map(v => typeof v === "string" ? v : {
+                  title: v.title, url: v.url, range: v.range
+                })
+              }));
+            }
+          '
+      - name: Enforce dependency security audit
+        run: npm audit --audit-level=moderate
+      - name: Validate Codespaces preview configuration
+        run: |
+          node -e 'JSON.parse(require("node:fs").readFileSync(".devcontainer/devcontainer.json", "utf8"))'
+          bash -n .devcontainer/start-preview.sh
+      - name: Run frontend interaction tests
+        run: npm run test
+      - name: Build frontend
+        run: npm run build
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Run real-browser smoke tests
+        run: npm run test:e2e
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+      - name: Audit Python dependencies
+        run: |
+          python -m pip install --disable-pip-version-check pip-audit
+          pip-audit -r requirements.txt
+      - name: Run API tests
+        run: pytest -q
+
+  postgres-poc:
+    name: PostgreSQL synthetic tenant constraints
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: finance_helper
+          POSTGRES_PASSWORD: poc-only-password
+          POSTGRES_DB: finance_helper_poc_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U finance_helper -d finance_helper_poc_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Apply isolated synthetic schema
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/001_tenant_schema.sql
+      - name: Run tenant constraint assertions
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/002_tenant_constraint_checks.sql
+      - name: Apply synthetic tenant RLS policies
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/003_tenant_rls_policies.sql
+      - name: Run tenant RLS isolation assertions
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/004_tenant_rls_assertions.sql
