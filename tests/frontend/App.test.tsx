@@ -182,7 +182,7 @@ describe("Finance Helper workspace interactions", () => {
     expect(click.mock.contexts[0]).toBeInstanceOf(HTMLAnchorElement);
     expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe("finance-helper-latest-reconciliation-workpaper.csv");
     expect(exportedBlob).not.toBeNull();
-    const csv = await exportedBlob!.text();
+    const csv = await new Promise<string>((resolve, reject) => {\n      const reader = new FileReader();\n      reader.onload = () => resolve(String(reader.result));\n      reader.onerror = () => reject(reader.error);\n      reader.readAsText(exportedBlob!);\n    });
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain("\r\n");
     expect(csv).toContain("'=1+1");
