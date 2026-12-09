@@ -396,3 +396,56 @@ def test_csv_preview_rejects_blank_required_amount_fields() -> None:
     assert body["invalid_record_count"] == 2
     assert "taxable_value is required" in body["errors"][0]["message"]
     assert "igst is required" in body["errors"][1]["message"]
+
+
+
+def test_reconciliation_rejects_duplicate_json_object_keys() -> None:
+    body = '{"gstr2b_records":[],"gstr2b_records":[],"purchase_records":[]}'
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "JSON objects must not contain duplicate keys."
+
+
+def test_reconciliation_rejects_duplicate_nested_json_keys() -> None:
+    body = (
+        '{"gstr2b_records":[{"supplier_gstin":"18AABCA1234F1Z5",'
+        '"recipient_gstin":"18AACCN5678G1Z2","document_type":"invoice",'
+        '"invoice_number":"INV-001","invoice_number":"INV-999",'
+        '"invoice_date":"2026-11-01","taxable_value":"1000.00",'
+        '"source_row":2}],"purchase_records":[{"supplier_gstin":"18AABCA1234F1Z5",'
+        '"recipient_gstin":"18AACCN5678G1Z2","document_type":"invoice",'
+        '"invoice_number":"INV-001","invoice_date":"2026-11-01",'
+        '"taxable_value":"1000.00","source_row":2}]}'
+    )
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "JSON objects must not contain duplicate keys."
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_reconciliation_rejects_nonstandard_json_numeric_constants(constant: str) -> None:
+    body = (
+        '{"gstr2b_records":[{"supplier_gstin":"18AABCA1234F1Z5",'
+        '"recipient_gstin":"18AACCN5678G1Z2","document_type":"invoice",'
+        '"invoice_number":"INV-001","invoice_date":"2026-11-01",'
+        '"taxable_value":' + constant + ',"source_row":2}],'
+        '"purchase_records":[{"supplier_gstin":"18AABCA1234F1Z5",'
+        '"recipient_gstin":"18AACCN5678G1Z2","document_type":"invoice",'
+        '"invoice_number":"INV-001","invoice_date":"2026-11-01",'
+        '"taxable_value":"1000.00","source_row":2}]}'
+    )
+    response = client.post(
+        "/api/v1/reconciliation/preview",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Request body must be valid strict UTF-8 JSON."
