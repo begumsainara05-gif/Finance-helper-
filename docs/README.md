@@ -24,11 +24,14 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [17 Auth & Database ADR](17-auth-database-architecture-decision.md) | Provider comparison, provisional Postgres direction and tenant-isolation invariants |
 | [18 Interaction Quality Gates](18-interaction-quality-gates.md) | Functional-control inventory, UI test expectations and current audit findings |
 | [19 PostgreSQL Schema & Tenant Safety](19-postgresql-schema-and-tenant-safety-plan.md) | Provider-neutral relational schema, tenant constraints, authorization flow and migration gates |
-| [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |\n| [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
+| [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |
+| [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
+| [22 API Security & Performance](22-api-security-performance-and-scalability.md) | Access/refresh tokens, rate limiting, database calls, latency, load balancing and observability |
 
 ## Experimental engineering artifacts
 
 The `database/poc/` folder contains a disposable, synthetic-data-only PostgreSQL constraint experiment. It is not part of the application startup or production migration path. Read its README before using it.
 
 ## Governance
+
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
