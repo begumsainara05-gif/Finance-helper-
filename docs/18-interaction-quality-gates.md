@@ -84,8 +84,9 @@ For each route/section, record every button, link, select, input, switch, file p
 ## Current audit findings (2026-12-09)
 - Navigation, client search/status filtering, exception search/status/notes, team assignment, settings preview toggles, file selection, CSV downloads, reconciliation preview, pagination and report export have visible handlers or native control behavior in the current source.
 - Several controls are deliberately disabled with explanatory titles because their backend capability is not implemented (workspace switch, notifications, client creation).
-- The sidebar help action currently reopens the demo safety notice rather than opening a help centre; its label must be corrected or a real help surface must be implemented.
-- The overview period control changes the displayed month label but does not filter the dashboard data; it must not be presented as a real data filter until period-specific data exists.
+- The sidebar safety card toggles the demo safety notice; it is not a help centre. Its action is labelled with the current state (show/hide safety notice).
+- The overview period is a static “November 2026 · Demo period” informational label, not an interactive filter. It must remain informational until period-specific data exists.
+- The profile row is informational in demo mode; no profile menu is implied or offered. A decorative three-dot affordance was removed.
 - Automated frontend interaction coverage includes navigation and keyboard activation, client search/filter composition, exception search/status/note persistence, keyboard-only note submission, team assignment, settings toggles, disabled controls, reconciliation success/error/reset, result pagination, stale-result invalidation after file replacement, and report CSV export encoding/formula neutralization. Playwright adds Chromium checks for desktop/mobile navigation, keyboard review, and a browser download. CI runs `npm audit --audit-level=moderate`; the verified dependency tree currently reports zero vulnerabilities. `package-lock.json` is committed and CI uses `npm ci` for reproducible installs. A successful TypeScript/Vite build alone does not verify browser behavior.
 
 
