@@ -17,3 +17,11 @@ Use semantic versioning where practical. Prefer additive migrations. Keep rollba
 
 ## Definition of done
 Requirements, implementation, tests, manual QA, documentation, security review where relevant and release notes are complete.
+
+## API security and performance validation
+
+Before protected APIs are enabled, test token signature/issuer/audience/expiry validation, refresh rotation and revocation, active-membership enforcement, cross-tenant denial and rate-limit behavior across multiple workers.
+
+Before a public pilot, establish synthetic load-test baselines for p50/p95/p99 latency, throughput, error rate, database pool wait/saturation, query duration and resource use. Test upper-bound file sizes, concurrent imports, timeouts, retries, overload and graceful shutdown. Agree on service objectives from measured results rather than promising unverified response times.
+
+Load balancing is not a v0.1 prerequisite. Before adding replicas, prove stateless API behavior, shared rate-limit state, safe connection budgeting, health/readiness probes and graceful connection draining. See [22 API Security & Performance](22-api-security-performance-and-scalability.md).
