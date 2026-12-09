@@ -36,7 +36,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [30 Same-Transaction Tenant Authorization](30-same-transaction-tenant-authorization.md) | Resolve identity, re-check active membership and enforce role permission in the same transaction as protected SQL |
 | [31 FastAPI Tenant Authorization Dependency](31-fastapi-tenant-authorization-dependency.md) | Reusable fail-closed FastAPI dependency; tested against synthetic PostgreSQL but not attached to business routes |
 | [32 Application Database Pool Lifecycle](32-application-database-pool-lifecycle.md) | Optional pool startup/shutdown ownership, no-DSN fail-closed behavior and safe startup errors |
-| [33 Connection Pooler Compatibility](33-connection-pooler-compatibility.md) | Supabase pooling modes, transaction-local role safety, asyncpg settings and provider-selection gates |
+| [33 Connection Pooler Compatibility](33-connection-pooler-compatibility.md) | Supabase pooling modes, transaction-local role safety, Psycopg settings and provider-selection gates |
 
 ## Experimental engineering artifacts
 
