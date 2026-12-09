@@ -94,6 +94,26 @@ describe("Finance Helper workspace interactions", () => {
     expect(note).toHaveValue("");
   });
 
+  it("shows all settings groups and labels notification controls as preview-only", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+
+    expect(screen.getByRole("heading", { name: "Workspace details" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Display preferences" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Notifications" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Security & access" })).toBeInTheDocument();
+    expect(screen.getByText(/Notification delivery is not connected in v0.1/)).toBeInTheDocument();
+    expect(screen.getByText(/Authentication and role-based access are not implemented/)).toBeInTheDocument();
+
+    const reminders = screen.getByRole("switch", { name: "Exception reminders" });
+    const summary = screen.getByRole("switch", { name: "Daily practice summary" });
+    await user.click(reminders);
+    await user.click(summary);
+    expect(reminders).toHaveAttribute("aria-checked", "false");
+    expect(summary).toHaveAttribute("aria-checked", "true");
+  });
+
   it("updates a team assignment and preview preferences", async () => {
     const user = userEvent.setup();
     renderApp();
