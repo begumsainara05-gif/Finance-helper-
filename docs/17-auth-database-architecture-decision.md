@@ -1,6 +1,6 @@
 # ADR-001: Authentication, Database and Tenant-Isolation Direction
 
-- Status: **Provisional direction; provider selection deferred**
+- Status: **Supabase selected for a development-only proof of concept; production provider approval deferred**
 - Date: 2026-12-09
 - Scope: v0.1 authentication, organization membership, client workspaces, imports, reconciliation records, exceptions, assignments and audit history
 - Implementation status: **Not implemented**
@@ -34,7 +34,7 @@ A provider must not be selected solely because a free tier exists. Tax and busin
 - Neon documents its Free plan as 1 GB storage/project, 100 compute-hours/project/month and 5 GB egress/project/month. See https://neon.com/docs/introduction/plans
 Provider pricing and limits change. Re-check official terms immediately before any provider selection or launch.
 
-## Provisional direction
+## Updated decision (2026-12-09)\n- Supabase is selected only for a local/synthetic-data proof of concept, not for production or customer data.\n- The initial scaffold lives in `supabase/` and adds organization, membership and client tables with RLS enabled. Browser-authenticated roles receive read-only grants; there are no browser write policies.\n- FastAPI remains the business/API boundary. A development session endpoint delegates bearer-token validation to Supabase Auth, but it does not yet authorize organization membership or protect existing reconciliation routes.\n- No remote Supabase project has been created or linked. No keys, credentials or tokens are committed.\n- The SQL RLS test suite is authored but must be run against a local Supabase stack before its behavior is considered verified.\n\n## Provisional direction
 - Keep **PostgreSQL as the preferred database model** because the domain is relational and requires referential integrity, transactional workflows and tenant-scoped reporting.
 - Keep FastAPI as the only public business API. The browser must never hold database service-role credentials or directly mutate protected financial records.
 - Carry out a small, synthetic-data proof-of-concept comparing Supabase Postgres/Auth with Neon Postgres plus a separately evaluated identity provider.
