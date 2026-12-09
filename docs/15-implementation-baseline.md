@@ -111,3 +111,11 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Added a dedicated GitHub Actions job using a disposable PostgreSQL 16 container. It applies the draft schema and runs the four SQL constraint assertions with `ON_ERROR_STOP=1`.
 - The job is isolated from the application backend and uses a CI-only test password; no external database, provider account, persistent service or customer data is involved.
 - First PostgreSQL job result: success in workflow run `48359610079`. The overall workflow's frontend Chromium installation was still running when this note was recorded; do not infer the full workflow result from the PostgreSQL job alone.
+
+
+## Provider evaluation plan (2026-12-09)
+- Added `docs/20-provider-evaluation-and-synthetic-poc.md` with a current Supabase-versus-Neon comparison, provider-specific integration checks and 12 blocking synthetic-data POC gates.
+- Refreshed ADR-001 against current official provider documentation. Supabase currently lists Mumbai; Neon currently lists Singapore but no India region. Both lock project region after creation, so region selection is a pre-data decision. This is not a legal compliance conclusion.
+- Current free-tier comparison is not a production-readiness verdict: Supabase Free has no automatic backups and pauses projects after inactivity; Neon Free publishes a 6-hour instant-restore window. Restore/export drills and a documented recovery plan remain mandatory.
+- Supabase RLS requires explicit grants and operation policies; privileged secret/service-role access bypasses RLS. The FastAPI request path must verify tokens and use a least-privilege database role with transaction-safe tenant context.
+- No provider account, paid service, database project, credential, SDK or production persistence was created. The provider decision remains deferred; all future POC fixtures must be fabricated.
