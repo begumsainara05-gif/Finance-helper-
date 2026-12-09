@@ -71,3 +71,11 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - This is an advisory database check of the declared Python dependency graph; it does not replace dependency pinning, code review, runtime hardening or a production security assessment.
 
 - The first Python dependency audit identified advisory PYSEC-2026-1845 in pytest 8.4.2; pytest was upgraded to the published fixed line (9.0.3+) and the audit remains a blocking CI gate. Confirm the latest CI result before treating the remediation as verified.
+
+
+## Architecture preparation update (2026-12-09)
+- Added `docs/17-auth-database-architecture-decision.md`: PostgreSQL remains the provisional relational model; Supabase and Neon remain candidates for synthetic-data proof-of-concept only. No provider or production data path is approved.
+- Added `docs/18-interaction-quality-gates.md`: visible controls must be functional, explicitly disabled with a reason, or informational; automated interaction coverage and known browser/assistive-technology limits are recorded.
+- Added `docs/19-postgresql-schema-and-tenant-safety-plan.md`: provider-neutral logical tables, composite tenant/client constraints, least-privilege request flow, private file lifecycle, migration sequence and cross-tenant blocking tests.
+- These are design artifacts only. No database, authentication provider, object storage, production secrets or real-data upload path was added.
+- Next gate: run isolated synthetic-data proofs of concept for Supabase Postgres/Auth and Neon Postgres plus a separately evaluated identity provider; compare region, JWT verification, RLS behavior through the actual FastAPI connection path, private storage, backups/restore, retention, quotas and total operating cost. Do not start persistent customer-data implementation until the ADR is formally resolved.
