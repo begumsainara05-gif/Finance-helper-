@@ -9,7 +9,7 @@ Initial application foundation and development-only reconciliation preview APIs 
 - Lucide React for consistent interface icons.
 - CSS design tokens and responsive styles; no heavy UI framework.
 - Python + FastAPI for the modular-monolith API; pytest for backend tests.
-- GitHub Actions runs frontend interaction tests, a Chromium Playwright smoke suite, npm dependency auditing, a locked production build, and backend tests on pushes and pull requests. Frontend installs use the committed npm lockfile with `npm ci`.
+- GitHub Actions runs frontend interaction tests, a Chromium Playwright smoke suite, npm dependency auditing, Python dependency auditing with pip-audit, a locked frontend production build, and backend tests on pushes and pull requests. Frontend installs use the committed npm lockfile with `npm ci`.
 - A GitHub Codespaces devcontainer installs frontend and backend dependencies, starts FastAPI on private port 8000 and Vite on private port 5173, and proxies browser API requests to FastAPI.
 - Backend/database/provider choices remain open pending a deployment and security review. The documented modular-monolith architecture remains authoritative.
 
@@ -64,3 +64,8 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Updated GitHub Actions checkout, setup-node and setup-python to current Node 24-compatible major releases.
 - Replaced the deprecated plain-httpx Starlette TestClient integration with `httpx2`.
 - Follow-up CI passed frontend interaction tests, production build, Chromium browser tests and backend tests; npm audit reports zero vulnerabilities.
+
+
+## Backend dependency audit gate (2026-12-09)
+- CI installs the Python dependency auditor and runs `pip-audit -r requirements.txt` before backend tests. A known vulnerable resolved dependency now fails the backend job rather than relying only on frontend npm auditing.
+- This is an advisory database check of the declared Python dependency graph; it does not replace dependency pinning, code review, runtime hardening or a production security assessment.
