@@ -37,7 +37,7 @@ For each route/section, record every button, link, select, input, switch, file p
 - Add-client control remains disabled until authenticated, authorized persistence exists.
 
 ### Reconciliation
-- Template and synthetic sample downloads produce valid, correctly named CSV files.
+- Template and synthetic sample downloads produce valid, correctly named CSV files; download object URLs remain alive briefly before revocation so browsers can begin the transfer.
 - File selection displays the selected filename; replacing either file invalidates the previous result.
 - Oversized files are rejected before upload.
 - Run is disabled until both files are selected and while a request is in progress.
@@ -87,10 +87,16 @@ For each route/section, record every button, link, select, input, switch, file p
 - The sidebar safety card toggles the demo safety notice; it is not a help centre. Its action is labelled with the current state (show/hide safety notice).
 - The overview period is a static “November 2026 · Demo period” informational label, not an interactive filter. It must remain informational until period-specific data exists.
 - The profile row is informational in demo mode; no profile menu is implied or offered. A decorative three-dot affordance was removed.
-- Automated frontend interaction coverage includes navigation and keyboard activation, client search/filter composition, exception search/status/note persistence, keyboard-only note submission, team assignment, settings toggles, disabled controls, reconciliation success/error/reset, result pagination, stale-result invalidation after file replacement, and report CSV export encoding/formula neutralization. Playwright adds Chromium checks for desktop/mobile navigation, keyboard review, and a browser download. CI runs `npm audit --audit-level=moderate`; the verified dependency tree currently reports zero vulnerabilities. `package-lock.json` is committed and CI uses `npm ci` for reproducible installs. A successful TypeScript/Vite build alone does not verify browser behavior.
+- Automated frontend interaction coverage includes navigation and keyboard activation, client search/filter composition, exception search/status/note persistence, keyboard-only note submission, team assignment, settings toggles, disabled controls, reconciliation success/error/reset, result pagination, stale-result invalidation after file replacement, and report CSV export encoding/formula neutralization. Search fields, review-note editor and file pickers expose explicit accessible names. Playwright adds Chromium checks for desktop/mobile navigation, keyboard review, and a browser download. CI runs `npm audit --audit-level=moderate`; the verified dependency tree currently reports zero vulnerabilities. `package-lock.json` is committed and CI uses `npm ci` for reproducible installs. A successful TypeScript/Vite build alone does not verify browser behavior.
 
 
 ## CI maintenance (2026-12-09)
 - GitHub Actions checkout, setup-node and setup-python now use current Node 24-compatible major releases, removing the prior Node.js 20 deprecation warning.
 - Backend tests now install `httpx2` for Starlette's TestClient instead of deprecated plain `httpx` integration. The previous Starlette deprecation warning is resolved.
 - Verification after these changes: frontend interaction tests, production build, Chromium browser tests and backend tests all pass; npm audit reports zero vulnerabilities.
+
+
+## Download and accessible-name hardening (2026-12-09)
+- Centralized CSV download handling for the template, synthetic samples, reconciliation export and report export. The helper appends a temporary anchor, triggers the download, removes the anchor, and delays object-URL revocation by one second to avoid revoking the URL before the browser has begun consuming it.
+- Added explicit accessible names to client search, exception search, review-note editor and both file pickers.
+- Download helper has focused tests for filename, CSV MIME type, click initiation and delayed URL revocation.
