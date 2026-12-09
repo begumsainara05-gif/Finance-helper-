@@ -87,3 +87,27 @@ def test_rejects_response_without_user_id(monkeypatch):
     ):
         with pytest.raises(SupabaseTokenError):
             verify_supabase_access_token("token")
+
+
+def test_session_route_requires_bearer_token():
+    from fastapi import HTTPException
+    from backend.app.api.routes.auth import verify_session
+
+    with pytest.raises(HTTPException) as error:
+        verify_session(None)
+    assert error.value.status_code == 401
+
+
+def test_session_route_returns_verified_identity(monkeypatch):
+    from backend.app.api.routes import auth
+
+    monkeypatch.setattr(
+        auth,
+        "verify_supabase_access_token",
+        lambda token: {"user_id": "user-123", "email": "demo@example.invalid"},
+    )
+    assert auth.verify_session("Bearer valid-demo-token") == {
+        "status": "authenticated",
+        "user_id": "user-123",
+        "email": "demo@example.invalid",
+    }
