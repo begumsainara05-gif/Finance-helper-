@@ -19,6 +19,21 @@ permissions:
   contents: read
 
 jobs:
+  secrets-history:
+    name: Full Git history secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out all branches and tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Scan fetched Git history for secrets
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --no-banner --redact=100 --log-opts=--all /repo
+
   frontend:
     name: TypeScript check and frontend build
     runs-on: ubuntu-latest
