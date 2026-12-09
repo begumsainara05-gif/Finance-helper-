@@ -232,4 +232,39 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(contents[2]).toContain("INV-004");
   });
 
+
+  it("shows the manual-review reason beside a partial match", async () => {
+    const user = userEvent.setup();
+    const partialResult = {
+      ...result,
+      category_counts: { partial_match: 1 },
+      results: [{
+        ...result.results[0],
+        category: "partial_match",
+        rule_id: "exact-key-field-differences-v1",
+        requires_manual_review: true,
+        review_reason: "Taxable value differs; verify the source documents.",
+        differences: [{ field: "taxable_value", gstr2b_value: "1000.00", purchase_value: "1050.00" }]
+      }]
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/v1/health")) return apiResponse({ status: "ok" });
+      if (url.includes("/imports/preview")) return apiResponse(preview(url.includes("source_type=gstr2b") ? "gstr2b" : "purchase_register"));
+      if (url === "/api/v1/reconciliation/preview") return apiResponse(partialResult);
+      return apiResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(<ReconciliationWorkspace onResult={vi.fn()} />);
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await user.upload(inputs[0], new File(["gstr"], "gstr.csv", { type: "text/csv" }));
+    await user.upload(inputs[1], new File(["purchase"], "purchase.csv", { type: "text/csv" }));
+    await user.click(screen.getByRole("button", { name: /Validate & reconcile/ }));
+
+    expect(await screen.findByText("exact-key-field-differences-v1")).toBeInTheDocument();
+    expect(screen.getByText("Taxable value differs; verify the source documents.")).toBeInTheDocument();
+  });
+
+
 });
