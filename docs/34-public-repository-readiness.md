@@ -17,7 +17,7 @@ At the reviewed PR #17 snapshot:
 - The repository `.gitignore` excludes `.env` and `.env.*`, with an explicit exception for `.env.example`. This protects future untracked local files only; it does not remove a file already committed.
 - Targeted GitHub code searches on the default branch returned no matches for `BEGIN PRIVATE KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `sk_live_` or `password=`.
 
-**These are narrow checks, not a full secret scan.** GitHub code search covered the default branch, not every historical commit, tag or open feature branch. No claim is made that the complete Git history is secret-free.
+**These are narrow checks, not a completed full secret scan.** GitHub code search covered the default branch, not every historical commit, tag or open feature branch. PR #18 adds a Gitleaks CI job that checks out full history and scans all fetched refs; its successful result is still required before publication. No claim is made that the complete Git history is secret-free until that job passes and any findings are reviewed.
 
 The two committed CSV samples are fabricated fixtures. Their GSTIN-like values fail the GSTIN checksum calculation and are not valid taxpayer identifiers. Keep them synthetic; never replace them with real customer records.
 
