@@ -153,7 +153,7 @@ describe("Finance Helper workspace interactions", () => {
     };
     const preview = (source_type: "gstr2b" | "purchase_register") => ({
       source_type, file_sha256: "a".repeat(64), valid_record_count: 1, invalid_record_count: 0,
-      records: [], preview: [], errors: [], errors_truncated: false, persisted: false
+      records: [{ supplier_gstin: "18AABCA1234F1Z5", recipient_gstin: "18AACCN5678G1Z2", document_type: "invoice", invoice_number: "INV-001", invoice_date: "2026-11-01", taxable_value: "1000.00", igst: "180.00", cgst: "0.00", sgst: "0.00", cess: "0.00", source_row: 2 }], preview: [], errors: [], errors_truncated: false, persisted: false
     });
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
