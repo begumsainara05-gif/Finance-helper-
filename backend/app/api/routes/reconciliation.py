@@ -41,6 +41,23 @@ REQUIRED_COLUMNS = [
 ]
 
 
+class DuplicateJSONKeyError(ValueError):
+    """Raised when a JSON object repeats a key instead of failing closed."""
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict:
+    result: dict = {}
+    for key, value in pairs:
+        if key in result:
+            raise DuplicateJSONKeyError(key)
+        result[key] = value
+    return result
+
+
+def _reject_nonstandard_json_constant(value: str) -> None:
+    raise ValueError(f"Non-standard JSON numeric constant is not allowed: {value}")
+
+
 class ReconciliationRequest(BaseModel):
     gstr2b_records: list[InvoiceRecord] = Field(min_length=1, max_length=MAX_ROWS)
     purchase_records: list[InvoiceRecord] = Field(min_length=1, max_length=MAX_ROWS)
@@ -210,9 +227,23 @@ async def preview_reconciliation(request: Request) -> dict:
     )
     try:
         decoded_text = raw_body.decode("utf-8")
-        decoded = json.loads(decoded_text)
+        decoded = json.loads(
+            decoded_text,
+            object_pairs_hook=_reject_duplicate_json_keys,
+            parse_constant=_reject_nonstandard_json_constant,
+        )
         payload = ReconciliationRequest.model_validate(decoded)
-    except (UnicodeDecodeError, json.JSONDecodeError, ValidationError) as exc:
-        detail = exc.errors(include_url=False, include_context=False, include_input=False) if isinstance(exc, ValidationError) else "Request body must be valid UTF-8 JSON."
+    except DuplicateJSONKeyError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="JSON objects must not contain duplicate keys.",
+        ) from exc
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="Request body must be valid strict UTF-8 JSON.",
+        ) from exc
+    except ValidationError as exc:
+        detail = exc.errors(include_url=False, include_context=False, include_input=False)
         raise HTTPException(status_code=422, detail=detail) from exc
     return reconcile_records(payload.gstr2b_records, payload.purchase_records)
