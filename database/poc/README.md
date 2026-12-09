@@ -31,3 +31,10 @@ The test script expects the schema to be freshly created. To reset an existing d
 The draft schema demonstrates composite organization/client foreign keys and organization-scoped idempotency constraints for a narrow import workflow. It also checks that source rows cannot be attached to an import belonging to a different client.
 
 It does **not** prove RLS behavior, membership enforcement, API authorization, revocation, concurrency safety under real workloads, migration rollback/forward compatibility, backup restoration, or data retention. Those remain mandatory gates before any real data path is considered.
+
+
+## Review workflow and audit extension
+
+The synthetic POC is extended by `005_review_workflow_schema.sql` and `006_review_workflow_assertions.sql`. It adds run-scoped match results, case comments, append-only assignment events and append-only audit events. Composite tenant/client/run/case references prevent records from crossing organization or client boundaries. The ordinary application role receives SELECT/INSERT only on these append-only tables; UPDATE/DELETE are intentionally not granted. RLS policies require the active transaction-local organization and user context.
+
+The CI PostgreSQL 16 job applies these scripts after the original tenant constraints and RLS assertions. All records and identities are fabricated. This remains a disposable schema experiment, not an application migration or a production authorization implementation.
