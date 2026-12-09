@@ -2,7 +2,7 @@ name: Finance Helper CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**", "test/**"]
   push:
     branches: [main, "feat/**"]
 
