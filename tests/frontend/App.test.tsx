@@ -75,6 +75,25 @@ describe("Finance Helper workspace interactions", () => {
     expect(screen.getByText("EX-2047")).toBeInTheDocument();
   });
 
+  it("supports keyboard-only exception note submission and labelled controls", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: /^Exceptions/ }));
+    const status = screen.getByLabelText("Review status");
+    const note = screen.getByPlaceholderText("Add a review note…");
+    const addButton = screen.getByRole("button", { name: "Add note" });
+    expect(status).toBeInTheDocument();
+    expect(note).toBeInTheDocument();
+    expect(addButton).toBeDisabled();
+
+    await user.type(note, "Keyboard review note");
+    expect(addButton).toBeEnabled();
+    addButton.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("Keyboard review note")).toBeInTheDocument();
+    expect(note).toHaveValue("");
+  });
+
   it("updates a team assignment and preview preferences", async () => {
     const user = userEvent.setup();
     renderApp();
