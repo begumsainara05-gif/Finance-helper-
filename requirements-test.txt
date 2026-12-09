@@ -1,0 +1,3 @@
+# Test-only dependencies for the isolated PostgreSQL security harness.
+pytest>=9.0.3,<10
+psycopg[binary,pool]>=3.2,<4
