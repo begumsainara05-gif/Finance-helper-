@@ -43,6 +43,9 @@ const result = {
   category_counts: { exact_match: 1 },
   results: [{
     category: "exact_match",
+    rule_id: "exact-key-all-fields-v1",
+    requires_manual_review: false,
+    review_reason: null,
     match_key: { supplier_gstin: record.supplier_gstin, document_type: "invoice", invoice_number: "INV-001" },
     gstr2b_rows: [2],
     purchase_rows: [2],
@@ -82,6 +85,7 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(onResult).toHaveBeenLastCalledWith(result);
     expect(screen.getByText("All compared fields match.")).toBeInTheDocument();
+    expect(screen.getByText("exact-key-all-fields-v1")).toBeInTheDocument();
   });
 
   it("shows API validation errors and does not call reconciliation", async () => {
