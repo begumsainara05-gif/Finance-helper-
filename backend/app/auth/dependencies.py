@@ -79,6 +79,11 @@ def require_authorized_tenant(
 
         try:
             yield context
+        except GeneratorExit:
+            # FastAPI closes a successfully completed dependency generator.
+            # Treat that lifecycle close as normal completion, not a failed request.
+            await transaction.__aexit__(None, None, None)
+            raise
         except BaseException as exc:
             await transaction.__aexit__(type(exc), exc, exc.__traceback__)
             raise
