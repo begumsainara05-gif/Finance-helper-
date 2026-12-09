@@ -149,9 +149,9 @@ BEGIN
     EXCEPTION WHEN foreign_key_violation THEN
         RAISE NOTICE 'PASS: assignment requires a same-organization membership';
     END;
-END $;
+END $$;
 
-DO $
+DO $$
 BEGIN
     BEGIN
         UPDATE finance_helper_poc.audit_events
