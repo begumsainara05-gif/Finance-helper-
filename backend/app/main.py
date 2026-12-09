@@ -3,6 +3,7 @@ import os
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.health import router as health_router
 from backend.app.api.routes.reconciliation import router as reconciliation_router
 
@@ -42,7 +43,9 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
 app.include_router(reconciliation_router, prefix="/api/v1")
+
 
 @app.middleware("http")
 async def add_baseline_security_headers(request: Request, call_next):
@@ -54,4 +57,3 @@ async def add_baseline_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     return response
-

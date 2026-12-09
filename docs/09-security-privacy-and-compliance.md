@@ -27,3 +27,13 @@ No production data while critical/high vulnerabilities, cross-tenant leakage, un
 - The API defaults to no browser CORS origins outside explicit development mode. Production deployments must configure exact trusted origins; an absent allowlist denies browser origins.
 - Reconciliation JSON parsing rejects duplicate object keys and non-standard numeric constants.
 - These controls reduce ambiguous input and accidental browser exposure; they do not provide identity, authorization, tenant isolation, rate limiting or protection from non-browser clients.
+
+
+## Identity verification foundation (2026-12-10)
+
+- Added a provider-neutral FastAPI access-token verification dependency and protected `GET /api/v1/auth/session` identity-check route.
+- The verifier requires configured JWKS URL, issuer and API audience; validates RS256/ES256 signature, issuer, audience, expiry, not-before and subject; and fails closed when configuration is missing or invalid.
+- JWKS is read only from deployment configuration, not from token headers or request parameters. Remote JWKS and issuer URLs require HTTPS.
+- The endpoint returns only `authenticated: true`; it does not expose the provider subject or trust browser-supplied organization/role claims.
+- This does not implement registration, email verification, Google OAuth, password recovery, refresh sessions, internal-user mapping, membership/role authorization or protection of reconciliation routes. Provider selection and production integration remain deferred.
+- See [23 Authentication & Account Access](23-authentication-and-account-access.md). Do not onboard customers or use real data based on this foundation alone.
