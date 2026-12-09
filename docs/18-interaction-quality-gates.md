@@ -87,3 +87,9 @@ For each route/section, record every button, link, select, input, switch, file p
 - The sidebar help action currently reopens the demo safety notice rather than opening a help centre; its label must be corrected or a real help surface must be implemented.
 - The overview period control changes the displayed month label but does not filter the dashboard data; it must not be presented as a real data filter until period-specific data exists.
 - Automated frontend interaction coverage includes navigation and keyboard activation, client search/filter composition, exception search/status/note persistence, keyboard-only note submission, team assignment, settings toggles, disabled controls, reconciliation success/error/reset, result pagination, stale-result invalidation after file replacement, and report CSV export encoding/formula neutralization. Playwright adds Chromium checks for desktop/mobile navigation, keyboard review, and a browser download. CI runs `npm audit --audit-level=moderate`; the verified dependency tree currently reports zero vulnerabilities. `package-lock.json` is committed and CI uses `npm ci` for reproducible installs. A successful TypeScript/Vite build alone does not verify browser behavior.
+
+
+## CI maintenance (2026-12-09)
+- GitHub Actions checkout, setup-node and setup-python now use current Node 24-compatible major releases, removing the prior Node.js 20 deprecation warning.
+- Backend tests now install `httpx2` for Starlette's TestClient instead of deprecated plain `httpx` integration. The previous Starlette deprecation warning is resolved.
+- Verification after these changes: frontend interaction tests, production build, Chromium browser tests and backend tests all pass; npm audit reports zero vulnerabilities.
