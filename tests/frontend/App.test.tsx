@@ -178,8 +178,8 @@ describe("Finance Helper workspace interactions", () => {
     await user.click(screen.getByRole("button", { name: "Reports" }));
     await user.click(screen.getByRole("button", { name: "Export workpaper" }));
 
-    expect(click).toHaveBeenCalledOnce();
-    expect(click.mock.instances[0]).toBeInstanceOf(HTMLAnchorElement);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(click.mock.contexts[0]).toBeInstanceOf(HTMLAnchorElement);
     expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe("finance-helper-latest-reconciliation-workpaper.csv");
     expect(exportedBlob).not.toBeNull();
     const csv = await exportedBlob!.text();
