@@ -151,8 +151,17 @@ function FilePicker({label,description,file,onChange,preview,disabled}:{label:st
   </label>;
 }
 
+async function readFileBytes(file: File): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error || new Error("The selected CSV file could not be read."));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
 async function fileIdempotencyKey(file: File, clientId: string, sourceType: SourceType): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await readFileBytes(file)));
   const hex = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
   return `fh-${sourceType}-${clientId}-${hex}`;
 }
