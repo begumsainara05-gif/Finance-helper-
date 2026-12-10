@@ -69,6 +69,10 @@ CREATE TABLE finance_helper_poc.match_results (
     CHECK (left_source_record_id IS NOT NULL OR right_source_record_id IS NOT NULL)
 );
 
+ALTER TABLE finance_helper_poc.exception_cases
+    ADD CONSTRAINT exception_cases_org_client_id_unique
+        UNIQUE (organization_id, client_id, id);
+
 CREATE TABLE finance_helper_poc.case_comments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL,
