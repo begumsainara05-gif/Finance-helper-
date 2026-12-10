@@ -12,21 +12,32 @@ VALUES
  repeat('a', 64), 128, 'text/csv');
 
 INSERT INTO finance_helper_poc.import_jobs
-    (organization_id, client_id, idempotency_key, source_file_id)
+    (id, organization_id, client_id, idempotency_key, source_file_id)
 VALUES
-('11000000-0000-4000-8000-000000000001',
+('30000000-0000-4000-8000-000000000002',
+ '11000000-0000-4000-8000-000000000001',
  '13000000-0000-4000-8000-000000000001',
  'workflow-import-001',
  '16000000-0000-4000-8000-000000000001');
 
+INSERT INTO finance_helper_poc.source_records
+    (id, organization_id, client_id, import_job_id, source_row_number)
+VALUES
+('18000000-0000-4000-8000-000000000001',
+ '11000000-0000-4000-8000-000000000001',
+ '13000000-0000-4000-8000-000000000001',
+ '30000000-0000-4000-8000-000000000002',
+ 2);
+
 INSERT INTO finance_helper_poc.match_results
-    (organization_id, client_id, reconciliation_run_id, result_key, classification)
+    (organization_id, client_id, reconciliation_run_id, result_key, classification, left_source_record_id)
 VALUES
 ('11000000-0000-4000-8000-000000000001',
  '13000000-0000-4000-8000-000000000001',
  '14000000-0000-4000-8000-000000000001',
  'workflow-match-001',
- 'missing_purchase_register');
+ 'missing_purchase_register',
+ '18000000-0000-4000-8000-000000000001');
 
 INSERT INTO finance_helper_poc.case_comments
     (organization_id, client_id, exception_case_id, author_user_id, body)
