@@ -145,8 +145,14 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     setRunError("");
     try {
       const offsets = Array.from({ length: Math.ceil(selectedRun.result_count / 100) }, (_, index) => index * 100);
-      const pages = await Promise.all(offsets.map(offset => financeApi.getRun(session, selectedRun.id, offset)));
-      const complete = { ...pages[0], matches: pages.flatMap(page => page.matches) };
+      const pages: ApiRun[] = [];
+      for (let index = 0; index < offsets.length; index += 5) {
+        const batch = await Promise.all(offsets.slice(index, index + 5).map(offset =>
+          financeApi.getRun(session, selectedRun.id, offset)
+        ));
+        pages.push(...batch);
+      }
+      const complete = { ...(pages[0] || runDetail), matches: pages.flatMap(page => page.matches) };
       exportRun(complete, selectedRun, selectedClientName);
     } catch (caught) {
       setRunError(caught instanceof Error ? caught.message : "Could not export the saved workpaper.");
