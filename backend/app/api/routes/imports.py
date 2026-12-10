@@ -93,11 +93,11 @@ async def persist_csv_import(
         return _import_response(existing[:11], replay=True)
 
     client_cursor = await context.connection.execute(
-        "SELECT status FROM finance_helper_poc.clients WHERE id = %s FOR SHARE",
+        "SELECT finance_helper_poc.lock_active_client(%s)",
         (str(client_id),),
     )
     client = await client_cursor.fetchone()
-    if client is None:
+    if client is None or client[0] is None:
         raise HTTPException(status_code=404, detail="Client was not found in this organization.")
     if client[0] != "active":
         raise HTTPException(status_code=409, detail="Archived clients cannot receive new imports.")
