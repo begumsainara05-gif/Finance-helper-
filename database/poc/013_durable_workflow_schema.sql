@@ -266,6 +266,10 @@ GRANT SELECT ON finance_helper_poc.source_files, finance_helper_poc.match_result
 GRANT INSERT ON finance_helper_poc.source_files, finance_helper_poc.match_results,
     finance_helper_poc.case_comments, finance_helper_poc.exception_assignments,
     finance_helper_poc.audit_events TO finance_helper_app;
-GRANT UPDATE ON finance_helper_poc.source_files, finance_helper_poc.exception_assignments
-    TO finance_helper_app;
+REVOKE UPDATE ON finance_helper_poc.source_files, finance_helper_poc.exception_assignments
+    FROM finance_helper_app;
+GRANT UPDATE (scan_state, retention_expires_at)
+    ON finance_helper_poc.source_files TO finance_helper_app;
+GRANT UPDATE (status, revoked_at)
+    ON finance_helper_poc.exception_assignments TO finance_helper_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA finance_helper_poc TO finance_helper_app;
