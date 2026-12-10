@@ -18,7 +18,7 @@ function dateLabel(value: string | null): string {
 
 function safeCsv(value: unknown): string {
   const raw = String(value ?? "");
-  const safe = /^\\s*[=+@-]/.test(raw) ? "'" + raw : raw;
+  const safe = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
   return '"' + safe.replace(/"/g, '""') + '"';
 }
 
@@ -47,8 +47,8 @@ function exportRun(run: ApiRun, summary: RunSummary, clientName: string) {
       ];
     })
   ];
-  const csv = rows.map(row => row.map(safeCsv).join(",")).join("\\r\\n");
-  downloadCsvFile(["\\uFEFF", csv], `finance-helper-run-${summary.id.slice(0, 8)}.csv`);
+  const csv = rows.map(row => row.map(safeCsv).join(",")).join("\r\n");
+  downloadCsvFile(["\uFEFF", csv], `finance-helper-run-\${summary.id.slice(0, 8)}.csv`);
 }
 
 export function PersistentReportsWorkspace({ session }: { session: ApiSession }) {
