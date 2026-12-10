@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { financeApi, FinanceApiError, type ApiClient, type ApiSession } from "../api/financeApi";
 import { AlertCircle, Archive, BriefcaseBusiness, CheckCircle2, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, Search, X } from "lucide-react";
 
@@ -33,8 +33,16 @@ export function PersistentClientWorkspace({ session, canManage }: {
   const [nameError, setNameError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [archiveCandidate, setArchiveCandidate] = useState<string | null>(null);
+  const sessionGeneration = useRef(0);
 
   useEffect(() => {
+    sessionGeneration.current += 1;
+    setSaving(false);
+    setError("");
+    setNotice("");
+    setShowCreate(false);
+    setDraftName("");
+    setNameError("");
     setItems([]);
     setTotalCount(0);
     setOffset(0);
@@ -70,9 +78,11 @@ export function PersistentClientWorkspace({ session, canManage }: {
     const normalized = draftName.trim().replace(/\s+/g, " ");
     if (!normalized) { setNameError("Enter a client name."); return; }
     if (normalized.length > 200) { setNameError("Client names must be 200 characters or fewer."); return; }
+    const generation = sessionGeneration.current;
     setSaving(true); setError(""); setNotice(""); setNameError("");
     try {
       await financeApi.createClient(session, normalized);
+      if (generation !== sessionGeneration.current) return;
       setDraftName("");
       setShowCreate(false);
       setStatus("active");
@@ -81,21 +91,27 @@ export function PersistentClientWorkspace({ session, canManage }: {
       setRefreshKey(value => value + 1);
       setNotice("Client workspace created and recorded in the audit history.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Client workspace could not be created.");
-    } finally { setSaving(false); }
+      if (generation === sessionGeneration.current) setError(caught instanceof Error ? caught.message : "Client workspace could not be created.");
+    } finally {
+      if (generation === sessionGeneration.current) setSaving(false);
+    }
   };
 
   const archive = async (client: ApiClient) => {
+    const generation = sessionGeneration.current;
     setSaving(true); setError(""); setNotice("");
     try {
       const updated = await financeApi.archiveClient(session, client.id);
+      if (generation !== sessionGeneration.current) return;
       setItems(current => current.filter(item => item.id !== updated.id));
       setTotalCount(current => Math.max(0, current - 1));
       setArchiveCandidate(null);
       setNotice(`“${updated.display_name}” archived. The change is recorded in the audit history.`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Client workspace could not be archived.");
-    } finally { setSaving(false); }
+      if (generation === sessionGeneration.current) setError(caught instanceof Error ? caught.message : "Client workspace could not be archived.");
+    } finally {
+      if (generation === sessionGeneration.current) setSaving(false);
+    }
   };
 
   const from = totalCount === 0 ? 0 : offset + 1;
