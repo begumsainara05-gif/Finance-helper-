@@ -27,7 +27,7 @@ Every route below requires a cryptographically verified access-token identity, a
 | PATCH `/api/v1/exceptions/{case_id}/status` | `exceptions.review` | Owner, admin, reviewer |
 | GET `/api/v1/audit-events` | `audit.read` | Owner, admin |
 
-The role map comes from the synthetic permission catalog and the durable-workflow audit extension. `audit.read` is intentionally owner/admin-only. `org.members.manage` and `imports.manage` exist in the database catalog for administrative/storage lifecycle work, but no current HTTP mutation route exposes those capabilities.
+The role map comes from the synthetic permission catalog and the durable-workflow audit extension. `audit.read` is intentionally owner/admin-only. The complete role/permission matrix is also exercised through the application authorization transaction in [Complete Role Permission Matrix Integration Tests](57-complete-role-permission-matrix-integration-tests.md). `org.members.manage` and `imports.manage` exist in the database catalog for administrative/storage lifecycle work, but no current HTTP mutation route exposes those capabilities.
 
 ## Verified identity and organization discovery
 
