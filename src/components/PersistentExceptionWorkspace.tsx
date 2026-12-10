@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { financeApi, type ApiSession, type ApiOrganizationMember } from "../api/financeApi";
 import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, RefreshCw, Send, ShieldAlert } from "lucide-react";
 
@@ -38,32 +38,56 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [auditError, setAuditError] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | CaseItem["status"]>("all");
+  const requestSequence = useRef(0);
 
-  const selected = items.find(item => item.id === selectedId) || items[0] || null;
   const visible = useMemo(() => items.filter(item => {
     const key = item.difference_summary?.match_key;
-    return [item.id, item.client_name, key?.invoice_number, key?.supplier_gstin, item.case_key]
+    const matchesSearch = [item.id, item.client_name, key?.invoice_number, key?.supplier_gstin, item.case_key]
       .some(value => String(value || "").toLowerCase().includes(search.toLowerCase()));
-  }), [items, search]);
+    return matchesSearch && (statusFilter === "all" || item.status === statusFilter);
+  }), [items, search, statusFilter]);
+  const selected = visible.find(item => item.id === selectedId) || visible[0] || null;
+  const loadedCounts = useMemo(() => ({
+    all: items.length,
+    open: items.filter(item => item.status === "open").length,
+    in_review: items.filter(item => item.status === "in_review").length,
+    resolved: items.filter(item => item.status === "resolved").length,
+    dismissed: items.filter(item => item.status === "dismissed").length
+  }), [items]);
 
   const load = async (nextOffset = 0, append = false) => {
+    const requestId = ++requestSequence.current;
     setLoading(true); setError("");
+    if (nextOffset === 0) setAuditError("");
     try {
-      const [cases, events] = await Promise.all([
-        financeApi.listExceptions(session, { limit: 50, offset: nextOffset }),
-        nextOffset === 0 ? financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 }) : Promise.resolve(null)
-      ]);
+      const cases = await financeApi.listExceptions(session, { limit: 50, offset: nextOffset });
+      if (requestId !== requestSequence.current) return;
       setItems(current => append ? [...current, ...cases.items] : cases.items);
       setHasMore(cases.items.length === 50);
       setOffset(nextOffset + cases.items.length);
-      if (events) setAudit(events.items);
-      if (!append && cases.items.length) setSelectedId(current => current && cases.items.some(item => item.id === current) ? current : cases.items[0].id);
+      if (!append) setSelectedId(current => current && cases.items.some(item => item.id === current) ? current : (cases.items[0]?.id || ""));
+      if (nextOffset === 0) {
+        try {
+          const events = await financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 });
+          if (requestId === requestSequence.current) setAudit(events.items);
+        } catch (caught) {
+          if (requestId === requestSequence.current) setAuditError(caught instanceof Error ? caught.message : "Audit history is unavailable.");
+        }
+      }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load the exception queue.");
-    } finally { setLoading(false); }
+      if (requestId === requestSequence.current) setError(caught instanceof Error ? caught.message : "Could not load the exception queue.");
+    } finally {
+      if (requestId === requestSequence.current) setLoading(false);
+    }
   };
 
-  useEffect(() => { void load(0, false); }, [session.accessToken, session.organizationId]);
+  useEffect(() => {
+    setItems([]); setComments([]); setAudit([]); setSelectedId(""); setOffset(0); setHasMore(false);
+    void load(0, false);
+    return () => { requestSequence.current += 1; };
+  }, [session.accessToken, session.organizationId]);
   useEffect(() => {
     let active = true;
     setMembers([]);
@@ -133,9 +157,10 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
 
   return <div className="exception-workspace">
     <section className="panel full-panel">
-      <div className="panel-heading"><div><h3>Saved exception queue</h3><p>Tenant-scoped cases generated from saved reconciliation runs</p></div><button className="text-action" type="button" onClick={refresh} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
-      <div className="toolbar"><div className="search-box"><input aria-label="Search exceptions" value={search} onChange={event => onSearch(event.target.value)} placeholder="Search client, invoice or GSTIN"/></div><span className="demo-tag-inline">SERVER-BACKED · DEV POC</span></div>
-      {error && <div className="import-error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
+      <div className="panel-heading"><div><h3>Saved exception queue</h3><p>Tenant-scoped cases generated from saved reconciliation runs</p></div><button className="text-action" type="button" onClick={refresh} disabled={loading}><RefreshCw size={14} className={loading ? "spin-icon" : ""}/> {loading ? "Refreshing…" : "Refresh queue"}</button></div>
+      <div className="toolbar"><div className="search-box"><input aria-label="Search exceptions" value={search} onChange={event => onSearch(event.target.value)} placeholder="Search client, invoice or GSTIN"/></div>{search && <button className="text-action" type="button" onClick={() => onSearch("")}>Clear search</button>}<span className="demo-tag-inline">SERVER-BACKED · DEV POC</span></div>
+      <div className="exception-filter-row" aria-label="Filter loaded exception cases">{(["all", "open", "in_review", "resolved", "dismissed"] as const).map(value => <button key={value} type="button" className={statusFilter === value ? "exception-filter active" : "exception-filter"} aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}><span>{value === "all" ? "All loaded" : statusLabel[value]}</span><b>{loadedCounts[value]}</b></button>)}</div>
+      {error && <div className="import-error exception-error" role="alert"><AlertCircle size={16}/><span>{error}</span><button className="button button-secondary" type="button" onClick={refresh} disabled={loading}>Retry</button></div>}
       {notice && <div className="persistent-success" role="status"><CheckCircle2 size={16}/>{notice}</div>}
       <div className="exception-review-grid">
         <div className="exception-list">
@@ -147,7 +172,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
               <span className={`status ${statusTone(item.status)}`}><i/>{statusLabel[item.status]}</span>
             </button>;
           })}
-          {!loading && visible.length === 0 && <p className="empty-search">{items.length ? "No saved exceptions match this search." : "No saved exception cases yet. Run a persistent reconciliation to create cases."}</p>}
+          {!loading && visible.length === 0 && <p className="empty-search">{items.length ? (search ? "No loaded cases match this search and status filter." : "No loaded cases match this status filter.") : "No saved exception cases yet. Run a persistent reconciliation to create cases."}{(search || statusFilter !== "all") && <button type="button" className="text-action" onClick={() => { onSearch(""); setStatusFilter("all"); }}>Clear filters</button>}</p>}
           {hasMore && <button className="button button-secondary" type="button" disabled={loading} onClick={() => void load(offset, true)}>Load more cases</button>}
         </div>
         {selected && <div className="exception-detail">
@@ -184,6 +209,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
     </section>
     <section className="panel full-panel audit-panel">
       <div className="panel-heading"><div><h3><Clock3 size={17}/> Exception audit history</h3><p>Read-only activity from the authorized organization</p></div><span className="demo-tag-inline">APPEND-ONLY</span></div>
+      {auditError && <div className="import-error exception-error" role="alert"><AlertCircle size={15}/><span>Queue is available, but audit history could not load: {auditError}</span><button className="button button-secondary" type="button" onClick={refresh} disabled={loading}>Retry</button></div>}
       {audit.length ? <div className="table-wrap"><table><thead><tr><th>EVENT</th><th>CASE</th><th>WHEN</th><th>DETAIL</th></tr></thead><tbody>{audit.map(event => <tr key={event.id}><td>{event.event_type.replaceAll(".", " ")}</td><td>{event.entity_id.slice(0, 8)}</td><td>{new Date(event.occurred_at).toLocaleString("en-IN")}</td><td>{Object.keys(event.event_data || {}).join(", ") || "—"}</td></tr>)}</tbody></table></div> : <p className="empty-search">No audit events are available for this organization yet.</p>}
     </section>
     <p className="settings-preview-note"><ShieldAlert size={14}/> Development-only POC. Use synthetic records only; production storage, member discovery and release safeguards are not enabled.</p>
