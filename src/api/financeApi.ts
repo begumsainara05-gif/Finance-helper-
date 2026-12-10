@@ -7,6 +7,14 @@ export type ApiAuditEvent = {
   entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
 };
 
+export const FINANCE_SESSION_INVALID_EVENT = "finance-helper:session-invalid";
+
+function notifySessionInvalid(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(FINANCE_SESSION_INVALID_EVENT));
+  }
+}
+
 async function requestIdentity<T>(accessToken: string, path: string): Promise<T> {
   const response = await fetch(path, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -14,6 +22,7 @@ async function requestIdentity<T>(accessToken: string, path: string): Promise<T>
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 401) notifySessionInvalid();
     const detail = typeof payload?.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status}).`;
     throw new FinanceApiError(detail, response.status);
   }
@@ -73,6 +82,7 @@ async function request<T>(session: ApiSession, path: string, init: RequestInit =
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 401) notifySessionInvalid();
     const detail = typeof payload?.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status}).`;
     throw new FinanceApiError(detail, response.status);
   }
