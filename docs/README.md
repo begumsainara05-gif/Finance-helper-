@@ -56,6 +56,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [50 Tenant Authorization Dependency Lifecycle Tests](50-tenant-authorization-dependency-lifecycle-tests.md) | Commit, rollback, generator-close and cancellation cleanup regression coverage |
 | [51 OIDC Callback Failure Hardening](51-oidc-callback-failure-hardening.md) | Clear temporary PKCE values on provider errors and reject invalid callback state before token exchange |
 | [52 Browser Authentication Temporary-State Cleanup](52-browser-auth-temporary-state-cleanup.md) | Clear transient OAuth state on sign-out, session invalidation and failed sign-in initiation |
+| [53 Persistent Organization Team Directory](53-persistent-organization-team-directory.md) | Read-only team directory using authenticated organization membership API |
 
 ## Experimental engineering artifacts
 
