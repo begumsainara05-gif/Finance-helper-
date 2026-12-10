@@ -22,6 +22,7 @@ Every route below requires a cryptographically verified access-token identity, a
 | GET `/api/v1/reconciliation/runs/{run_id}` | `reconciliation.read` | Owner, admin, reviewer, preparer, viewer |
 | GET `/api/v1/exceptions` | `exceptions.read` | Owner, admin, reviewer, viewer |
 | GET `/api/v1/exceptions/{case_id}/comments` | `exceptions.read` | Owner, admin, reviewer, viewer |
+| GET `/api/v1/exceptions/{case_id}/assignments` | `exceptions.read` | Owner, admin, reviewer, viewer |
 | POST `/api/v1/exceptions/{case_id}/comments` | `exceptions.review` | Owner, admin, reviewer |
 | POST `/api/v1/exceptions/{case_id}/assign` | `exceptions.review` | Owner, admin, reviewer |
 | PATCH `/api/v1/exceptions/{case_id}/status` | `exceptions.review` | Owner, admin, reviewer |
