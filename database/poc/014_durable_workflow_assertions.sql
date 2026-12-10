@@ -170,26 +170,26 @@ BEGIN;
 SET LOCAL ROLE finance_helper_app;
 SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000003', true);
 SELECT set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
-DO $
+DO $reviewer$
 DECLARE audit_count INTEGER;
 BEGIN
     SELECT count(*) INTO audit_count FROM finance_helper_poc.audit_events;
     IF audit_count <> 0 THEN RAISE EXCEPTION 'FAIL: reviewer can read restricted audit events'; END IF;
     RAISE NOTICE 'PASS: reviewer cannot read restricted audit events';
-END $;
+END $reviewer$;
 COMMIT;
 
 BEGIN;
 SET LOCAL ROLE finance_helper_app;
 SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000004', true);
 SELECT set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
-DO $
+DO $preparer$
 DECLARE audit_count INTEGER;
 BEGIN
     SELECT count(*) INTO audit_count FROM finance_helper_poc.audit_events;
     IF audit_count <> 0 THEN RAISE EXCEPTION 'FAIL: preparer can read restricted audit events'; END IF;
     RAISE NOTICE 'PASS: preparer cannot read restricted audit events';
-END $;
+END $preparer$;
 COMMIT;
 
 -- Viewer cannot add review notes or assignments; RLS blocks both writes.
