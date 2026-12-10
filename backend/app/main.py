@@ -9,6 +9,8 @@ from backend.app.api.routes.audit import router as audit_router
 from backend.app.api.routes.clients import router as clients_router
 from backend.app.api.routes.exceptions import router as exceptions_router
 from backend.app.api.routes.health import router as health_router
+from backend.app.api.routes.imports import router as imports_router
+from backend.app.api.routes.reconciliation_runs import router as reconciliation_runs_router
 from backend.app.api.routes.reconciliation import router as reconciliation_router
 from backend.app.db.postgres import open_postgres_pool
 
@@ -81,6 +83,8 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(imports_router, prefix="/api/v1")
+app.include_router(reconciliation_runs_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(audit_router, prefix="/api/v1")
 app.include_router(clients_router, prefix="/api/v1")
