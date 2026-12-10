@@ -35,6 +35,13 @@ export function PersistentClientWorkspace({ session, canManage }: {
   const [archiveCandidate, setArchiveCandidate] = useState<string | null>(null);
 
   useEffect(() => {
+    setItems([]);
+    setTotalCount(0);
+    setOffset(0);
+    setArchiveCandidate(null);
+  }, [session.accessToken, session.organizationId]);
+
+  useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
