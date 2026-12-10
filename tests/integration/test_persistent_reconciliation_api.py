@@ -139,6 +139,12 @@ def test_reconciliation_persists_results_exceptions_and_idempotent_replay(databa
                 assert first["category_counts"]["missing_purchase_register"] == 1
                 assert first["exception_count"] == 2
 
+                from backend.app.api.routes.reconciliation_runs import list_reconciliation_runs
+                history = await list_reconciliation_runs(
+                    client_id=UUID(CLIENT), limit=50, offset=0, context=context
+                )
+                assert any(item["id"] == first["id"] for item in history["items"])
+
                 detail = await get_reconciliation_run(
                     UUID(first["id"]), limit=100, offset=0, context=context
                 )
