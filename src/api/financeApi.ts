@@ -1,0 +1,87 @@
+export type ApiSession = { accessToken: string; organizationId: string };
+export type ApiClient = { id: string; display_name: string; status: "active" | "archived"; created_at: string };
+export type ApiImport = {
+  id: string;
+  client_id: string;
+  source_type: "gstr2b" | "purchase_register";
+  status: "processing" | "completed" | "failed";
+  valid_record_count: number;
+  invalid_record_count: number;
+  failure_code: string | null;
+  validation_summary: { errors?: { row: number; message: string }[]; errors_truncated?: boolean };
+  idempotent_replay: boolean;
+  original_file_bytes_retained: false;
+};
+export type ApiRun = {
+  id: string;
+  client_id: string;
+  rules_version: string;
+  status: string;
+  result_count: number;
+  category_counts: Record<string, number>;
+  exception_count: number;
+  matches: {
+    id: string;
+    classification: string;
+    difference_summary: {
+      category: string;
+      match_key: { supplier_gstin: string; document_type: string; invoice_number: string };
+      differences: { field: string; gstr2b_value: string; purchase_value: string }[];
+      explanation: string;
+      gstr2b_source_rows: number[];
+      purchase_source_rows: number[];
+      gstr2b_source_record_ids: string[];
+      purchase_source_record_ids: string[];
+    };
+  }[];
+};
+
+export class FinanceApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "FinanceApiError";
+  }
+}
+
+async function request<T>(session: ApiSession, path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${session.accessToken}`);
+  headers.set("X-Organization-ID", session.organizationId);
+  if (init.body && !(init.body instanceof Blob) && !(init.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+  const response = await fetch(path, { ...init, headers, cache: "no-store" });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof payload?.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status}).`;
+    throw new FinanceApiError(detail, response.status);
+  }
+  return payload as T;
+}
+
+export const financeApi = {
+  listClients: (session: ApiSession) =>
+    request<{ items: ApiClient[] }>(session, "/api/v1/clients?limit=100"),
+  listImports: (session: ApiSession, clientId: string) =>
+    request<{ items: ApiImport[] }>(session, `/api/v1/imports?client_id=${encodeURIComponent(clientId)}&limit=100`),
+  createImport: (session: ApiSession, clientId: string, sourceType: "gstr2b" | "purchase_register", file: File, idempotencyKey: string) =>
+    request<ApiImport>(session, `/api/v1/imports?client_id=${encodeURIComponent(clientId)}&source_type=${sourceType}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/csv", "Idempotency-Key": idempotencyKey },
+      body: file
+    }),
+  createRun: (session: ApiSession, payload: { client_id: string; gstr2b_import_job_id: string; purchase_register_import_job_id: string }, idempotencyKey: string) =>
+    request<{ id: string; status: string; result_count: number; category_counts: Record<string, number>; rules_version: string }>(
+      session, "/api/v1/reconciliation/runs", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify(payload)
+      }
+    ),
+  getRun: (session: ApiSession, runId: string) =>
+    request<ApiRun>(session, `/api/v1/reconciliation/runs/${encodeURIComponent(runId)}?limit=100`),
+  listRuns: (session: ApiSession) =>
+    request<{ items: { id: string; client_id: string; status: string; result_count: number; created_at: string; completed_at: string | null }[] }>(
+      session, "/api/v1/reconciliation/runs?limit=100"
+    )
+};
