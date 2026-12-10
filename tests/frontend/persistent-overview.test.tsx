@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { PersistentOverviewWorkspace } from "../../src/components/PersistentOverviewWorkspace";
 
 const session = { accessToken: "synthetic-overview-token", organizationId: "a1000000-0000-4000-8000-000000000001" };
@@ -37,11 +37,14 @@ describe("persistent overview workspace", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<PersistentOverviewWorkspace session={session}/>);
+    const onNavigate = vi.fn();
+    render(<PersistentOverviewWorkspace session={session} onNavigate={onNavigate}/>);
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect((await screen.findAllByText("Synthetic Practice Client")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getAllByText("1").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Manage clients/ }));
+    expect(onNavigate).toHaveBeenCalledWith("Clients");
     for (const call of fetchMock.mock.calls) {
       const headers = new Headers((call[1] as RequestInit | undefined)?.headers);
       expect(headers.get("Authorization")).toBe("Bearer synthetic-overview-token");
@@ -57,7 +60,7 @@ describe("persistent overview workspace", () => {
       if (url.startsWith("/api/v1/exceptions?")) return response({ detail: "Exception access denied." }, 403);
       return response({}, 404);
     }));
-    render(<PersistentOverviewWorkspace session={session}/>);
+    render(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()}/>);
     expect(await screen.findByRole("alert")).toHaveTextContent("Exception access denied.");
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
   });

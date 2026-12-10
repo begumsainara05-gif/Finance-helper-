@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { financeApi, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
-import { Activity, AlertCircle, BriefcaseBusiness, FileSpreadsheet, LoaderCircle, RefreshCw } from "lucide-react";
+import { Activity, AlertCircle, ArrowRight, BriefcaseBusiness, ClipboardList, FileSpreadsheet, LoaderCircle, PlusCircle, RefreshCw } from "lucide-react";
 
+type Section = "Overview" | "Clients" | "Reconciliation" | "Exceptions" | "Reports" | "Team";
 type RunSummary = {
   id: string; client_id: string; rules_version: string; status: string;
   result_count: number; created_at: string; completed_at: string | null;
@@ -14,8 +15,14 @@ function dateLabel(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Date unavailable" : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
+function statusLabel(value: string): string {
+  return value.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
+}
 
-export function PersistentOverviewWorkspace({ session }: { session: ApiSession }) {
+export function PersistentOverviewWorkspace({ session, onNavigate }: {
+  session: ApiSession;
+  onNavigate: (section: Section) => void;
+}) {
   const [clients, setClients] = useState<ApiClient[]>([]);
   const [clientTotal, setClientTotal] = useState<number | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -70,31 +77,52 @@ export function PersistentOverviewWorkspace({ session }: { session: ApiSession }
   const reviewCount = latestDetail && exactCount !== null ? Math.max(0, latestDetail.result_count - exactCount) : null;
   const metric = (label: string, value: string, note: string, icon: ReactNode) =>
     <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon blue">{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{note}</div></div>;
+  const refresh = () => setRefreshKey(value => value + 1);
 
   return <div className="workflow-page persistent-overview">
-    <div className="section-heading"><div><h2>Practice overview</h2><p>Live, organization-scoped operational snapshot</p></div><button className="text-action" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
-    {errors.map((error, index) => <div className="import-error" role="alert" key={index}><AlertCircle size={15}/>{error}</div>)}
-    {loading && <div className="muted-cell report-loading"><LoaderCircle className="spin-icon" size={15}/> Loading saved workspace data…</div>}
+    <div className="section-heading">
+      <div><h2>Practice overview</h2><p>Live, organization-scoped operational snapshot</p></div>
+      <button className="text-action overview-refresh" type="button" onClick={refresh} disabled={loading} aria-label="Refresh overview">
+        <RefreshCw size={14} className={loading ? "spin-icon" : ""}/>{loading ? "Refreshing…" : "Refresh"}
+      </button>
+    </div>
+    {errors.map((error, index) => <div className="import-error overview-error" role="alert" key={index}>
+      <AlertCircle size={15}/><span>{error}</span><button type="button" onClick={refresh} disabled={loading}>Retry</button>
+    </div>)}
+    {loading && <div className="muted-cell report-loading" role="status"><LoaderCircle className="spin-icon" size={15}/> Loading saved workspace data…</div>}
     <div className="stats-grid">
       {metric("Active clients", clientTotal === null ? "—" : clientTotal.toLocaleString("en-IN"), "Server-reported organization total", <BriefcaseBusiness size={18}/>)}
-      {metric("Saved reconciliation runs", runs.length.toLocaleString("en-IN"), "Latest 100 runs loaded", <FileSpreadsheet size={18}/>)}
+      {metric("Saved reconciliation runs", loading && runs.length === 0 ? "—" : runs.length.toLocaleString("en-IN"), "Latest 100 runs loaded", <FileSpreadsheet size={18}/>)}
       {metric("Exact matches · latest run", exactCount === null ? "—" : exactCount.toLocaleString("en-IN"), latestRun ? "From the latest saved run" : "No saved run available", <FileSpreadsheet size={18}/>)}
-      {metric("Open cases loaded", openCases.length === 100 ? "100+" : openCases.length.toLocaleString("en-IN"), "First 100 open cases; not a global total", <Activity size={18}/>)}
+      {metric("Open cases loaded", loading && openCases.length === 0 ? "—" : openCases.length === 100 ? "100+" : openCases.length.toLocaleString("en-IN"), "First 100 open cases; not a global total", <Activity size={18}/>)}
     </div>
+
+    <section className="panel overview-actions-panel">
+      <div className="panel-heading"><div><h3>Quick actions</h3><p>Jump directly into your practice workflows</p></div><span className="demo-tag-inline">WORKSPACE</span></div>
+      <div className="overview-action-grid">
+        <button type="button" className="overview-action" onClick={() => onNavigate("Clients")}><span className="overview-action-icon"><BriefcaseBusiness size={18}/></span><span><strong>Manage clients</strong><small>Open client workspaces</small></span><ArrowRight size={16}/></button>
+        <button type="button" className="overview-action" onClick={() => onNavigate("Reconciliation")}><span className="overview-action-icon"><PlusCircle size={18}/></span><span><strong>New reconciliation</strong><small>Validate and compare files</small></span><ArrowRight size={16}/></button>
+        <button type="button" className="overview-action" onClick={() => onNavigate("Exceptions")}><span className="overview-action-icon"><ClipboardList size={18}/></span><span><strong>Review exceptions</strong><small>Work through open cases</small></span><ArrowRight size={16}/></button>
+        <button type="button" className="overview-action" onClick={() => onNavigate("Reports")}><span className="overview-action-icon"><FileSpreadsheet size={18}/></span><span><strong>Practice reports</strong><small>Inspect saved workpapers</small></span><ArrowRight size={16}/></button>
+      </div>
+    </section>
+
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3>Latest reconciliation</h3><p>Most recent saved run visible to this organization</p></div><span className="demo-tag-inline">SERVER DATA</span></div>
-      {!loading && !latestRun && <div className="report-empty"><FileSpreadsheet size={22}/><strong>No saved reconciliation runs</strong><span>Complete a supported reconciliation to populate this overview.</span></div>}
+      {!loading && !latestRun && <div className="report-empty"><FileSpreadsheet size={22}/><strong>No saved reconciliation runs</strong><span>Complete a supported reconciliation to populate this overview.</span><button type="button" className="button button-secondary" onClick={() => onNavigate("Reconciliation")}>Start a reconciliation <ArrowRight size={14}/></button></div>}
       {latestRun && <div className="report-metrics">
         <div className="report-metric"><span>Client</span><strong>{clientNames.get(latestRun.client_id) || "Client not in first 100 active clients"}</strong><small>Client ID {latestRun.client_id.slice(0, 8)}…</small></div>
-        <div className="report-metric"><span>Run status</span><strong>{latestRun.status}</strong><small>{dateLabel(latestRun.created_at)}</small></div>
+        <div className="report-metric"><span>Run status</span><strong><span className={`overview-run-status ${latestRun.status.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{statusLabel(latestRun.status)}</span></strong><small>{dateLabel(latestRun.created_at)}</small></div>
         <div className="report-metric"><span>Classifications</span><strong>{latestRun.result_count.toLocaleString("en-IN")}</strong><small>{latestRun.rules_version}</small></div>
         <div className="report-metric"><span>Needs review</span><strong>{reviewCount === null ? "—" : reviewCount.toLocaleString("en-IN")}</strong><small>Non-exact classifications in this run</small></div>
       </div>}
+      {latestRun && <div className="overview-detail-actions"><button type="button" className="text-action" onClick={() => onNavigate("Reports")}>Open saved report <ArrowRight size={14}/></button></div>}
     </section>
+
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3>Recent saved runs</h3><p>Most recent organization-visible reconciliation history</p></div><span className="demo-tag-inline">{runs.length} LOADED</span></div>
-      {runs.length > 0 ? <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>CREATED</th><th>STATUS</th><th>CLASSIFICATIONS</th><th>RULES</th></tr></thead><tbody>{runs.slice(0, 5).map(run => <tr key={run.id}><td>{clientNames.get(run.client_id) || "Client unavailable"}</td><td>{dateLabel(run.created_at)}</td><td>{run.status}</td><td>{run.result_count.toLocaleString("en-IN")}</td><td>{run.rules_version}</td></tr>)}</tbody></table></div> : !loading && <p className="settings-preview-note">No recent saved runs to display.</p>}
-      <p className="settings-preview-note">Metrics are based on server responses for the selected organization. Open cases are capped at 100 in this view; no unsupported organization-wide exception total is inferred. This remains a development-only synthetic-data integration.</p>
+      {runs.length > 0 ? <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>CREATED</th><th>STATUS</th><th>CLASSIFICATIONS</th><th>RULES</th></tr></thead><tbody>{runs.slice(0, 5).map(run => <tr key={run.id}><td>{clientNames.get(run.client_id) || "Client unavailable"}</td><td>{dateLabel(run.created_at)}</td><td><span className={`overview-run-status ${run.status.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{statusLabel(run.status)}</span></td><td>{run.result_count.toLocaleString("en-IN")}</td><td>{run.rules_version}</td></tr>)}</tbody></table></div> : !loading && <p className="settings-preview-note">No recent saved runs to display.</p>}
+      <div className="overview-footer-row"><p className="settings-preview-note">Metrics reflect server responses for the selected organization. Open cases are capped at 100; no unsupported global total is inferred. Development-only synthetic-data integration.</p><button type="button" className="text-action" onClick={() => onNavigate("Reports")}>View reports <ArrowRight size={14}/></button></div>
     </section>
   </div>;
 }

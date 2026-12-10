@@ -132,7 +132,7 @@ function App() {
           {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
 
           {section === "Overview" && (accessToken && organizationId
-            ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }}/>
+            ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }} onNavigate={go}/>
             : <>
               <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><span className="period-select">Demo period</span></div>
               <div className="stats-grid">
