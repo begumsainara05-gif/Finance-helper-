@@ -139,6 +139,19 @@ def test_owner_can_create_list_and_archive_client_with_atomic_audit(database_url
 
             async with authorized_tenant_transaction(
                 pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                literal_percent = await list_clients(
+                    limit=25, offset=0, search="%", client_status=None, context=context
+                )
+                literal_underscore = await list_clients(
+                    limit=25, offset=0, search="_", client_status=None, context=context
+                )
+            assert literal_percent["total_count"] == 0
+            assert literal_underscore["total_count"] == 0
+
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
                 required_permission="clients.manage",
             ) as context:
                 archived = await archive_client(UUID(record["id"]), context)
