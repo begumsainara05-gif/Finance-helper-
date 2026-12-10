@@ -26,7 +26,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [19 PostgreSQL Schema & Tenant Safety](19-postgresql-schema-and-tenant-safety-plan.md) | Provider-neutral relational schema, tenant constraints, authorization flow and migration gates |
 | [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |
 | [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
-| [23 Authentication & Account Access](23-authentication-and-account-access.md) | Email/Google sign-in, account recovery, sessions, organization membership and roles |
+| [23 Authentication & Account Access](23-authentication-and-account-access.md) | Integrated development OIDC, session invalidation, organization membership and production identity blockers |
 | [24 Provider Identity Mapping POC](24-provider-identity-mapping-poc.md) | Synthetic issuer+subject mapping constraints and account-linking boundaries |
 | [25 Premium Authentication UI](25-premium-auth-experience-design.md) | Approved cream-and-cocoa visual specification for future auth screens |
 | [26 Role-Based Authorization POC](26-role-based-authorization-poc.md) | Synthetic role-specific PostgreSQL policies and denied-action assertions |
@@ -42,7 +42,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [36 Tenant-Authorized Client API POC](36-tenant-authorized-client-api-poc.md) | Development-only client endpoints with membership, role and RLS checks |
 | [37 Tenant-Authorized Exception Workflow API POC](37-tenant-authorized-exception-workflow-api-poc.md) | Development-only exception queue, comments, assignment and status lifecycle |
 | [38 Tenant-Scoped Audit History API POC](38-tenant-scoped-audit-history-api-poc.md) | Development-only read-only audit history |
-| [39 Persistent Import and Reconciliation API POC](39-persistent-import-and-reconciliation-api-poc.md) | Development-only CSV import persistence, idempotency, run execution and source lineage |
+| [39 Persistent Import and Reconciliation API POC](39-persistent-import-reconciliation-api-poc.md) | Development-only CSV import persistence, idempotency, run execution and source lineage |
 | [40 Frontend Persistent Workflow Integration POC](40-frontend-persistent-workflow-integration-poc.md) | Provider-neutral OIDC PKCE session and persistent workflow UI |
 | [41 Persistent Exception and Audit Workspace POC](41-persistent-exception-audit-workspace-poc.md) | Authenticated exception queue, comments, status, assignment and audit views |
 | [42 Verified Organization and Member Directory POC](42-verified-organization-and-member-directory-poc.md) | Active organization discovery and restricted member picker |
@@ -52,6 +52,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [46 Premium Client and Exception Workspaces](46-premium-client-and-exception-workspaces.md) | Safer client archival, status-filtered exceptions and tenant-safe refresh behavior |
 | [47 Reconciliation Upload and Run UX Hardening](47-reconciliation-upload-and-run-ux-hardening.md) | CSV selection checks, file metadata and mutually exclusive preview/persisted operations |
 | [48 Current Development Status and Release Gates](48-current-development-status-and-release-gates.md) | Implemented development workflows, validation evidence, production blockers and next engineering sequence |
+| [49 Session Expiry and Revocation Handling](49-session-expiry-and-revocation-handling.md) | Client invalidation on API 401, 403 distinction and local session cleanup |
 
 ## Experimental engineering artifacts
 
