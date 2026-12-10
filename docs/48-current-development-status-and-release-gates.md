@@ -17,7 +17,7 @@ The active feature stack has progressed beyond the original stateless UI foundat
 | Database | PostgreSQL schema, async pool lifecycle, transaction-local tenant context and connection-pooler compatibility tests | Provider not selected; no production database provisioned |
 | Client workspace | Tenant-scoped list/search/filter/pagination, create and archive controls | Development-only synthetic data |
 | Imports and reconciliation | Bounded standard CSV imports, idempotency, normalized source records, reconciliation runs, deterministic results and source-row lineage | Original file bytes are not retained; native GST exports are not supported |
-| Exception operations | Tenant-scoped queue, comments, status lifecycle, member assignment and auditable assignment revocation | Human-reviewed workflow; development-only |
+| Exception operations | Tenant-scoped queue, comments, status lifecycle, member assignment, paginated assignment history and auditable assignment revocation | Human-reviewed workflow; development-only |
 | Audit history | Append-oriented event writes and restricted, read-only history views | Not a production audit/compliance certification |
 | Reports | Saved run history, traceable result detail and formula-safe CSV export | Bounded development API and synthetic records |
 | Overview | Organization-scoped dashboard using saved runs, clients and exception data | Read-only; explicit loading/error states |
@@ -40,7 +40,7 @@ The recent stacked PR descriptions report successful CI runs covering:
 - Production-mode frontend build.
 - Chromium browser smoke tests.
 
-The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) has passed backend API tests, PostgreSQL 16 integration, frontend interaction tests, frontend build and full-history secret scanning; its Chromium browser smoke check was still running at the time of this status update. PR #48 adds exception assignment revocation and awaits CI. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
+The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) has passed backend API tests, PostgreSQL 16 integration, frontend interaction tests, frontend build and full-history secret scanning; its Chromium browser smoke check was still running at the time of this status update. PR #48 adds exception assignment revocation and paginated assignment history; its CI is running. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
 
 Re-run the complete checks against the exact release candidate after any material code, dependency, branch or deployment change.
 
