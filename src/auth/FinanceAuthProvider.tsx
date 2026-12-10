@@ -19,6 +19,7 @@ type FinanceAuthContextValue = {
 const FinanceAuthContext = createContext<FinanceAuthContextValue | null>(null);
 const ISSUER = import.meta.env.VITE_FINANCE_HELPER_OIDC_ISSUER || "";
 const CLIENT_ID = import.meta.env.VITE_FINANCE_HELPER_OIDC_CLIENT_ID || "";
+const API_AUDIENCE = import.meta.env.VITE_FINANCE_HELPER_OIDC_AUDIENCE || "";
 const REDIRECT_URI = import.meta.env.VITE_FINANCE_HELPER_OIDC_REDIRECT_URI || window.location.origin;
 const STATE_KEY = "finance-helper.oauth.state";
 const VERIFIER_KEY = "finance-helper.oauth.verifier";
@@ -140,7 +141,7 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
       sessionStorage.setItem(STATE_KEY, state);
       sessionStorage.setItem(VERIFIER_KEY, verifier);
       const url = new URL(metadata.authorization_endpoint);
-      url.search = new URLSearchParams({
+      const authorizationParams = new URLSearchParams({
         response_type: "code",
         client_id: CLIENT_ID,
         redirect_uri: REDIRECT_URI,
@@ -148,7 +149,9 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
         state,
         code_challenge: challenge,
         code_challenge_method: "S256"
-      }).toString();
+      });
+      if (API_AUDIENCE) authorizationParams.set("audience", API_AUDIENCE);
+      url.search = authorizationParams.toString();
       window.location.assign(url.toString());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start sign-in.");
