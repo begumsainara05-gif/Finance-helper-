@@ -18,7 +18,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("authenticated Finance Helper API client", () => {
   it("attaches bearer and organization headers to tenant-scoped reads", async () => {
-    const fetchMock = vi.fn(async () => response({ items: [] }));
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({ items: [] }));
     vi.stubGlobal("fetch", fetchMock);
 
     await financeApi.listClients(session);
@@ -51,7 +51,7 @@ describe("authenticated Finance Helper API client", () => {
   });
 
   it("surfaces authorization failures without swallowing HTTP status", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => response({ detail: "Organization access is not authorized." }, 403)));
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({ detail: "Organization access is not authorized." }, 403)));
 
     await expect(financeApi.listClients(session)).rejects.toMatchObject({
       name: "FinanceApiError",
