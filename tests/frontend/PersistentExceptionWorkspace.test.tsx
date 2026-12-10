@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PersistentExceptionWorkspace } from "../../src/components/PersistentExceptionWorkspace";
 
@@ -81,8 +81,8 @@ describe("persistent exception workspace", () => {
 
     await user.selectOptions(screen.getByLabelText("Review status"), "in_review");
     await waitFor(() => expect(screen.getByLabelText("Review status")).toHaveValue("in_review"));
-    await user.click(screen.getByRole("button", { name: /In review/ }));
-    expect(screen.getByRole("button", { name: /In review/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(screen.getByLabelText("Filter loaded exception cases")).getByRole("button", { name: /In review/ }));
+    expect(within(screen.getByLabelText("Filter loaded exception cases")).getByRole("button", { name: /In review/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("exception comment_added")).toBeInTheDocument();
     expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/comments` && call.method === "POST")).toBe(true);
     expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/status` && call.method === "PATCH")).toBe(true);
