@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { financeApi, FinanceApiError, type ApiAuditEvent, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
+import { financeApi, type ApiAuditEvent, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
 import { downloadCsvFile } from "../utils/downloadCsv";
-import { Activity, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Download, FileSpreadsheet, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Download, FileSpreadsheet, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 
 type RunSummary = {
   id: string; client_id: string; rules_version: string; status: string;
@@ -120,7 +120,6 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   const selectedClientName = selectedRun ? clientNames.get(selectedRun.client_id) || "Client unavailable" : "";
   const exactCount = runDetail?.category_counts.exact ?? 0;
   const reviewCount = runDetail ? runDetail.result_count - exactCount : 0;
-  const matchPages = runDetail ? Math.max(1, Math.ceil(runDetail.result_count / 100)) : 1;
 
   const loadPage = async (nextOffset: number) => {
     if (!selectedRun || detailLoading) return;
