@@ -345,7 +345,15 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         gstr2b_import_job_id: gstrImport.id,
         purchase_register_import_job_id: purchaseImport.id
       }, runKey);
-      const savedRun = await financeApi.getRun(session, created.id);
+      const firstPage = await financeApi.getRun(session, created.id, 0);
+      const pageOffsets = Array.from(
+        { length: Math.ceil(Math.max(0, firstPage.result_count - firstPage.matches.length) / 100) },
+        (_, index) => (index + 1) * 100
+      );
+      const remainingPages = await Promise.all(
+        pageOffsets.map(offset => financeApi.getRun(session, created.id, offset))
+      );
+      const savedRun = { ...firstPage, matches: [...firstPage.matches, ...remainingPages.flatMap(page => page.matches)] };
       const completed = mapPersistedRun(savedRun, gstrImport.valid_record_count, purchaseImport.valid_record_count);
       setGstrPreview(null);
       setPurchasePreview(null);
