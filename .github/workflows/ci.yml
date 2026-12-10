@@ -1,15 +1,39 @@
 name: Finance Helper CI
 
 on:
+  # Validate proposed changes once through the PR event. Running the same
+  # feature-branch commit again on push wastes Actions minutes.
   pull_request:
     branches: [main, "feat/**", "test/**"]
+  # Keep post-merge/default-branch validation.
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
+
+# Keep only the newest run for each PR or branch; older runs become obsolete
+# as soon as a newer commit arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  secrets-history:
+    name: Full Git history secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out all branches and tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Scan fetched Git history for secrets
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --no-banner --redact=100 --log-opts=--all /repo
+
   frontend:
     name: TypeScript check and frontend build
     runs-on: ubuntu-latest
@@ -70,10 +94,11 @@ jobs:
           python-version: "3.12"
       - name: Install backend dependencies
         run: pip install -r requirements.txt
-      - name: Audit Python dependencies
+      - name: Audit Python runtime and test dependencies
         run: |
           python -m pip install --disable-pip-version-check pip-audit
           pip-audit -r requirements.txt
+          pip-audit -r requirements-test.txt
       - name: Run API tests
         run: pytest -q
 
