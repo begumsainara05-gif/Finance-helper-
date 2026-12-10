@@ -24,7 +24,7 @@ BEGIN
     IF NOT finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000001') THEN
         RAISE EXCEPTION 'active self membership should be visible to the predicate';
     END IF;
-    IF NOT finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000003') IS FALSE THEN
+    IF finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000003') THEN
         RAISE EXCEPTION 'unmapped user must not be considered an active member';
     END IF;
     IF finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000002') THEN
