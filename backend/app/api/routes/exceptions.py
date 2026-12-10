@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from psycopg.errors import UniqueViolation
 
 from backend.app.auth.authorization import AuthorizedTenantContext
 from backend.app.auth.dependencies import require_authorized_tenant
@@ -209,30 +210,30 @@ async def assign_exception(
     if await cursor.fetchone() is None:
         raise HTTPException(status_code=422, detail="Assignee must be an active organization member.")
     try:
-        cursor = await context.connection.execute(
-            """
-            INSERT INTO finance_helper_poc.exception_assignments
-                (organization_id, client_id, exception_case_id, assigned_user_id, assigned_by_user_id)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id::text, assigned_user_id::text, assigned_by_user_id::text, status, assigned_at
-            """,
-            (
-                context.organization_id,
-                client_id,
-                str(case_id),
-                str(payload.assigned_user_id),
-                context.internal_user_id,
-            ),
-        )
-    except Exception as exc:
-        # Unique active-assignment conflicts are deliberately mapped to a generic
-        # conflict; database details and SQL are never returned to the caller.
-        from psycopg.errors import UniqueViolation
-
-        if isinstance(exc, UniqueViolation):
-            raise HTTPException(status_code=409, detail="This exception already has an active assignment.") from exc
-        raise
-    row = await cursor.fetchone()
+        # A savepoint keeps the outer authorized transaction usable if a concurrent
+        # request wins the partial unique active-assignment index race.
+        async with context.connection.transaction():
+            cursor = await context.connection.execute(
+                """
+                INSERT INTO finance_helper_poc.exception_assignments
+                    (organization_id, client_id, exception_case_id, assigned_user_id, assigned_by_user_id)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id::text, assigned_user_id::text, assigned_by_user_id::text, status, assigned_at
+                """,
+                (
+                    context.organization_id,
+                    client_id,
+                    str(case_id),
+                    str(payload.assigned_user_id),
+                    context.internal_user_id,
+                ),
+            )
+            row = await cursor.fetchone()
+    except UniqueViolation as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="This exception already has an active assignment.",
+        ) from exc
     await _audit(
         context,
         event_type="exception.assigned",
