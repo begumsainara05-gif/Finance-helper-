@@ -110,7 +110,8 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   useEffect(() => {
     const requestId = ++detailRequest.current;
     let active = true;
-    if (!selectedRun) { setRunDetail(null); return; }
+    if (!selectedRun) { setRunDetail(null); setExporting(false); return; }
+    setExporting(false);
     setDetailLoading(true);
     setRunError("");
     setMatchOffset(0);
