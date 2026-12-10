@@ -70,6 +70,13 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     let active = true;
     setLoading(true);
     setError("");
+    setAuditError("");
+    setRunError("");
+    setClients([]);
+    setRuns([]);
+    setEvents([]);
+    setSelectedRun(null);
+    setRunDetail(null);
     void Promise.allSettled([
       financeApi.listClients(session, { limit: 100, offset: 0 }),
       financeApi.listRuns(session),
