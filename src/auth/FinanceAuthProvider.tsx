@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { financeApi, type ApiOrganization } from "../api/financeApi";
 
 export type FinanceSession = {
   accessToken: string;
@@ -8,6 +9,7 @@ export type FinanceSession = {
 type FinanceAuthContextValue = {
   accessToken: string | null;
   organizationId: string;
+  organizations: ApiOrganization[];
   setOrganizationId: (value: string) => void;
   configured: boolean;
   busy: boolean;
@@ -64,6 +66,7 @@ async function readJson(response: Response): Promise<any> {
 export function FinanceAuthProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [organizationId, setOrganizationId] = useState("");
+  const [organizations, setOrganizations] = useState<ApiOrganization[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const callbackStarted = useRef(false);
@@ -118,8 +121,11 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
         });
         await readJson(verify);
         if (active) {
+          const organizationResult = await financeApi.listOrganizations(tokenPayload.access_token);
           setAccessToken(tokenPayload.access_token);
-          setError("");
+          setOrganizations(organizationResult.items);
+          setOrganizationId(organizationResult.items.length === 1 ? organizationResult.items[0].id : "");
+          setError(organizationResult.items.length === 0 ? "No active organization membership is linked to this account." : "");
         }
       } catch (caught) {
         if (active) setError(caught instanceof Error ? caught.message : "Sign-in failed.");
@@ -162,12 +168,13 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
   const signOut = () => {
     setAccessToken(null);
     setOrganizationId("");
+    setOrganizations([]);
     setError("");
   };
 
   const value = useMemo(() => ({
-    accessToken, organizationId, setOrganizationId, configured, busy, error, signIn, signOut
-  }), [accessToken, organizationId, configured, busy, error]);
+    accessToken, organizationId, organizations, setOrganizationId, configured, busy, error, signIn, signOut
+  }), [accessToken, organizationId, organizations, configured, busy, error]);
 
   return <FinanceAuthContext.Provider value={value}>{children}</FinanceAuthContext.Provider>;
 }
@@ -175,6 +182,7 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
 const EMPTY_AUTH_CONTEXT: FinanceAuthContextValue = {
   accessToken: null,
   organizationId: "",
+  organizations: [],
   setOrganizationId: () => {},
   configured: Boolean(ISSUER && CLIENT_ID),
   busy: false,
@@ -188,13 +196,16 @@ export function useFinanceAuth(): FinanceAuthContextValue {
 }
 
 export function FinanceAuthControls() {
-  const { accessToken, organizationId, setOrganizationId, configured, busy, error, signIn, signOut } = useFinanceAuth();
+  const { accessToken, organizationId, organizations, setOrganizationId, configured, busy, error, signIn, signOut } = useFinanceAuth();
   return <div className="auth-controls">
     {accessToken ? <>
       <span className="auth-connected"><i/> Authenticated session</span>
       <label className="org-id-control">
-        <span>Organization ID</span>
-        <input aria-label="Organization ID" value={organizationId} onChange={event => setOrganizationId(event.target.value.trim())} placeholder="Paste authorized organization UUID" />
+        <span>Workspace</span>
+        <select aria-label="Organization workspace" value={organizationId} onChange={event => setOrganizationId(event.target.value)} disabled={organizations.length === 0}>
+          <option value="">{organizations.length ? "Select organization" : "No active organization"}</option>
+          {organizations.map(organization => <option key={organization.id} value={organization.id}>{organization.name} · {organization.role}</option>)}
+        </select>
       </label>
       <button className="button button-secondary auth-button" type="button" onClick={signOut}>Sign out</button>
     </> : <button className="button button-secondary auth-button" type="button" onClick={() => void signIn()} disabled={!configured || busy}>
