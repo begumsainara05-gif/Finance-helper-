@@ -37,6 +37,12 @@ describe("persistent exception workspace", () => {
       const url = String(input);
       const method = init?.method || "GET";
       calls.push({ url, method });
+      if (url === "/api/v1/auth/organizations/" + session.organizationId + "/members") {
+        return response({ items: [{ user_id: "a8000000-0000-4000-8000-000000000001", role: "reviewer", label: "Reviewer · 000001" }] });
+      }
+      if (url === `/api/v1/exceptions/${caseId}/assign` && method === "POST") {
+        return response({ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", status: "active", assigned_at: "2026-12-10T08:02:00Z" }, 201);
+      }
       if (url.startsWith("/api/v1/exceptions?")) {
         return response({ items: [{ ...caseItem, status: currentStatus }], limit: 50, offset: 0 });
       }
@@ -62,6 +68,11 @@ describe("persistent exception workspace", () => {
     expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
     expect(screen.getAllByText(/Synthetic CA Client/).length).toBeGreaterThan(0);
     expect(screen.getByText("Synthetic test difference.")).toBeInTheDocument();
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Assign to member" }), "a8000000-0000-4000-8000-000000000001");
+    await user.click(screen.getByRole("button", { name: "Save assignment" }));
+    expect(await screen.findByText(/Assignment saved/)).toBeInTheDocument();
+    expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/assign` && call.method === "POST")).toBe(true);
+
 
     await user.type(screen.getByRole("textbox", { name: "Review note" }), "Checked against source document.");
     await user.click(screen.getByRole("button", { name: "Save comment" }));

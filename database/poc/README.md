@@ -30,6 +30,9 @@ The CI PostgreSQL 16 job applies:
 10. `012_identity_resolver_assertions.sql`
 11. `013_durable_workflow_schema.sql`
 12. `014_durable_workflow_assertions.sql`
+13. `015_active_membership_predicate.sql` and its assertions
+14. `016_persistent_import_reconciliation.sql` and its assertions
+15. `017_organization_member_directory.sql` and its assertions
 
 All identities and records are synthetic.
 
@@ -69,3 +72,8 @@ The 013/014 pair adds synthetic-only tables and assertions for source-file metad
 The POC demonstrates PostgreSQL issuer-scoped identity constraints, exact identity resolver RLS, active-membership visibility, tenant visibility, membership revocation behavior and role-specific access to a small set of synthetic tables.
 
 It does **not** prove a live provider integration, email verification semantics, secure account linking, FastAPI route authorization, session lifecycle, invitation flows, production migration safety, backup restoration, or production tenant isolation. Those remain mandatory gates before any real data path is considered.
+
+
+## Restricted organization member directory experiment
+
+The 017 migration adds one narrowly scoped resolver policy. An active owner/admin can see active member IDs and roles within the selected organization; reviewers, preparers and viewers retain self-only membership visibility. The policy does not expose email addresses or provider identity subjects. The corresponding assertion script checks owner visibility, revoked-member exclusion and reviewer self-only visibility. The application route additionally resolves the verified issuer+subject and checks the requested organization's active owner/admin role before returning member identifiers.

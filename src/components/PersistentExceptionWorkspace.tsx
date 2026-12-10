@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { financeApi, type ApiSession } from "../api/financeApi";
+import { financeApi, type ApiSession, type ApiOrganizationMember } from "../api/financeApi";
 import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, RefreshCw, Send, ShieldAlert } from "lucide-react";
 
 type CaseItem = {
@@ -28,6 +28,9 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   const [selectedId, setSelectedId] = useState("");
   const [draft, setDraft] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
+  const [members, setMembers] = useState<ApiOrganizationMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [memberDirectoryError, setMemberDirectoryError] = useState("");
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -61,6 +64,23 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   };
 
   useEffect(() => { void load(0, false); }, [session.accessToken, session.organizationId]);
+  useEffect(() => {
+    let active = true;
+    setMembers([]);
+    setAssigneeId("");
+    setMemberDirectoryError("");
+    setMembersLoading(true);
+    financeApi.listOrganizationMembers(session.accessToken, session.organizationId)
+      .then(result => { if (active) setMembers(result.items); })
+      .catch(caught => {
+        if (!active) return;
+        const message = caught instanceof Error ? caught.message : "Member directory is unavailable.";
+        setMemberDirectoryError(message);
+      })
+      .finally(() => { if (active) setMembersLoading(false); });
+    return () => { active = false; };
+  }, [session.accessToken, session.organizationId]);
+
 
   useEffect(() => {
     if (!selected) { setComments([]); return; }
@@ -148,9 +168,17 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
           <textarea aria-label="Review note" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Add a review comment…" rows={3} maxLength={4000}/>
           <button className="button button-primary add-note-button" type="button" onClick={() => void addComment()} disabled={saving || !draft.trim()}><Send size={14}/> Save comment</button>
           <div className="notes-heading">Assign to organization member</div>
-          <input aria-label="Assignee user ID" value={assigneeId} onChange={event => setAssigneeId(event.target.value)} placeholder="Active member UUID"/>
-          <button className="button button-secondary add-note-button" type="button" onClick={() => void assign()} disabled={saving || !assigneeId.trim()}>Save assignment</button>
-          <p className="settings-preview-note">Assignment requires the exact internal user UUID of an active member. The server validates membership; this POC does not yet provide a member directory.</p>
+          {membersLoading && <p className="settings-preview-note">Loading active organization members…</p>}
+          {memberDirectoryError && <p className="settings-preview-note" role="status">{memberDirectoryError}</p>}
+          {!membersLoading && !memberDirectoryError && members.length > 0 && <>
+            <select aria-label="Assign to member" value={assigneeId} onChange={event => setAssigneeId(event.target.value)}>
+              <option value="">Select an active member</option>
+              {members.map(member => <option key={member.user_id} value={member.user_id}>{member.label}</option>)}
+            </select>
+            <button className="button button-secondary add-note-button" type="button" onClick={() => void assign()} disabled={saving || !assigneeId}>Save assignment</button>
+          </>}
+          {!membersLoading && !memberDirectoryError && members.length === 0 && <p className="settings-preview-note">No active members are available for assignment.</p>}
+          <p className="settings-preview-note">The directory is restricted to organization owners/admins. Member names and email addresses are not present in the current account schema, so this picker uses verified role labels and shortened internal IDs. The server rechecks active membership when saving.</p>
         </div>}
       </div>
     </section>

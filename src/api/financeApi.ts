@@ -1,5 +1,21 @@
 export type ApiSession = { accessToken: string; organizationId: string };
 export type ApiClient = { id: string; display_name: string; status: "active" | "archived"; created_at: string };
+export type ApiOrganization = { id: string; name: string; role: "owner" | "admin" | "reviewer" | "preparer" | "viewer" };
+export type ApiOrganizationMember = { user_id: string; role: ApiOrganization["role"]; label: string };
+
+async function requestIdentity<T>(accessToken: string, path: string): Promise<T> {
+  const response = await fetch(path, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store"
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof payload?.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status}).`;
+    throw new FinanceApiError(detail, response.status);
+  }
+  return payload as T;
+}
+
 export type ApiImport = {
   id: string;
   client_id: string;
@@ -60,6 +76,12 @@ async function request<T>(session: ApiSession, path: string, init: RequestInit =
 }
 
 export const financeApi = {
+  listOrganizations: (accessToken: string) =>
+    requestIdentity<{ items: ApiOrganization[] }>(accessToken, "/api/v1/auth/organizations"),
+  listOrganizationMembers: (accessToken: string, organizationId: string) =>
+    requestIdentity<{ items: ApiOrganizationMember[] }>(
+      accessToken, `/api/v1/auth/organizations/${encodeURIComponent(organizationId)}/members`
+    ),
   listClients: (session: ApiSession) =>
     request<{ items: ApiClient[] }>(session, "/api/v1/clients?limit=100"),
   listImports: (session: ApiSession, clientId: string) =>

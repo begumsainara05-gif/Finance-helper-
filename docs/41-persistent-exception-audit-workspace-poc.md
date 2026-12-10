@@ -13,11 +13,11 @@
 - Loads the organization's append-only audit events for exception cases and refreshes the event list after writes.
 - Supports bounded 50-case pagination using the API's offset.
 - Sends bearer and organization headers through the shared API client; the server independently validates identity, active membership, permission and tenant RLS context for every request.
-- Exposes assignment using an internal user UUID; the backend validates that the target is an active member of the same organization.
+- Exposes assignment through an owner/admin-only active member picker. The backend validates the target's current active membership again when saving.
 
 ## Important constraints
 
-- The current POC has no organization member-directory endpoint. Assignment therefore requires the exact internal user UUID, not a display name. The backend remains authoritative and rejects non-members or inactive members. Do not guess or use provider subject IDs.
+- The current account schema stores internal user IDs and membership roles, but no member display names or email addresses. The owner/admin picker therefore shows role plus a shortened internal ID; it does not invent profile data or expose provider subjects. The backend rechecks active membership when saving.
 - Exception queue details are enriched by joining the exception's stored reconciliation result key to the persisted match result. Cases without a corresponding match detail remain visible with a fallback explanation.
 - Audit history is read-only in the frontend. It does not allow editing or deleting audit events.
 - The APIs remain disabled outside explicit `FINANCE_HELPER_ENV=development`; the schema is experimental and synthetic-only.
