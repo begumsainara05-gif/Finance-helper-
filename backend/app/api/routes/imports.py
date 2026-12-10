@@ -128,23 +128,24 @@ async def persist_csv_import(
     )
 
     if valid_rows:
-        await context.connection.executemany(
-            """
-            INSERT INTO finance_helper_poc.source_records
-                (organization_id, client_id, import_job_id, source_row_number, record_data)
-            VALUES (%s, %s, %s, %s, %s)
-            """,
-            [
-                (
-                    context.organization_id,
-                    str(client_id),
-                    job_id,
-                    row["source_row"],
-                    Jsonb(row),
-                )
-                for row in valid_rows
-            ],
-        )
+        async with context.connection.cursor() as bulk_cursor:
+            await bulk_cursor.executemany(
+                """
+                INSERT INTO finance_helper_poc.source_records
+                    (organization_id, client_id, import_job_id, source_row_number, record_data)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                [
+                    (
+                        context.organization_id,
+                        str(client_id),
+                        job_id,
+                        row["source_row"],
+                        Jsonb(row),
+                    )
+                    for row in valid_rows
+                ],
+            )
 
     final_status = "completed" if valid_rows else "failed"
     failure_code = None if valid_rows else "no_valid_records"
