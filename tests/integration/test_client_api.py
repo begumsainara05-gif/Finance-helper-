@@ -187,7 +187,7 @@ def test_viewer_can_read_but_cannot_create_or_archive_clients(database_url: str)
                 pool, identity=identity, organization_id=ORG_A,
                 required_permission="clients.read",
             ) as context:
-                listed = await list_clients(limit=50, offset=0, context=context)
+                listed = await list_clients(limit=50, offset=0, search=None, client_status=None, context=context)
                 assert isinstance(listed["items"], list)
 
             with pytest.raises(PermissionDeniedError):
