@@ -265,22 +265,22 @@ async def update_exception_status(
         """,
         (payload.status, str(case_id), payload.status),
     )
-    row = await cursor.fetchone()
-    if row is None:
-        cursor = await context.connection.execute(
-            "SELECT id::text, status FROM finance_helper_poc.exception_cases WHERE id = %s",
-            (str(case_id),),
+    changed = await cursor.fetchone()
+    if changed is not None:
+        await _audit(
+            context,
+            event_type="exception.status_changed",
+            entity_id=changed[0],
+            event_data={"status": changed[1]},
         )
-        row = await cursor.fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Exception case was not found.")
-    if row[1] == payload.status:
-        # Idempotent repeat: no duplicate audit event.
-        return {"id": row[0], "status": row[1]}
-    await _audit(
-        context,
-        event_type="exception.status_changed",
-        entity_id=row[0],
-        event_data={"status": row[1]},
+        return {"id": changed[0], "status": changed[1]}
+
+    cursor = await context.connection.execute(
+        "SELECT id::text, status FROM finance_helper_poc.exception_cases WHERE id = %s",
+        (str(case_id),),
     )
-    return {"id": row[0], "status": row[1]}
+    existing = await cursor.fetchone()
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Exception case was not found.")
+    # Idempotent repeat: no duplicate audit event.
+    return {"id": existing[0], "status": existing[1]}
