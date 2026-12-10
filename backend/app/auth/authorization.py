@@ -29,6 +29,7 @@ ALLOWED_PERMISSIONS = frozenset(
         "imports.manage",
         "exceptions.read",
         "exceptions.review",
+        "audit.read",
     }
 )
 
