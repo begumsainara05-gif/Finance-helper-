@@ -79,6 +79,28 @@ describe("authenticated Finance Helper API client", () => {
     }
   });
 
+  it("loads organization-wide reconciliation runs and paginated audit history", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ items: [] }))
+      .mockResolvedValueOnce(response({ items: [] }))
+      .mockResolvedValueOnce(response({ items: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await financeApi.listRuns(session);
+    await financeApi.listAuditEvents(session, { entityType: "reconciliation_run", limit: 50, offset: 0 });
+    await financeApi.listAuditEvents(session, { eventType: "reconciliation.completed", limit: 25, offset: 25 });
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/reconciliation/runs?limit=100");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/audit?entity_type=reconciliation_run&limit=50&offset=0");
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/audit?event_type=reconciliation.completed&limit=25&offset=25");
+    for (const [, init] of fetchMock.mock.calls) {
+      const headers = new Headers((init as RequestInit).headers);
+      expect(headers.get("Authorization")).toBe("Bearer synthetic-access-token");
+      expect(headers.get("X-Organization-ID")).toBe(session.organizationId);
+      expect((init as RequestInit).cache).toBe("no-store");
+    }
+  });
+
   it("uploads CSV bytes with a stable idempotency key and no JSON content type", async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({
       id: "c1000000-0000-4000-8000-000000000001",
