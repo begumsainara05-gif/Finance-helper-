@@ -93,10 +93,8 @@ describe("persistent exception workspace", () => {
       }
     }
   });
-});
 
-
-it("keeps the exception queue usable when audit history is denied", async () => {
+  it("keeps the exception queue usable when audit history is denied", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith("/api/v1/exceptions?")) return response({ items: [caseItem], limit: 50, offset: 0 });
@@ -107,5 +105,6 @@ it("keeps the exception queue usable when audit history is denied", async () => 
   }));
   render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
   expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
-  expect(await screen.findByRole("alert")).toHaveTextContent("Queue is available, but audit history could not load");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Queue is available, but audit history could not load");
+  });
 });
