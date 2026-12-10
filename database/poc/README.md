@@ -27,7 +27,7 @@ The CI PostgreSQL 16 job applies:
 7. `007_provider_identity_mapping.sql`
 8. `008_provider_identity_mapping_assertions.sql`
 9. `011_identity_resolver_role.sql`
-10. `012_identity_resolver_assertions.sql`
+10. `012_identity_resolver_assertions.sql`\n11. `013_durable_workflow_schema.sql`\n12. `014_durable_workflow_assertions.sql`
 
 All identities and records are synthetic.
 
@@ -58,7 +58,7 @@ The permission lookup is a `SECURITY INVOKER` SQL function. It reads only the ac
 
 This matrix is a provisional v0.1 access-control starting point, not a final product authorization specification. Before application integration, review every endpoint/action, including file access, exports, invitations, billing, audit logs and background jobs. Do not infer that the current FastAPI API is protected by this POC.
 
-## What this proves—and does not prove
+## Durable workflow schema experiment\n\nThe 013/014 pair adds synthetic-only tables and assertions for source-file metadata (not file bytes), import lifecycle metadata, run-scoped match results, exception comments, assignment history and append-only audit events. New tenant-owned tables use forced RLS and the existing role-permission catalog. Audit events are restricted to owner/admin reads and reject UPDATE/DELETE through a trigger. See `docs/35-durable-workflow-schema-poc.md` for exact scope and limitations. These tables are not connected to FastAPI routes and do not provide durable app workflows, private object storage, malware scanning, or production migrations.\n\n## What this proves—and does not prove
 
 The POC demonstrates PostgreSQL issuer-scoped identity constraints, exact identity resolver RLS, active-membership visibility, tenant visibility, membership revocation behavior and role-specific access to a small set of synthetic tables.
 
