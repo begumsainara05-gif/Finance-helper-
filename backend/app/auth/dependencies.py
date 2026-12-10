@@ -93,4 +93,7 @@ def require_authorized_tenant(
         else:
             await transaction.__aexit__(None, None, None)
 
+    # Expose the fixed server-side permission for route-inventory tests and
+    # security tooling. The request can never override this attribute.
+    setattr(dependency, "required_permission", required_permission)
     return dependency
