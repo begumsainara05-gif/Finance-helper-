@@ -118,10 +118,26 @@ export const financeApi = {
     ),
   getRun: (session: ApiSession, runId: string, offset = 0) =>
     request<ApiRun>(session, `/api/v1/reconciliation/runs/${encodeURIComponent(runId)}?limit=100&offset=${offset}`),
-  listRuns: (session: ApiSession, clientId: string) =>
-    request<{ items: { id: string; client_id: string; status: string; result_count: number; created_at: string; completed_at: string | null }[] }>(
-      session, `/api/v1/reconciliation/runs?client_id=${encodeURIComponent(clientId)}&limit=100`
-    ),
+  listRuns: (session: ApiSession, clientId?: string) => {
+    const query = new URLSearchParams();
+    if (clientId) query.set("client_id", clientId);
+    query.set("limit", "100");
+    return request<{ items: {
+      id: string; client_id: string; rules_version: string; status: string;
+      result_count: number; created_at: string; completed_at: string | null;
+    }[] }>(session, `/api/v1/reconciliation/runs?${query.toString()}`);
+  },
+  listAuditEvents: (session: ApiSession, options: { entityType?: "client" | "exception_case" | "import_job" | "reconciliation_run"; eventType?: string; limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (options.entityType) query.set("entity_type", options.entityType);
+    if (options.eventType) query.set("event_type", options.eventType);
+    query.set("limit", String(options.limit ?? 50));
+    query.set("offset", String(options.offset ?? 0));
+    return request<{ items: {
+      id: string; actor_user_id: string; event_type: string; entity_type: string;
+      entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
+    }[]; limit: number; offset: number }>(session, `/api/v1/audit?${query.toString()}`);
+  },
   listExceptions: (session: ApiSession, options: { clientId?: string; status?: string; limit?: number; offset?: number } = {}) => {
     const query = new URLSearchParams();
     if (options.clientId) query.set("client_id", options.clientId);
