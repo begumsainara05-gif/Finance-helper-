@@ -55,7 +55,7 @@ export function PersistentTeamWorkspace({ session, canView }: { session: ApiSess
       {!busy && !error && members.length === 0 && <p className="persistent-hint">No directory members were returned for this organization.</p>}
       {!busy && !error && members.length > 0 && <div className="team-grid">
         {members.map(member => <div className="team-member" key={member.user_id}>
-          <div className="team-avatar lavender">{member.label.slice(-6, -4) || "TM"}</div>
+          <div className="team-avatar lavender">{member.role.slice(0, 2).toUpperCase()}</div>
           <div><strong>{member.label}</strong><span>{member.role}</span></div>
           <span className="member-status">Verified directory</span>
         </div>)}
