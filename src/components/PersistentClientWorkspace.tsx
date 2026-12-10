@@ -31,7 +31,8 @@ export function PersistentClientWorkspace({ session, canManage }: {
   const [showCreate, setShowCreate] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [nameError, setNameError] = useState("");
-  const [refreshKey, setRefreshKey] = useState(0);\n  const [archiveCandidate, setArchiveCandidate] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [archiveCandidate, setArchiveCandidate] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -83,7 +84,8 @@ export function PersistentClientWorkspace({ session, canManage }: {
       const updated = await financeApi.archiveClient(session, client.id);
       setItems(current => current.filter(item => item.id !== updated.id));
       setTotalCount(current => Math.max(0, current - 1));
-      setArchiveCandidate(null);\n      setNotice(`“${updated.display_name}” archived. The change is recorded in the audit history.`);
+      setArchiveCandidate(null);
+      setNotice(`“${updated.display_name}” archived. The change is recorded in the audit history.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Client workspace could not be archived.");
     } finally { setSaving(false); }
@@ -112,10 +114,13 @@ export function PersistentClientWorkspace({ session, canManage }: {
       <p className="settings-preview-note">Only the client name is collected here. GSTIN and taxpayer details are not part of this development workflow.</p>
     </form>}
 
-    <div className="client-workspace-summary"><div><strong>{totalCount.toLocaleString("en-IN")}</strong><span>{status === "all" ? "matching client records" : `${status} client records`}</span></div><small>Page size {PAGE_SIZE} · server-filtered</small></div>\n\n    <div className="toolbar persistent-client-toolbar">
+    <div className="client-workspace-summary"><div><strong>{totalCount.toLocaleString("en-IN")}</strong><span>{status === "all" ? "matching client records" : `${status} client records`}</span></div><small>Page size {PAGE_SIZE} · server-filtered</small></div>
+
+    <div className="toolbar persistent-client-toolbar">
       <label className="search-box"><Search size={15}/><input aria-label="Search client workspaces" value={search} onChange={event => { setSearch(event.target.value); setOffset(0); }} placeholder="Search client names"/></label>
       <label className="filter-select-label"><span className="sr-only">Client status</span><select className="filter-select" aria-label="Filter client workspaces by status" value={status} onChange={event => { setStatus(event.target.value as typeof status); setOffset(0); }}><option value="active">Active</option><option value="archived">Archived</option><option value="all">All statuses</option></select></label>
-      <span className="demo-tag-inline">SAVED · TENANT-SCOPED</span>\n      {search && <button className="text-action" type="button" onClick={() => { setSearch(""); setOffset(0); }}>Clear search</button>}
+      <span className="demo-tag-inline">SAVED · TENANT-SCOPED</span>
+      {search && <button className="text-action" type="button" onClick={() => { setSearch(""); setOffset(0); }}>Clear search</button>}
     </div>
 
     {error && <div className="import-error client-error" role="alert"><AlertCircle size={16}/><span>{error}</span><button type="button" className="button button-secondary" onClick={() => setRefreshKey(value => value + 1)} disabled={loading}>Retry</button></div>}
