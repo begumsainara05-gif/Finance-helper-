@@ -69,7 +69,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   const detailRequest = useRef(0);
 
   useEffect(() => {
-    const generation = ++sessionGeneration.current;
+    sessionGeneration.current += 1;
     let active = true;
     setLoading(true);
     setError("");
