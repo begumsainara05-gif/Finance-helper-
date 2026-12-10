@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { financeApi, type ApiAuditEvent, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
 import { downloadCsvFile } from "../utils/downloadCsv";
 import { Activity, AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Download, FileSpreadsheet, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
@@ -65,8 +65,11 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   const [auditError, setAuditError] = useState("");
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const sessionGeneration = useRef(0);
+  const detailRequest = useRef(0);
 
   useEffect(() => {
+    sessionGeneration.current += 1;
     let active = true;
     setLoading(true);
     setError("");
@@ -77,6 +80,8 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     setEvents([]);
     setSelectedRun(null);
     setRunDetail(null);
+    setDetailLoading(false);
+    setExporting(false);
     void Promise.allSettled([
       financeApi.listClients(session, { limit: 100, offset: 0 }),
       financeApi.listRuns(session),
@@ -103,16 +108,18 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   }, [session.accessToken, session.organizationId, refreshKey]);
 
   useEffect(() => {
+    const requestId = ++detailRequest.current;
     let active = true;
-    if (!selectedRun) { setRunDetail(null); return; }
+    if (!selectedRun) { setRunDetail(null); setExporting(false); return; }
+    setExporting(false);
     setDetailLoading(true);
     setRunError("");
     setMatchOffset(0);
     financeApi.getRun(session, selectedRun.id, 0).then(detail => {
-      if (active) setRunDetail(detail);
+      if (active && requestId === detailRequest.current) setRunDetail(detail);
     }).catch(caught => {
-      if (active) setRunError(caught instanceof Error ? caught.message : "Could not load this run.");
-    }).finally(() => { if (active) setDetailLoading(false); });
+      if (active && requestId === detailRequest.current) setRunError(caught instanceof Error ? caught.message : "Could not load this run.");
+    }).finally(() => { if (active && requestId === detailRequest.current) setDetailLoading(false); });
     return () => { active = false; };
   }, [session.accessToken, session.organizationId, selectedRun?.id]);
 
@@ -123,15 +130,23 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
 
   const loadPage = async (nextOffset: number) => {
     if (!selectedRun || detailLoading) return;
+    const generation = sessionGeneration.current;
+    const requestId = ++detailRequest.current;
+    const runId = selectedRun.id;
     setDetailLoading(true);
     setRunError("");
     try {
-      const detail = await financeApi.getRun(session, selectedRun.id, nextOffset);
+      const detail = await financeApi.getRun(session, runId, nextOffset);
+      if (generation !== sessionGeneration.current || requestId !== detailRequest.current) return;
       setRunDetail(detail);
       setMatchOffset(nextOffset);
     } catch (caught) {
-      setRunError(caught instanceof Error ? caught.message : "Could not load this result page.");
-    } finally { setDetailLoading(false); }
+      if (generation === sessionGeneration.current && requestId === detailRequest.current) {
+        setRunError(caught instanceof Error ? caught.message : "Could not load this result page.");
+      }
+    } finally {
+      if (generation === sessionGeneration.current && requestId === detailRequest.current) setDetailLoading(false);
+    }
   };
 
   const handleExport = async () => {
@@ -140,6 +155,9 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
       setRunError("This run exceeds the supported export paging range. Export is limited to 10,000 classifications in this development POC.");
       return;
     }
+    const generation = sessionGeneration.current;
+    const requestId = detailRequest.current;
+    const runId = selectedRun.id;
     setExporting(true);
     setRunError("");
     try {
@@ -147,15 +165,21 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
       const pages: ApiRun[] = [];
       for (let index = 0; index < offsets.length; index += 5) {
         const batch = await Promise.all(offsets.slice(index, index + 5).map(offset =>
-          financeApi.getRun(session, selectedRun.id, offset)
+          financeApi.getRun(session, runId, offset)
         ));
+        if (generation !== sessionGeneration.current || requestId !== detailRequest.current) return;
         pages.push(...batch);
       }
+      if (generation !== sessionGeneration.current || requestId !== detailRequest.current) return;
       const complete = { ...(pages[0] || runDetail), matches: pages.flatMap(page => page.matches) };
       exportRun(complete, selectedRun, selectedClientName);
     } catch (caught) {
-      setRunError(caught instanceof Error ? caught.message : "Could not export the saved workpaper.");
-    } finally { setExporting(false); }
+      if (generation === sessionGeneration.current && requestId === detailRequest.current) {
+        setRunError(caught instanceof Error ? caught.message : "Could not export the saved workpaper.");
+      }
+    } finally {
+      if (generation === sessionGeneration.current && requestId === detailRequest.current) setExporting(false);
+    }
   };
 
   return <div className="workflow-page persistent-reports">
