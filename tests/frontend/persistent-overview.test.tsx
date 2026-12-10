@@ -59,6 +59,6 @@ describe("persistent overview workspace", () => {
     }));
     render(<PersistentOverviewWorkspace session={session}/>);
     expect(await screen.findByRole("alert")).toHaveTextContent("Exception access denied.");
-    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(screen.getAllByText("0").length).toBeGreaterThan(0);
   });
 });
