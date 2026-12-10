@@ -33,7 +33,7 @@ describe("persistent exception workspace", () => {
     const user = userEvent.setup();
     const calls: { url: string; method: string }[] = [];
     let currentStatus = "open";
-    let assignmentActive = false;
+    let assignmentStatus: "none" | "active" | "revoked" = "none";
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method || "GET";
@@ -42,14 +42,14 @@ describe("persistent exception workspace", () => {
         return response({ items: [{ user_id: "a8000000-0000-4000-8000-000000000001", role: "reviewer", label: "Reviewer · 000001" }] });
       }
       if (url === `/api/v1/exceptions/${caseId}/assign` && method === "POST") {
-        assignmentActive = true;
+        assignmentStatus = "active";
         return response({ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", assigned_by_user_id: "a6000000-0000-4000-8000-000000000001", status: "active", assigned_at: "2026-12-10T08:02:00Z", revoked_at: null }, 201);
       }
       if (url === `/api/v1/exceptions/${caseId}/assignments?limit=50&offset=0`) {
-        return response({ items: assignmentActive ? [{ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", assigned_by_user_id: "a6000000-0000-4000-8000-000000000001", status: "active", assigned_at: "2026-12-10T08:02:00Z", revoked_at: null }] : [], total_count: assignmentActive ? 1 : 0, limit: 50, offset: 0 });
+        return response({ items: assignmentStatus !== "none" ? [{ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", assigned_by_user_id: "a6000000-0000-4000-8000-000000000001", status: assignmentStatus, assigned_at: "2026-12-10T08:02:00Z", revoked_at: assignmentStatus === "revoked" ? "2026-12-10T08:03:00Z" : null }] : [], total_count: assignmentStatus !== "none" ? 1 : 0, limit: 50, offset: 0 });
       }
       if (url === `/api/v1/exceptions/${caseId}/assignments/a9000000-0000-4000-8000-000000000001/revoke` && method === "POST") {
-        assignmentActive = false;
+        assignmentStatus = "revoked";
         return response({ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", assigned_by_user_id: "a6000000-0000-4000-8000-000000000001", status: "revoked", assigned_at: "2026-12-10T08:02:00Z", revoked_at: "2026-12-10T08:03:00Z" });
       }
       if (url.startsWith("/api/v1/exceptions?")) {
