@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { PersistentTeamWorkspace } from "./components/PersistentTeamWorkspace";
 import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
 import { downloadCsvFile } from "./utils/downloadCsv";
 import { FinanceAuthControls, useFinanceAuth } from "./auth/FinanceAuthProvider";
@@ -94,9 +95,9 @@ function App() {
           <button className="icon-button close-nav" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button>
         </div>
 
-        <button className="workspace-switch" type="button" disabled title="Workspace switching requires authenticated organization access.">
-          <div className="workspace-avatar">AC</div>
-          <div className="workspace-copy"><strong>Atlas & Co.</strong><span>CA Practice</span></div>
+        <button className="workspace-switch" type="button" disabled title={activeOrganization ? "Change organization using the selector in the top bar." : "Connect an account and select an organization in the top bar."}>
+          <div className="workspace-avatar">{activeOrganization?.name.split(/\\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase() || "FH"}</div>
+          <div className="workspace-copy"><strong>{activeOrganization?.name || "No workspace selected"}</strong><span>{activeOrganization ? `${activeOrganization.role} · authenticated` : accessToken ? "Select an organization above" : "Demo workspace"}</span></div>
           <ChevronDown size={15} />
         </button>
 
@@ -164,9 +165,9 @@ function App() {
             <div className="settings-grid">
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><BriefcaseBusiness size={17}/></div><div><h3>Workspace details</h3><p>Current practice workspace</p></div></div>
-                <div className="settings-detail"><span>Workspace name</span><strong>Atlas &amp; Co.</strong></div>
-                <div className="settings-detail"><span>Workspace type</span><strong>CA Practice</strong></div>
-                <div className="settings-detail"><span>Environment</span><strong>Demonstration only</strong></div>
+                <div className="settings-detail"><span>Workspace name</span><strong>{activeOrganization?.name || "No organization selected"}</strong></div>
+                <div className="settings-detail"><span>Access role</span><strong>{activeOrganization?.role || "Not authenticated"}</strong></div>
+                <div className="settings-detail"><span>Environment</span><strong>{accessToken ? "Authenticated development POC" : "Demonstration only"}</strong></div>
               </section>
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><LayoutGrid size={17}/></div><div><h3>Display preferences</h3><p>Adjust how the workspace looks</p></div></div>
@@ -181,8 +182,8 @@ function App() {
               </section>
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><ShieldCheck size={17}/></div><div><h3>Security &amp; access</h3><p>Production safeguards are not enabled yet</p></div></div>
-                <div className="security-state"><span className="security-state-dot"/><div><strong>Demo mode</strong><small>Authentication and role-based access are not implemented.</small></div></div>
-                <div className="security-state"><span className="security-state-dot"/><div><strong>No customer data storage</strong><small>This prototype uses synthetic sample records only.</small></div></div>
+                <div className="security-state"><span className="security-state-dot"/><div><strong>{accessToken ? "OIDC session active" : "Demo mode"}</strong><small>{accessToken ? "Protected API operations verify identity, organization membership and permissions." : "Connect an account to access protected organization workspaces."}</small></div></div>
+                <div className="security-state"><span className="security-state-dot"/><div><strong>Development data boundary</strong><small>Use synthetic records only. Production identity operations, deployment controls and independent security review remain pending.</small></div></div>
               </section>
             </div>
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
