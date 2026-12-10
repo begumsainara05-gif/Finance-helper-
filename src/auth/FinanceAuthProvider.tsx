@@ -74,6 +74,8 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handleInvalidSession = () => {
+      sessionStorage.removeItem(STATE_KEY);
+      sessionStorage.removeItem(VERIFIER_KEY);
       setAccessToken(null);
       setOrganizationId("");
       setOrganizations([]);
@@ -173,12 +175,16 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
       url.search = authorizationParams.toString();
       window.location.assign(url.toString());
     } catch (caught) {
+      sessionStorage.removeItem(STATE_KEY);
+      sessionStorage.removeItem(VERIFIER_KEY);
       setError(caught instanceof Error ? caught.message : "Could not start sign-in.");
       setBusy(false);
     }
   };
 
   const signOut = () => {
+    sessionStorage.removeItem(STATE_KEY);
+    sessionStorage.removeItem(VERIFIER_KEY);
     setAccessToken(null);
     setOrganizationId("");
     setOrganizations([]);

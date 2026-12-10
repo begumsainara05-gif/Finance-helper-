@@ -19,3 +19,8 @@ Synthetic browser tests cover provider cancellation/error, mismatched state, mis
 ## Remaining production review
 
 The identity provider, redirect allowlists, provider-specific logout/revocation, key rotation and monitoring, token lifetime, account recovery and independent OAuth threat-model review remain release blockers. These tests are not a penetration test or production approval.
+
+
+## Related cleanup follow-up
+
+See [Browser Authentication Temporary-State Cleanup](52-browser-auth-temporary-state-cleanup.md) for cleanup on session invalidation, sign-out and failed sign-in initiation.
