@@ -107,4 +107,47 @@ describe("persistent exception workspace", () => {
   expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent("Queue is available, but audit history could not load");
   });
+  it("does not display a comment response from a previous organization after switching tenants", async () => {
+    const user = userEvent.setup();
+    const oldCaseId = "a2000000-0000-4000-8000-000000000011";
+    const newCaseId = "a2000000-0000-4000-8000-000000000022";
+    const oldCase = { ...caseItem, id: oldCaseId, difference_summary: { ...caseItem.difference_summary, match_key: { ...caseItem.difference_summary.match_key, invoice_number: "OLD-TENANT-CASE" } } };
+    const newCase = { ...caseItem, id: newCaseId, difference_summary: { ...caseItem.difference_summary, match_key: { ...caseItem.difference_summary.match_key, invoice_number: "NEW-TENANT-CASE" } } };
+    let resolveOldComment: ((value: ReturnType<typeof response>) => void) | undefined;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const token = new Headers(init?.headers).get("Authorization");
+      if (url.startsWith("/api/v1/exceptions?")) {
+        return Promise.resolve(response({ items: [token === "Bearer synthetic-token" ? oldCase : newCase], limit: 50, offset: 0 }));
+      }
+      if (url.startsWith("/api/v1/auth/organizations/")) return Promise.resolve(response({ detail: "Member directory restricted." }, 403));
+      if (url.startsWith("/api/v1/audit-events?")) return Promise.resolve(response({ items: [] }));
+      if (url.endsWith("/comments") && (init?.method || "GET") === "GET") return Promise.resolve(response({ items: [] }));
+      if (url === `/api/v1/exceptions/${oldCaseId}/comments` && init?.method === "POST") {
+        return new Promise(resolve => { resolveOldComment = resolve; });
+      }
+      return Promise.resolve(response({ detail: "Unexpected request." }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { rerender } = render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()}/>);
+    expect(await screen.findByRole("heading", { name: "OLD-TENANT-CASE" })).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Review note" }), "OLD TENANT COMMENT");
+    await user.click(screen.getByRole("button", { name: "Save comment" }));
+    await waitFor(() => expect(resolveOldComment).toBeDefined());
+
+    const nextSession = { ...session, accessToken: "synthetic-next-tenant-token", organizationId: "b1000000-0000-4000-8000-000000000001" };
+    rerender(<PersistentExceptionWorkspace session={nextSession} search="" onSearch={vi.fn()}/>);
+    expect(await screen.findByRole("heading", { name: "NEW-TENANT-CASE" })).toBeInTheDocument();
+
+    resolveOldComment?.(response({
+      id: "a5000000-0000-4000-8000-000000000011",
+      author_user_id: "a6000000-0000-4000-8000-000000000011",
+      body: "OLD TENANT COMMENT",
+      created_at: "2026-12-10T08:01:00Z"
+    }, 201));
+    await waitFor(() => expect(screen.queryByText("OLD TENANT COMMENT")).toBeNull());
+    expect(screen.getByRole("heading", { name: "NEW-TENANT-CASE" })).toBeInTheDocument();
+  });
+
 });
