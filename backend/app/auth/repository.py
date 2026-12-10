@@ -163,35 +163,3 @@ async def list_active_organization_members(
                 (org_id,),
             )
             return [OrganizationMember(user_id=row[0], role=row[1]) for row in await cursor.fetchall()]
-
-
-async def list_active_organization_members(
-    pool: AsyncConnectionPool,
-    *,
-    internal_user_id: str,
-    organization_id: str,
-) -> list[OrganizationMember]:
-    """List active member IDs/roles only when caller is owner/admin in that org."""
-    user_id = _canonical_user_id(internal_user_id)
-    org_id = _canonical_user_id(organization_id)
-    async with pool.connection() as connection:
-        async with connection.transaction():
-            await connection.execute("SET LOCAL ROLE finance_helper_identity_resolver")
-            await connection.execute(
-                "SELECT set_config('app.current_user_id', %s, true), "
-                "set_config('app.current_organization_id', %s, true)",
-                (user_id, org_id),
-            )
-            cursor = await connection.execute(
-                """
-                SELECT user_id::text, role
-                FROM finance_helper_poc.memberships
-                WHERE organization_id = %s AND status = 'active'
-                ORDER BY role, user_id
-                """,
-                (org_id,),
-            )
-            return [
-                OrganizationMember(user_id=row[0], role=row[1])
-                for row in await cursor.fetchall()
-            ]
