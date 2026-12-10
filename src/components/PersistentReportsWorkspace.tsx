@@ -48,7 +48,7 @@ function exportRun(run: ApiRun, summary: RunSummary, clientName: string) {
     })
   ];
   const csv = rows.map(row => row.map(safeCsv).join(",")).join("\r\n");
-  downloadCsvFile(["\uFEFF", csv], `finance-helper-run-\${summary.id.slice(0, 8)}.csv`);
+  downloadCsvFile(["\uFEFF", csv], `finance-helper-run-${summary.id.slice(0, 8)}.csv`);
 }
 
 export function PersistentReportsWorkspace({ session }: { session: ApiSession }) {
