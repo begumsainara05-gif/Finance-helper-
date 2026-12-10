@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { financeApi, type ApiOrganization } from "../api/financeApi";
+import { financeApi, FINANCE_SESSION_INVALID_EVENT, type ApiOrganization } from "../api/financeApi";
 
 export type FinanceSession = {
   accessToken: string;
@@ -71,6 +71,17 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const callbackStarted = useRef(false);
   const configured = Boolean(ISSUER && CLIENT_ID);
+
+  useEffect(() => {
+    const handleInvalidSession = () => {
+      setAccessToken(null);
+      setOrganizationId("");
+      setOrganizations([]);
+      setError("Your session expired or is no longer valid. Please sign in again.");
+    };
+    window.addEventListener(FINANCE_SESSION_INVALID_EVENT, handleInvalidSession);
+    return () => window.removeEventListener(FINANCE_SESSION_INVALID_EVENT, handleInvalidSession);
+  }, []);
 
   useEffect(() => {
     if (callbackStarted.current) return;
