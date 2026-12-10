@@ -1,20 +1,32 @@
-"""HTTP integration tests for the development-only tenant client API.
+"""Database integration tests for the development-only tenant client API.
 
-Only fabricated identities and workspace names are used. The tests run against
-the disposable PostgreSQL service configured by the CI workflow.
+These tests invoke the route operations with real authorized PostgreSQL
+transactions. The FastAPI dependency and HTTP mapping are covered separately.
+Only fabricated identities and workspace names are used.
 """
 from __future__ import annotations
 
+import asyncio
 import os
-from contextlib import contextmanager
+from uuid import UUID
 
 import psycopg
 import pytest
-from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
-from backend.app.auth.identity import require_verified_identity
+from backend.app.auth.authorization import (
+    ActiveMembershipRequiredError,
+    PermissionDeniedError,
+    authorized_tenant_transaction,
+)
 from backend.app.auth.models import VerifiedIdentity
-from backend.app.main import app
+from backend.app.db.postgres import PostgresSettings, open_postgres_pool
+from backend.app.api.routes.clients import (
+    ClientCreate,
+    archive_client,
+    create_client,
+    list_clients,
+)
 
 ISSUER = "https://client-api.example.test/"
 ORG_A = "61000000-0000-4000-8000-000000000001"
@@ -88,53 +100,50 @@ def seed_client_api_identities(database_url: str) -> None:
             )
 
 
-@contextmanager
-def api_client(database_url: str, subject: str):
-    """Use real tenant DB authorization while isolating JWT cryptography in this suite."""
-    from backend.app import main
-
-    os.environ["FINANCE_HELPER_DATABASE_URL"] = database_url
-    identity = VerifiedIdentity(subject=subject, issuer=ISSUER)
-    app.dependency_overrides[require_verified_identity] = lambda: identity
-    try:
-        with TestClient(main.app) as client:
-            yield client
-    finally:
-        app.dependency_overrides.pop(require_verified_identity, None)
+async def open_test_pool(database_url: str):
+    return await open_postgres_pool(
+        PostgresSettings(conninfo=database_url, min_size=1, max_size=3, timeout=5.0)
+    )
 
 
 def test_owner_can_create_list_and_archive_client_with_atomic_audit(database_url: str) -> None:
-    with api_client(database_url, "client-api-owner-a") as client:
-        headers = {"X-Organization-ID": ORG_A}
-        created = client.post(
-            "/api/v1/clients",
-            headers=headers,
-            json={"display_name": "  North    Branch  "},
-        )
-        assert created.status_code == 201
-        record = created.json()
-        assert record["display_name"] == "North Branch"
-        assert record["status"] == "active"
+    async def scenario() -> str:
+        pool = await open_test_pool(database_url)
+        try:
+            identity = VerifiedIdentity("client-api-owner-a", ISSUER)
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.manage",
+            ) as context:
+                record = await create_client(ClientCreate(display_name="  North    Branch  "), context)
+            assert record["display_name"] == "North Branch"
+            assert record["status"] == "active"
 
-        listed = client.get("/api/v1/clients", headers=headers)
-        assert listed.status_code == 200
-        assert [item["id"] for item in listed.json()["items"]] == [record["id"]]
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                listed = await list_clients(limit=50, offset=0, context=context)
+            assert [item["id"] for item in listed["items"]] == [record["id"]]
 
-        archived = client.post(
-            f"/api/v1/clients/{record['id']}/archive",
-            headers=headers,
-        )
-        assert archived.status_code == 200
-        assert archived.json()["status"] == "archived"
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.manage",
+            ) as context:
+                archived = await archive_client(UUID(record["id"]), context)
+            assert archived["status"] == "archived"
 
-        # Archiving an already archived client is safe and does not duplicate audit events.
-        archived_again = client.post(
-            f"/api/v1/clients/{record['id']}/archive",
-            headers=headers,
-        )
-        assert archived_again.status_code == 200
-        assert archived_again.json()["status"] == "archived"
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.manage",
+            ) as context:
+                archived_again = await archive_client(UUID(record["id"]), context)
+            assert archived_again["status"] == "archived"
+            return record["id"]
+        finally:
+            await pool.close()
 
+    client_id = asyncio.run(scenario())
     with psycopg.connect(database_url) as connection:
         events = connection.execute(
             """
@@ -143,48 +152,58 @@ def test_owner_can_create_list_and_archive_client_with_atomic_audit(database_url
             WHERE organization_id = %s AND entity_id = %s
             ORDER BY occurred_at, event_type
             """,
-            (ORG_A, record["id"]),
+            (ORG_A, client_id),
         ).fetchall()
     assert sorted(event[0] for event in events) == ["client.archived", "client.created"]
 
 
 def test_viewer_can_read_but_cannot_create_or_archive_clients(database_url: str) -> None:
-    with api_client(database_url, "client-api-viewer-a") as client:
-        headers = {"X-Organization-ID": ORG_A}
-        listed = client.get("/api/v1/clients", headers=headers)
-        assert listed.status_code == 200
+    async def scenario() -> None:
+        pool = await open_test_pool(database_url)
+        try:
+            identity = VerifiedIdentity("client-api-viewer-a", ISSUER)
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                listed = await list_clients(limit=50, offset=0, context=context)
+                assert isinstance(listed["items"], list)
 
-        created = client.post(
-            "/api/v1/clients",
-            headers=headers,
-            json={"display_name": "Viewer Must Not Create"},
-        )
-        assert created.status_code == 403
+            with pytest.raises(PermissionDeniedError):
+                async with authorized_tenant_transaction(
+                    pool, identity=identity, organization_id=ORG_A,
+                    required_permission="clients.manage",
+                ) as context:
+                    await create_client(ClientCreate(display_name="Viewer Must Not Create"), context)
+        finally:
+            await pool.close()
 
-        denied_archive = client.post(
-            f"/api/v1/clients/{CLIENT_B}/archive",
-            headers=headers,
-        )
-        assert denied_archive.status_code == 403
+    asyncio.run(scenario())
 
 
 def test_user_cannot_select_another_organization_without_membership(database_url: str) -> None:
-    with api_client(database_url, "client-api-owner-a") as client:
-        response = client.get(
-            "/api/v1/clients",
-            headers={"X-Organization-ID": ORG_B},
-        )
-    assert response.status_code == 403
+    async def scenario() -> None:
+        pool = await open_test_pool(database_url)
+        try:
+            with pytest.raises(ActiveMembershipRequiredError):
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=VerifiedIdentity("client-api-owner-a", ISSUER),
+                    organization_id=ORG_B,
+                    required_permission="clients.read",
+                ):
+                    pass
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
 
 
-def test_client_input_rejects_blank_and_extra_fields(database_url: str) -> None:
-    with api_client(database_url, "client-api-owner-a") as client:
-        headers = {"X-Organization-ID": ORG_A}
-        blank = client.post("/api/v1/clients", headers=headers, json={"display_name": "   "})
-        extra = client.post(
-            "/api/v1/clients",
-            headers=headers,
-            json={"display_name": "Valid", "organization_id": ORG_B},
-        )
-    assert blank.status_code == 422
-    assert extra.status_code == 422
+def test_client_input_rejects_blank_and_extra_fields() -> None:
+    with pytest.raises(ValidationError):
+        ClientCreate(display_name="   ")
+    with pytest.raises(ValidationError):
+        ClientCreate.model_validate({
+            "display_name": "Valid",
+            "organization_id": ORG_B,
+        })
