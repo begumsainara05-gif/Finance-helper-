@@ -59,7 +59,7 @@ export function PersistentClientWorkspace({ session, canManage }: {
 
   const create = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const normalized = draftName.trim().replace(/\\s+/g, " ");
+    const normalized = draftName.trim().replace(/\s+/g, " ");
     if (!normalized) { setNameError("Enter a client name."); return; }
     if (normalized.length > 200) { setNameError("Client names must be 200 characters or fewer."); return; }
     setSaving(true); setError(""); setNotice(""); setNameError("");
