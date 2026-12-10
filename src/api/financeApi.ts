@@ -4,7 +4,7 @@ export type ApiOrganization = { id: string; name: string; role: "owner" | "admin
 export type ApiOrganizationMember = { user_id: string; role: ApiOrganization["role"]; label: string };
 export type ApiAuditEvent = {
   id: string; actor_user_id: string; event_type: string; entity_type: string;
-  entity_id: string | null; event_data: Record<string, unknown>; occurred_at: string;
+  entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
 };
 
 async function requestIdentity<T>(accessToken: string, path: string): Promise<T> {
@@ -170,7 +170,7 @@ export const financeApi = {
     query.set("offset", String(options.offset ?? 0));
     return request<{ items: {
       id: string; actor_user_id: string; event_type: string; entity_type: string;
-      entity_id: string | null; event_data: Record<string, unknown>; occurred_at: string;
+      entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
     }[]; limit: number; offset: number }>(session, `/api/v1/audit-events?${query.toString()}`);
   }
 };
