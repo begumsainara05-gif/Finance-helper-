@@ -6,8 +6,6 @@ exercise dependency cleanup semantics without opening a database connection.
 from __future__ import annotations
 
 import asyncio
-from types import SimpleNamespace
-
 import pytest
 from fastapi import FastAPI
 from psycopg_pool import AsyncConnectionPool
