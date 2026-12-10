@@ -47,6 +47,7 @@ export function PersistentClientWorkspace({ session, canManage }: {
     setTotalCount(0);
     setOffset(0);
     setArchiveCandidate(null);
+    return () => { sessionGeneration.current += 1; };
   }, [session.accessToken, session.organizationId]);
 
   useEffect(() => {
