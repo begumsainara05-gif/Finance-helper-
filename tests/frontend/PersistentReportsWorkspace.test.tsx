@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { PersistentReportsWorkspace } from "../../src/components/PersistentReportsWorkspace";
 import { financeApi } from "../../src/api/financeApi";
 
