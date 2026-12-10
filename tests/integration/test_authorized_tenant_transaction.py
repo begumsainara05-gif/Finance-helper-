@@ -11,6 +11,7 @@ from starlette.requests import Request
 
 from backend.app.auth.dependencies import require_authorized_tenant
 from backend.app.auth.authorization import (
+    ALLOWED_PERMISSIONS,
     ActiveMembershipRequiredError,
     IdentityNotMappedError,
     PermissionDeniedError,
@@ -25,6 +26,8 @@ ORG_B = "51000000-0000-4000-8000-000000000002"
 USER_A = "52000000-0000-4000-8000-000000000001"
 USER_B = "52000000-0000-4000-8000-000000000002"
 USER_REVOKED = "52000000-0000-4000-8000-000000000003"
+USER_ADMIN = "52000000-0000-4000-8000-000000000004"
+USER_PREPARER = "52000000-0000-4000-8000-000000000005"
 CLIENT_A = "53000000-0000-4000-8000-000000000001"
 CLIENT_B = "53000000-0000-4000-8000-000000000002"
 
@@ -53,10 +56,10 @@ def seed_authorization_fixtures(database_url: str) -> None:
             connection.execute(
                 """
                 INSERT INTO finance_helper_poc.users (id)
-                VALUES (%s), (%s), (%s)
+                VALUES (%s), (%s), (%s), (%s), (%s)
                 ON CONFLICT (id) DO NOTHING
                 """,
-                (USER_A, USER_B, USER_REVOKED),
+                (USER_A, USER_B, USER_REVOKED, USER_ADMIN, USER_PREPARER),
             )
             connection.execute(
                 """
@@ -66,11 +69,13 @@ def seed_authorization_fixtures(database_url: str) -> None:
                     (%s, %s, 'owner', 'active'),
                     (%s, %s, 'reviewer', 'active'),
                     (%s, %s, 'viewer', 'active'),
-                    (%s, %s, 'admin', 'revoked')
+                    (%s, %s, 'admin', 'revoked'),
+                    (%s, %s, 'admin', 'active'),
+                    (%s, %s, 'preparer', 'active')
                 ON CONFLICT (organization_id, user_id)
                 DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status
                 """,
-                (ORG_A, USER_A, ORG_B, USER_A, ORG_B, USER_B, ORG_A, USER_REVOKED),
+                (ORG_A, USER_A, ORG_B, USER_A, ORG_B, USER_B, ORG_A, USER_REVOKED, ORG_B, USER_ADMIN, ORG_B, USER_PREPARER),
             )
             connection.execute(
                 """
@@ -86,11 +91,13 @@ def seed_authorization_fixtures(database_url: str) -> None:
                 INSERT INTO finance_helper_poc.external_identities (user_id, issuer, subject)
                 VALUES (%s, %s, 'atomic-user-a'),
                        (%s, %s, 'atomic-user-b'),
-                       (%s, %s, 'atomic-revoked-user')
+                       (%s, %s, 'atomic-revoked-user'),
+                       (%s, %s, 'atomic-admin'),
+                       (%s, %s, 'atomic-preparer')
                 ON CONFLICT (issuer, subject)
                 DO UPDATE SET user_id = EXCLUDED.user_id
                 """,
-                (USER_A, ISSUER, USER_B, ISSUER, USER_REVOKED, ISSUER),
+                (USER_A, ISSUER, USER_B, ISSUER, USER_REVOKED, ISSUER, USER_ADMIN, ISSUER, USER_PREPARER, ISSUER),
             )
 
 
@@ -154,6 +161,68 @@ def test_reviewer_can_review_but_cannot_create_imports(database_url: str) -> Non
                     required_permission="imports.create",
                 ):
                     pass
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_complete_role_permission_matrix_matches_server_authorization(database_url: str) -> None:
+    role_cases = (
+        (
+            "owner",
+            "atomic-user-a",
+            ORG_A,
+            set(ALLOWED_PERMISSIONS),
+        ),
+        (
+            "admin",
+            "atomic-admin",
+            ORG_B,
+            set(ALLOWED_PERMISSIONS),
+        ),
+        (
+            "reviewer",
+            "atomic-user-a",
+            ORG_B,
+            {"clients.read", "reconciliation.read", "exceptions.read", "exceptions.review"},
+        ),
+        (
+            "preparer",
+            "atomic-preparer",
+            ORG_B,
+            {"clients.read", "reconciliation.read", "reconciliation.run", "imports.create", "imports.manage"},
+        ),
+        (
+            "viewer",
+            "atomic-user-b",
+            ORG_B,
+            {"clients.read", "reconciliation.read", "exceptions.read"},
+        ),
+    )
+
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            for expected_role, subject, organization_id, allowed in role_cases:
+                for permission in sorted(ALLOWED_PERMISSIONS):
+                    if permission in allowed:
+                        async with authorized_tenant_transaction(
+                            pool,
+                            identity=VerifiedIdentity(subject, ISSUER),
+                            organization_id=organization_id,
+                            required_permission=permission,
+                        ) as context:
+                            assert context.role == expected_role
+                    else:
+                        with pytest.raises(PermissionDeniedError):
+                            async with authorized_tenant_transaction(
+                                pool,
+                                identity=VerifiedIdentity(subject, ISSUER),
+                                organization_id=organization_id,
+                                required_permission=permission,
+                            ):
+                                pass
         finally:
             await pool.close()
 
