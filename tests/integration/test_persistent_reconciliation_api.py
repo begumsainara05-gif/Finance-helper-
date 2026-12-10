@@ -147,10 +147,15 @@ def test_reconciliation_persists_results_exceptions_and_idempotent_replay(databa
 
                 with pytest.raises(HTTPException) as conflict:
                     await create_persistent_reconciliation_run(
-                        payload, idempotency_key="persistent-run-once-different", context=context
+                        ReconciliationRunCreate(
+                            client_id=UUID("b3000000-0000-4000-8000-000000000099"),
+                            gstr2b_import_job_id=UUID(gstr["id"]),
+                            purchase_register_import_job_id=UUID(purchase["id"]),
+                        ),
+                        idempotency_key="persistent-run-once",
+                        context=context,
                     )
-                # A different idempotency key is a distinct valid run.
-                assert conflict.value.status_code == 404 or conflict.value.status_code == 409
+                assert conflict.value.status_code == 409
         finally:
             await pool.close()
 
