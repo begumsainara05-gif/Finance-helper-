@@ -154,7 +154,7 @@ function FilePicker({label,description,file,onChange,preview,disabled}:{label:st
 async function fileIdempotencyKey(file: File, clientId: string, sourceType: SourceType): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
   const hex = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
-  return `fh-${sourceType}-${clientId.slice(0, 8)}-${hex}`;
+  return `fh-${sourceType}-${clientId}-${hex}`;
 }
 
 function mapPersistedRun(
@@ -233,6 +233,8 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
       setSelectedClientId("");
       setPersistedImports([]);
       setPersistedRuns([]);
+      setPersistentError("");
+      setPersistentSuccess("");
       return;
     }
     financeApi.listClients(session).then(payload => {
@@ -324,6 +326,9 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
     setPersistentError("");
     setPersistentSuccess("");
     try {
+      if (gstrFile.size > MAX_FILE_BYTES || purchaseFile.size > MAX_FILE_BYTES) {
+        throw new Error("Each CSV file must be 4 MiB or smaller.");
+      }
       const [gstrKey, purchaseKey] = await Promise.all([
         fileIdempotencyKey(gstrFile, selectedClientId, "gstr2b"),
         fileIdempotencyKey(purchaseFile, selectedClientId, "purchase_register")
@@ -398,6 +403,9 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
     setResultPage(0);
     onResult(null);
     setError("");
+    setPersistentError("");
+    setPersistentSuccess("");
+    setResultSource("preview");
   };
 
   return <div className="import-workspace">
@@ -429,8 +437,8 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         </div>
       </section>}
       <div className="import-file-grid">
-        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");}} preview={gstrPreview} disabled={busy}/>
-        <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");}} preview={purchasePreview} disabled={busy}/>
+        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} preview={gstrPreview} disabled={busy}/>
+        <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} preview={purchasePreview} disabled={busy}/>
       </div>
       <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || busy}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={busy}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
       {error && <div className="import-error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
