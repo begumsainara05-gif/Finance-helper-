@@ -1,15 +1,21 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FinanceAuthControls, FinanceAuthProvider } from "../../src/auth/FinanceAuthProvider";
+import { FinanceAuthControls, FinanceAuthProvider, useFinanceAuth } from "../../src/auth/FinanceAuthProvider";
 import { FINANCE_SESSION_INVALID_EVENT } from "../../src/api/financeApi";
 
 const STATE_KEY = "finance-helper.oauth.state";
 const VERIFIER_KEY = "finance-helper.oauth.verifier";
 
+function SessionHarness() {
+  const { signOut } = useFinanceAuth();
+  return <button type="button" onClick={signOut}>Test sign out</button>;
+}
+
 function renderAuth() {
   return render(
     <FinanceAuthProvider>
       <FinanceAuthControls />
+      <SessionHarness />
     </FinanceAuthProvider>
   );
 }
@@ -37,6 +43,32 @@ describe("Finance Helper browser session and OIDC callback handling", () => {
       "Your session expired or is no longer valid. Please sign in again."
     );
     expect(screen.getByRole("button", { name: "Sign-in not configured" })).toBeTruthy();
+  });
+
+  it("clears temporary PKCE material when an authenticated session is invalidated", () => {
+    sessionStorage.setItem(STATE_KEY, "synthetic-state");
+    sessionStorage.setItem(VERIFIER_KEY, "synthetic-verifier");
+    renderAuth();
+
+    act(() => {
+      window.dispatchEvent(new Event(FINANCE_SESSION_INVALID_EVENT));
+    });
+
+    expect(sessionStorage.getItem(STATE_KEY)).toBeNull();
+    expect(sessionStorage.getItem(VERIFIER_KEY)).toBeNull();
+  });
+
+  it("clears temporary PKCE material when the user signs out", () => {
+    sessionStorage.setItem(STATE_KEY, "synthetic-state");
+    sessionStorage.setItem(VERIFIER_KEY, "synthetic-verifier");
+    renderAuth();
+
+    act(() => {
+      screen.getByRole("button", { name: "Test sign out" }).click();
+    });
+
+    expect(sessionStorage.getItem(STATE_KEY)).toBeNull();
+    expect(sessionStorage.getItem(VERIFIER_KEY)).toBeNull();
   });
 
   it("clears temporary PKCE material when the identity provider returns an OAuth error", () => {
