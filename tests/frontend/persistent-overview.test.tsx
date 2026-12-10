@@ -37,11 +37,14 @@ describe("persistent overview workspace", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const onNavigate = vi.fn();\n    render(<PersistentOverviewWorkspace session={session} onNavigate={onNavigate}/>);
+    const onNavigate = vi.fn();
+    render(<PersistentOverviewWorkspace session={session} onNavigate={onNavigate}/>);
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect((await screen.findAllByText("Synthetic Practice Client")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getAllByText("1").length).toBeGreaterThan(0);\n    fireEvent.click(screen.getByRole("button", { name: /Manage clients/ }));\n    expect(onNavigate).toHaveBeenCalledWith("Clients");
+    expect(screen.getAllByText("1").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Manage clients/ }));
+    expect(onNavigate).toHaveBeenCalledWith("Clients");
     for (const call of fetchMock.mock.calls) {
       const headers = new Headers((call[1] as RequestInit | undefined)?.headers);
       expect(headers.get("Authorization")).toBe("Bearer synthetic-overview-token");
