@@ -14,9 +14,9 @@ The browser uses provider-neutral Authorization Code + PKCE. Configure these Vit
 - `VITE_FINANCE_HELPER_OIDC_AUDIENCE`: optional API audience requested from providers that support an `audience` authorization parameter.
 - `VITE_FINANCE_HELPER_OIDC_REDIRECT_URI`: exact registered redirect URI; defaults to the app origin.
 
-The OIDC provider must allow the application origin for authorization-code token exchange (CORS) and register the exact redirect URI. Configure the backend with the matching `FINANCE_HELPER_AUTH_ISSUER`, `FINANCE_HELPER_AUTH_AUDIENCE` and `FINANCE_HELPER_AUTH_JWKS_URL`. The access token is held in React memory only and is not written to localStorage or sessionStorage. Session refresh requires signing in again. Only the short-lived PKCE verifier and OAuth state are stored in sessionStorage for the redirect round trip and removed before token exchange.
+The OIDC provider must allow the application origin for authorization-code token exchange (CORS) and register the exact redirect URI. Configure the backend with the matching `FINANCE_HELPER_AUTH_ISSUER`, `FINANCE_HELPER_AUTH_AUDIENCE` and `FINANCE_HELPER_AUTH_JWKS_URL`. The access token is held in React memory only and is not written to localStorage or sessionStorage. The app's Sign out control clears only the local in-memory session; it does not terminate the identity-provider session. Session refresh requires signing in again. Only the short-lived PKCE verifier and OAuth state are stored in sessionStorage for the redirect round trip and removed before token exchange.
 
-The app verifies the returned access token through `GET /api/v1/auth/session` before marking the session connected. The backend remains the authority for user mapping, organization membership and role permissions.
+The app verifies the returned access token through `GET /api/v1/auth/session` before marking the session connected. The development workspace currently requires the operator to supply an organization UUID; a user-friendly organization discovery endpoint is not implemented yet. The backend remains the authority for user mapping, organization membership and role permissions.
 
 ## Organization and client selection
 
