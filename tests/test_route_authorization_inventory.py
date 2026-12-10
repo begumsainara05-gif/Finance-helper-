@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from fastapi.routing import APIRoute
-
 from backend.app.auth.identity import require_verified_identity
 from backend.app.main import app
 
@@ -40,24 +38,26 @@ INTENTIONALLY_PUBLIC_DEVELOPMENT_ROUTES = {
 }
 
 
-def _api_routes() -> dict[tuple[str, str], APIRoute]:
-    result: dict[tuple[str, str], APIRoute] = {}
+def _api_routes() -> dict[tuple[str, str], object]:
+    result: dict[tuple[str, str], object] = {}
     for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/v1"):
+        path = getattr(route, "path", None)
+        methods = getattr(route, "methods", None)
+        if not isinstance(path, str) or not path.startswith("/api/v1") or not hasattr(route, "dependant"):
             continue
-        for method in route.methods or set():
+        for method in methods or set():
             if method in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
                 result[(route.path, method)] = route
     return result
 
 
-def _dependency_calls(route: APIRoute) -> Iterator[object]:
+def _dependency_calls(route: object) -> Iterator[object]:
     def walk(dependant) -> Iterator[object]:
         for child in dependant.dependencies:
             yield child.call
             yield from walk(child)
 
-    return walk(route.dependant)
+    return walk(getattr(route, "dependant"))
 
 
 def test_every_versioned_api_operation_is_in_the_explicit_route_inventory() -> None:
