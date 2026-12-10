@@ -70,21 +70,27 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     let active = true;
     setLoading(true);
     setError("");
-    Promise.all([
+    void Promise.allSettled([
       financeApi.listClients(session, { limit: 100, offset: 0 }),
       financeApi.listRuns(session),
       financeApi.listAuditEvents(session, { limit: 50, offset: 0 })
     ]).then(([clientResult, runResult, auditResult]) => {
       if (!active) return;
-      setClients(clientResult.items);
-      setRuns(runResult.items);
-      setEvents(auditResult.items);
-      setAuditError("");
-      setSelectedRun(current => current && runResult.items.some(run => run.id === current.id) ? current : runResult.items[0] || null);
-    }).catch(caught => {
-      if (!active) return;
-      const message = caught instanceof FinanceApiError ? caught.message : caught instanceof Error ? caught.message : "Could not load saved reports.";
-      setError(message);
+      if (clientResult.status === "fulfilled") setClients(clientResult.value.items);
+      else setError(clientResult.reason instanceof Error ? clientResult.reason.message : "Could not load client names.");
+      if (runResult.status === "fulfilled") {
+        setRuns(runResult.value.items);
+        setSelectedRun(current => current && runResult.value.items.some(run => run.id === current.id) ? current : runResult.value.items[0] || null);
+      } else {
+        setError(runResult.reason instanceof Error ? runResult.reason.message : "Could not load saved reconciliation runs.");
+      }
+      if (auditResult.status === "fulfilled") {
+        setEvents(auditResult.value.items);
+        setAuditError("");
+      } else {
+        setEvents([]);
+        setAuditError(auditResult.reason instanceof Error ? auditResult.reason.message : "Audit history is unavailable for this organization role.");
+      }
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [session.accessToken, session.organizationId, refreshKey]);
