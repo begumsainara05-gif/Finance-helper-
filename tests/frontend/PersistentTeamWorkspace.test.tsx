@@ -39,6 +39,23 @@ describe("persistent organization team directory", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it("clears the previous organization directory while a new organization loads", async () => {
+    let resolveNext: ((value: { items: { user_id: string; role: "reviewer"; label: string }[] }) => void) | undefined;
+    const request = vi.spyOn(financeApi, "listOrganizationMembers")
+      .mockResolvedValueOnce({ items: [{ user_id: "a2000000-0000-4000-8000-000000000002", role: "reviewer", label: "Old organization member" }] })
+      .mockImplementationOnce(() => new Promise(resolve => { resolveNext = resolve; }));
+    const { rerender } = render(<PersistentTeamWorkspace session={session} canView/>);
+    expect(await screen.findByText("Old organization member")).toBeTruthy();
+
+    rerender(<PersistentTeamWorkspace session={{ ...session, organizationId: "b1000000-0000-4000-8000-000000000001" }} canView/>);
+
+    expect(screen.queryByText("Old organization member")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("Loading organization members");
+    resolveNext?.({ items: [{ user_id: "b2000000-0000-4000-8000-000000000002", role: "reviewer", label: "New organization member" }] });
+    expect(await screen.findByText("New organization member")).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("shows an API failure without falling back to sample members", async () => {
     vi.spyOn(financeApi, "listOrganizationMembers").mockRejectedValue(new Error("Organization access is not authorized."));
 
