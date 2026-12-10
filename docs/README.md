@@ -40,6 +40,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [34 Public Repository Readiness](34-public-repository-readiness.md) | Tracked-file screening, exposure/licensing considerations and mandatory pre-publication checks |
 | [35 Durable Workflow Schema POC](35-durable-workflow-schema-poc.md) | Synthetic-only schema for file metadata, import lifecycle, match results, exception comments/assignments and append-only audit events |
 | [36 Tenant-Authorized Client API POC](36-tenant-authorized-client-api-poc.md) | Development-only client list/create/archive endpoints using same-transaction identity, membership, role and RLS checks |
+| [37 Tenant-Authorized Exception Review API POC](37-tenant-authorized-exception-review-api-poc.md) | Development-only exception listing, comments, status transitions, self-assignment and atomic audit writes |
 
 ## Experimental engineering artifacts
 
