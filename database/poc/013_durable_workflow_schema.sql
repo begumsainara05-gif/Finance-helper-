@@ -112,7 +112,7 @@ CREATE UNIQUE INDEX exception_assignments_one_active_idx
 CREATE TABLE finance_helper_poc.audit_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL REFERENCES finance_helper_poc.organizations(id),
-    actor_user_id UUID,
+    actor_user_id UUID NOT NULL,
     event_type TEXT NOT NULL CHECK (event_type ~ '^[a-z][a-z0-9_.]{1,95}$'),
     entity_type TEXT NOT NULL CHECK (entity_type ~ '^[a-z][a-z0-9_]{1,63}$'),
     entity_id TEXT NOT NULL CHECK (length(entity_id) BETWEEN 1 AND 160),
@@ -257,10 +257,7 @@ CREATE POLICY audit_events_insert ON finance_helper_poc.audit_events
     FOR INSERT TO finance_helper_app
     WITH CHECK (
         organization_id = NULLIF(current_setting('app.current_organization_id', true), '')::uuid
-        AND (
-            actor_user_id IS NULL
-            OR actor_user_id = NULLIF(current_setting('app.current_user_id', true), '')::uuid
-        )
+        AND actor_user_id = NULLIF(current_setting('app.current_user_id', true), '')::uuid
     );
 
 GRANT SELECT ON finance_helper_poc.source_files, finance_helper_poc.match_results,
