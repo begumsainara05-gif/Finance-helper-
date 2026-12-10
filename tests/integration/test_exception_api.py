@@ -130,7 +130,7 @@ def test_reviewer_can_comment_change_status_and_assign_self_atomically(database_
                 pool, identity=identity, organization_id=ORG_A,
                 required_permission="exceptions.read",
             ) as context:
-                listed = await list_exceptions(limit=50, offset=0, context=context)
+                listed = await list_exceptions(client_id=None, case_status=None, limit=50, offset=0, context=context)
             assert [item["id"] for item in listed["items"]] == [CASE_A]
 
             async with authorized_tenant_transaction(
@@ -234,7 +234,7 @@ def test_viewer_can_read_but_cannot_review_or_assign(database_url: str) -> None:
                 pool, identity=identity, organization_id=ORG_A,
                 required_permission="exceptions.read",
             ) as context:
-                listed = await list_exceptions(limit=50, offset=0, context=context)
+                listed = await list_exceptions(client_id=None, case_status=None, limit=50, offset=0, context=context)
             assert isinstance(listed["items"], list)
 
             with pytest.raises(PermissionDeniedError):
