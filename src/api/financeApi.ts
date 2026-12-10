@@ -84,4 +84,47 @@ export const financeApi = {
     request<{ items: { id: string; client_id: string; status: string; result_count: number; created_at: string; completed_at: string | null }[] }>(
       session, `/api/v1/reconciliation/runs?client_id=${encodeURIComponent(clientId)}&limit=100`
     )
+
+  listExceptions: (session: ApiSession, options: { clientId?: string; status?: string; limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (options.clientId) query.set("client_id", options.clientId);
+    if (options.status) query.set("status", options.status);
+    query.set("limit", String(options.limit ?? 50));
+    query.set("offset", String(options.offset ?? 0));
+    return request<{ items: {
+      id: string; client_id: string; client_name: string; reconciliation_run_id: string;
+      case_key: string; status: "open" | "in_review" | "resolved" | "dismissed";
+      created_at: string; difference_summary: ApiRun["matches"][number]["difference_summary"] | null;
+    }[]; limit: number; offset: number }>(session, `/api/v1/exceptions?${query.toString()}`);
+  },
+  listExceptionComments: (session: ApiSession, caseId: string) =>
+    request<{ items: { id: string; author_user_id: string; body: string; created_at: string }[] }>(
+      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/comments`
+    ),
+  addExceptionComment: (session: ApiSession, caseId: string, body: string) =>
+    request<{ id: string; author_user_id: string; body: string; created_at: string }>(
+      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/comments`,
+      { method: "POST", body: JSON.stringify({ body }) }
+    ),
+  assignException: (session: ApiSession, caseId: string, assignedUserId: string) =>
+    request<{ id: string; assigned_user_id: string; status: string; assigned_at: string }>(
+      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assign`,
+      { method: "POST", body: JSON.stringify({ assigned_user_id: assignedUserId }) }
+    ),
+  updateExceptionStatus: (session: ApiSession, caseId: string, status: "open" | "in_review" | "resolved" | "dismissed") =>
+    request<{ id: string; status: "open" | "in_review" | "resolved" | "dismissed" }>(
+      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/status`,
+      { method: "PATCH", body: JSON.stringify({ status }) }
+    ),
+  listAuditEvents: (session: ApiSession, options: { entityType?: string; eventType?: string; limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (options.entityType) query.set("entity_type", options.entityType);
+    if (options.eventType) query.set("event_type", options.eventType);
+    query.set("limit", String(options.limit ?? 30));
+    query.set("offset", String(options.offset ?? 0));
+    return request<{ items: {
+      id: string; actor_user_id: string; event_type: string; entity_type: string;
+      entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
+    }[]; limit: number; offset: number }>(session, `/api/v1/audit-events?${query.toString()}`);
+  }
 };
