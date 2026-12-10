@@ -1,0 +1,51 @@
+-- Synthetic-only assertions for import payloads and run lineage.
+-- Run after 016_persistent_import_reconciliation.sql as disposable database administrator.
+
+DO $$
+DECLARE
+    import_job_count INTEGER;
+    source_record_count INTEGER;
+    record_payload JSONB;
+BEGIN
+    SELECT count(*) INTO import_job_count
+    FROM finance_helper_poc.import_jobs
+    WHERE id = '30000000-0000-4000-8000-000000000002';
+    IF import_job_count <> 1 THEN
+        RAISE EXCEPTION 'expected existing synthetic import fixture';
+    END IF;
+
+    SELECT count(*), max(record_data)
+      INTO source_record_count, record_payload
+      FROM finance_helper_poc.source_records
+     WHERE import_job_id = '30000000-0000-4000-8000-000000000002';
+    IF source_record_count <> 1 OR jsonb_typeof(record_payload) <> 'object' THEN
+        RAISE EXCEPTION 'legacy source-record payload default is not a JSON object';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'reconciliation_run_imports_paired_check'
+          AND conrelid = 'finance_helper_poc.reconciliation_runs'::regclass
+    ) THEN
+        RAISE EXCEPTION 'reconciliation run import lineage constraint is missing';
+    END IF;
+END;
+$$;
+
+-- The ordinary app role can insert only tenant-owned exception cases when it
+-- has either the review permission or the reconciliation-run permission.
+BEGIN;
+SET LOCAL ROLE finance_helper_app;
+SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000004', true);
+SELECT set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
+DO $$
+BEGIN
+    IF NOT finance_helper_poc.has_permission('reconciliation.run') THEN
+        RAISE EXCEPTION 'synthetic preparer must have reconciliation.run';
+    END IF;
+    IF finance_helper_poc.has_permission('exceptions.review') THEN
+        RAISE EXCEPTION 'synthetic preparer must not gain exception review';
+    END IF;
+END;
+$$;
+ROLLBACK;
