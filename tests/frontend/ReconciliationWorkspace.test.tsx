@@ -229,7 +229,7 @@ describe("ReconciliationWorkspace interactions", () => {
   });
 
   it("rejects empty, oversized and non-CSV files before any API upload", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ applyAccept: false });
     const fetchMock = vi.fn(async () => apiResponse({ status: "ok" }));
     vi.stubGlobal("fetch", fetchMock);
     const { container } = render(<ReconciliationWorkspace onResult={vi.fn()} />);
@@ -241,7 +241,7 @@ describe("ReconciliationWorkspace interactions", () => {
     await user.upload(inputs[0], new File(["x".repeat(4 * 1024 * 1024 + 1)], "too-large.csv", { type: "text/csv" }));
     expect(screen.getByRole("alert")).toHaveTextContent("exceeds the 4 MiB file limit");
 
-    await user.upload(inputs[0], new File(["not csv"], "notes.txt", { type: "text/plain" }), { applyAccept: false });
+    await user.upload(inputs[0], new File(["not csv"], "notes.txt", { type: "text/plain" }));
     expect(screen.getByRole("alert")).toHaveTextContent(".csv extension");
     expect(fetchMock.mock.calls.length).toBe(1);
   });
