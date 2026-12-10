@@ -82,8 +82,24 @@ export const financeApi = {
     requestIdentity<{ items: ApiOrganizationMember[] }>(
       accessToken, `/api/v1/auth/organizations/${encodeURIComponent(organizationId)}/members`
     ),
-  listClients: (session: ApiSession) =>
-    request<{ items: ApiClient[] }>(session, "/api/v1/clients?limit=100"),
+  listClients: (session: ApiSession, options: { limit?: number; offset?: number; search?: string; status?: "active" | "archived" } = {}) => {
+    const query = new URLSearchParams();
+    query.set("limit", String(options.limit ?? 25));
+    query.set("offset", String(options.offset ?? 0));
+    if (options.search?.trim()) query.set("search", options.search.trim());
+    if (options.status) query.set("status", options.status);
+    return request<{ items: ApiClient[]; total_count: number; limit: number; offset: number }>(
+      session, `/api/v1/clients?${query.toString()}`
+    );
+  },
+  createClient: (session: ApiSession, displayName: string) =>
+    request<ApiClient>(session, "/api/v1/clients", {
+      method: "POST", body: JSON.stringify({ display_name: displayName })
+    }),
+  archiveClient: (session: ApiSession, clientId: string) =>
+    request<ApiClient>(session, `/api/v1/clients/${encodeURIComponent(clientId)}/archive`, {
+      method: "POST"
+    }),
   listImports: (session: ApiSession, clientId: string) =>
     request<{ items: ApiImport[] }>(session, `/api/v1/imports?client_id=${encodeURIComponent(clientId)}&limit=100`),
   createImport: (session: ApiSession, clientId: string, sourceType: "gstr2b" | "purchase_register", file: File, idempotencyKey: string) =>
