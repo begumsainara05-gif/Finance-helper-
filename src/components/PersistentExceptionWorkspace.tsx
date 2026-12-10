@@ -1,0 +1,163 @@
+import { useEffect, useMemo, useState } from "react";
+import { financeApi, type ApiSession } from "../api/financeApi";
+import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, RefreshCw, Send, ShieldAlert } from "lucide-react";
+
+type CaseItem = {
+  id: string; client_id: string; client_name: string; reconciliation_run_id: string;
+  case_key: string; status: "open" | "in_review" | "resolved" | "dismissed";
+  created_at: string; difference_summary: {
+    match_key?: { supplier_gstin?: string; document_type?: string; invoice_number?: string };
+    differences?: { field: string; gstr2b_value: string; purchase_value: string }[];
+    explanation?: string;
+  } | null;
+};
+type CommentItem = { id: string; author_user_id: string; body: string; created_at: string };
+type AuditItem = { id: string; event_type: string; entity_type: string; entity_id: string; event_data: Record<string, unknown>; occurred_at: string };
+
+const statusLabel: Record<CaseItem["status"], string> = {
+  open: "Open", in_review: "In review", resolved: "Resolved", dismissed: "Dismissed"
+};
+const statusTone = (value: CaseItem["status"]) => value === "resolved" ? "green" : value === "dismissed" ? "muted" : value === "in_review" ? "amber" : "red";
+
+export function PersistentExceptionWorkspace({ session, search, onSearch }: {
+  session: ApiSession; search: string; onSearch: (value: string) => void;
+}) {
+  const [items, setItems] = useState<CaseItem[]>([]);
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [audit, setAudit] = useState<AuditItem[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [draft, setDraft] = useState("");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const selected = items.find(item => item.id === selectedId) || items[0] || null;
+  const visible = useMemo(() => items.filter(item => {
+    const key = item.difference_summary?.match_key;
+    return [item.id, item.client_name, key?.invoice_number, key?.supplier_gstin, item.case_key]
+      .some(value => String(value || "").toLowerCase().includes(search.toLowerCase()));
+  }), [items, search]);
+
+  const load = async (nextOffset = 0, append = false) => {
+    setLoading(true); setError("");
+    try {
+      const [cases, events] = await Promise.all([
+        financeApi.listExceptions(session, { limit: 50, offset: nextOffset }),
+        nextOffset === 0 ? financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 }) : Promise.resolve(null)
+      ]);
+      setItems(current => append ? [...current, ...cases.items] : cases.items);
+      setHasMore(cases.items.length === 50);
+      setOffset(nextOffset + cases.items.length);
+      if (events) setAudit(events.items);
+      if (!append && cases.items.length) setSelectedId(current => current && cases.items.some(item => item.id === current) ? current : cases.items[0].id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not load the exception queue.");
+    } finally { setLoading(false); }
+  };
+
+  useEffect(() => { void load(0, false); }, [session.accessToken, session.organizationId]);
+
+  useEffect(() => {
+    if (!selected) { setComments([]); return; }
+    let active = true;
+    setDetailLoading(true);
+    financeApi.listExceptionComments(session, selected.id)
+      .then(result => { if (active) setComments(result.items); })
+      .catch(caught => { if (active) setError(caught instanceof Error ? caught.message : "Could not load comments."); })
+      .finally(() => { if (active) setDetailLoading(false); });
+    return () => { active = false; };
+  }, [selected?.id, session.accessToken, session.organizationId]);
+
+  const refresh = async () => { setNotice(""); await load(0, false); };
+  const changeStatus = async (value: CaseItem["status"]) => {
+    if (!selected) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const updated = await financeApi.updateExceptionStatus(session, selected.id, value);
+      setItems(current => current.map(item => item.id === updated.id ? { ...item, status: updated.status } : item));
+      await load(0, false);
+      setNotice("Status saved and recorded in the audit history.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Status update failed."); }
+    finally { setSaving(false); }
+  };
+  const addComment = async () => {
+    if (!selected || !draft.trim()) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const created = await financeApi.addExceptionComment(session, selected.id, draft.trim());
+      setComments(current => [...current, created]);
+      setDraft("");
+      const events = await financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 });
+      setAudit(events.items);
+      setNotice("Comment saved and recorded in the audit history.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Comment could not be saved."); }
+    finally { setSaving(false); }
+  };
+  const assign = async () => {
+    if (!selected || !assigneeId.trim()) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await financeApi.assignException(session, selected.id, assigneeId.trim());
+      const events = await financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 });
+      setAudit(events.items);
+      setAssigneeId("");
+      setNotice("Assignment saved. The target must be an active member of this organization.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Assignment failed."); }
+    finally { setSaving(false); }
+  };
+
+  return <div className="exception-workspace">
+    <section className="panel full-panel">
+      <div className="panel-heading"><div><h3>Saved exception queue</h3><p>Tenant-scoped cases generated from saved reconciliation runs</p></div><button className="text-action" type="button" onClick={refresh} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
+      <div className="toolbar"><div className="search-box"><input aria-label="Search exceptions" value={search} onChange={event => onSearch(event.target.value)} placeholder="Search client, invoice or GSTIN"/></div><span className="demo-tag-inline">SERVER-BACKED · DEV POC</span></div>
+      {error && <div className="import-error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
+      {notice && <div className="persistent-success" role="status"><CheckCircle2 size={16}/>{notice}</div>}
+      <div className="exception-review-grid">
+        <div className="exception-list">
+          {loading && <p className="empty-search"><LoaderCircle className="spin-icon" size={15}/> Loading saved exceptions…</p>}
+          {!loading && visible.map(item => {
+            const key = item.difference_summary?.match_key;
+            return <button type="button" key={item.id} className={`exception-select-row ${selected?.id === item.id ? "selected" : ""}`} onClick={() => setSelectedId(item.id)}>
+              <div><strong>{key?.invoice_number || item.id.slice(0, 8)}</strong><small>{item.client_name} · {key?.supplier_gstin || "No supplier key"}</small><span>{item.difference_summary?.differences?.length ? item.difference_summary.differences.map(diff => diff.field).join(", ") : item.difference_summary?.explanation || "Review required"}</span></div>
+              <span className={`status ${statusTone(item.status)}`}><i/>{statusLabel[item.status]}</span>
+            </button>;
+          })}
+          {!loading && visible.length === 0 && <p className="empty-search">{items.length ? "No saved exceptions match this search." : "No saved exception cases yet. Run a persistent reconciliation to create cases."}</p>}
+          {hasMore && <button className="button button-secondary" type="button" disabled={loading} onClick={() => void load(offset, true)}>Load more cases</button>}
+        </div>
+        {selected && <div className="exception-detail">
+          <div className="detail-kicker">SAVED EXCEPTION · {selected.id.slice(0, 8)}</div>
+          <h3>{selected.difference_summary?.match_key?.invoice_number || "Exception case"}</h3>
+          <p>{selected.client_name} · {selected.difference_summary?.match_key?.supplier_gstin || "Supplier not available"}</p>
+          <div className="detail-fact"><span>Detected</span><strong>{new Date(selected.created_at).toLocaleString("en-IN")}</strong></div>
+          <div className="detail-fact"><span>Reconciliation run</span><strong>{selected.reconciliation_run_id.slice(0, 8)}</strong></div>
+          <div className="detail-fact"><span>Review explanation</span><strong>{selected.difference_summary?.explanation || "No explanation stored."}</strong></div>
+          {(selected.difference_summary?.differences || []).map(diff => <div className="detail-fact" key={diff.field}><span>{diff.field}</span><strong>GSTR-2B: {diff.gstr2b_value} · Purchase: {diff.purchase_value}</strong></div>)}
+          <label className="detail-label" htmlFor="saved-exception-status">Review status</label>
+          <select id="saved-exception-status" value={selected.status} disabled={saving} onChange={event => void changeStatus(event.target.value as CaseItem["status"])}>
+            <option value="open">Open</option><option value="in_review">In review</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option>
+          </select>
+          <div className="notes-heading">Saved comments <span>{comments.length}</span></div>
+          {detailLoading && <p className="settings-preview-note">Loading comments…</p>}
+          {comments.map(comment => <div className="review-note" key={comment.id}>{comment.body}<small>{new Date(comment.created_at).toLocaleString("en-IN")}</small></div>)}
+          <textarea aria-label="Review note" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Add a review comment…" rows={3} maxLength={4000}/>
+          <button className="button button-primary add-note-button" type="button" onClick={() => void addComment()} disabled={saving || !draft.trim()}><Send size={14}/> Save comment</button>
+          <div className="notes-heading">Assign to organization member</div>
+          <input aria-label="Assignee user ID" value={assigneeId} onChange={event => setAssigneeId(event.target.value)} placeholder="Active member UUID"/>
+          <button className="button button-secondary add-note-button" type="button" onClick={() => void assign()} disabled={saving || !assigneeId.trim()}>Save assignment</button>
+          <p className="settings-preview-note">Assignment requires the exact internal user UUID of an active member. The server validates membership; this POC does not yet provide a member directory.</p>
+        </div>}
+      </div>
+    </section>
+    <section className="panel full-panel audit-panel">
+      <div className="panel-heading"><div><h3><Clock3 size={17}/> Exception audit history</h3><p>Read-only activity from the authorized organization</p></div><span className="demo-tag-inline">APPEND-ONLY</span></div>
+      {audit.length ? <div className="table-wrap"><table><thead><tr><th>EVENT</th><th>CASE</th><th>WHEN</th><th>DETAIL</th></tr></thead><tbody>{audit.map(event => <tr key={event.id}><td>{event.event_type.replaceAll(".", " ")}</td><td>{event.entity_id.slice(0, 8)}</td><td>{new Date(event.occurred_at).toLocaleString("en-IN")}</td><td>{Object.keys(event.event_data || {}).join(", ") || "—"}</td></tr>)}</tbody></table></div> : <p className="empty-search">No audit events are available for this organization yet.</p>}
+    </section>
+    <p className="settings-preview-note"><ShieldAlert size={14}/> Development-only POC. Use synthetic records only; production storage, member discovery and release safeguards are not enabled.</p>
+  </div>;
+}
