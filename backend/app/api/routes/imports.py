@@ -28,14 +28,6 @@ def _require_development_poc() -> None:
         )
 
 
-def _audit(context: AuthorizedTenantContext, *, event_type: str, job_id: str, event_data: dict) -> str:
-    return (
-        "INSERT INTO finance_helper_poc.audit_events "
-        "(organization_id, actor_user_id, event_type, entity_type, entity_id, event_data) "
-        "VALUES (%s, %s, %s, 'import_job', %s, %s::jsonb)"
-    )
-
-
 def _import_response(row: tuple, *, replay: bool = False) -> dict:
     return {
         "id": row[0],
