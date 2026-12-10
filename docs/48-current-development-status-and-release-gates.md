@@ -1,0 +1,116 @@
+# Current Development Status and Production Release Gates
+
+- Review date: 2026-12-10
+- Reviewed development line: stacked implementation through Reconciliation upload/run UX hardening (draft PR #34)
+- Status: **development-only proof of concept; not production-ready**
+- Data policy: **synthetic fixtures only**
+
+## 1. What is implemented in the current development line
+
+The active feature stack has progressed beyond the original stateless UI foundation. It now contains working code and automated tests for the following development paths:
+
+| Area | Current implementation | Qualification |
+|---|---|---|
+| Frontend foundation | React, TypeScript, Vite, responsive workspace shell and shared interaction patterns | Development application |
+| Identity | OIDC Authorization Code + PKCE browser flow; token verification endpoint; access token kept in React memory | Provider-neutral foundation; provider configuration and full account lifecycle are not production-approved |
+| Organization access | Server-derived identity mapping, organization discovery, active membership and role/permission checks | Synthetic PostgreSQL POC; route-level checks are implemented for the development business APIs |
+| Database | PostgreSQL schema, async pool lifecycle, transaction-local tenant context and connection-pooler compatibility tests | Provider not selected; no production database provisioned |
+| Client workspace | Tenant-scoped list/search/filter/pagination, create and archive controls | Development-only synthetic data |
+| Imports and reconciliation | Bounded standard CSV imports, idempotency, normalized source records, reconciliation runs, deterministic results and source-row lineage | Original file bytes are not retained; native GST exports are not supported |
+| Exception operations | Tenant-scoped queue, comments, status lifecycle and member assignment | Human-reviewed workflow; development-only |
+| Audit history | Append-oriented event writes and restricted, read-only history views | Not a production audit/compliance certification |
+| Reports | Saved run history, traceable result detail and formula-safe CSV export | Bounded development API and synthetic records |
+| Overview | Organization-scoped dashboard using saved runs, clients and exception data | Read-only; explicit loading/error states |
+| Upload UX | Empty/oversized/non-CSV selection checks, file metadata and mutual exclusion of preview/save actions | Browser checks are early feedback; backend validation remains authoritative |
+
+The feature stack is intentionally kept on a development branch with draft pull requests. The default `main` branch has not been advanced by this work. Draft PRs are not equivalent to an approved release.
+
+## 2. Validation evidence
+
+The recent stacked PR descriptions report successful CI runs covering:
+
+- Backend API and domain tests.
+- Full-history secret scanning.
+- PostgreSQL 16 migration/assertion and tenant/identity/async-pool integration tests using synthetic fixtures.
+- Frontend TypeScript checks and interaction tests.
+- Production-mode frontend build.
+- Chromium browser smoke tests.
+
+The latest upload/run UX hardening PR (#34) reports all four CI jobs passing. This evidence validates only the tested code paths and fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
+
+Re-run the complete checks against the exact release candidate after any material code, dependency, branch or deployment change.
+
+## 3. Hard production blockers
+
+The following work remains before a real customer pilot can be considered:
+
+### Identity and account lifecycle
+- Select and configure an identity provider with production-grade redirect allowlists, issuer/audience settings, key rotation and monitoring.
+- Complete account registration/invitation, email verification, recovery, session revocation and support procedures.
+- Review OIDC callback handling, logout behavior, token lifetime and provider-specific threat model.
+- Verify that membership revocation takes effect on every protected route and asynchronous job.
+
+### Database and tenant authorization
+- Select the managed PostgreSQL provider, plan, region and connection mode using current evidence.
+- Review every migration, RLS policy, database role, grant and privileged resolver path independently.
+- Test the exact production connection role and pooler mode; prove transaction-local tenant context resets under errors, cancellation and concurrency.
+- Run cross-tenant negative tests for every read, mutation, search, count, export, pagination and background task.
+- Add migration rollback/forward rehearsals and production-safe operational monitoring.
+
+### File security and privacy
+- Implement private object storage, quarantine, content/signature checks, malware scanning, short-lived authorized downloads and orphan cleanup.
+- Define retention, deletion, backup expiry, legal hold and data-subject request workflows.
+- Prevent taxpayer information from appearing in logs, analytics, URLs, crash reports and support exports.
+- Complete a qualified review of applicable Indian privacy/data-protection obligations and processor terms.
+
+### Tax-domain correctness
+- Obtain CA-reviewed mappings for each exact GST portal export format and version.
+- Verify normalization, credit/debit note handling, amendments, period behavior, rounding, duplicate handling and edge cases against an independently reviewed corpus.
+- Measure false positives/negatives and preserve rules-version provenance.
+- Clearly separate comparison output from ITC eligibility, filing or legal conclusions.
+
+### Reliability and operations
+- Configure backups and complete an isolated restore drill with measured recovery objectives.
+- Add monitoring, alerting, rate limits, abuse controls, dependency/security update procedures and incident response.
+- Define support access, audit review, service limits, cost controls and disaster recovery.
+- Complete accessibility, browser/device, performance and load testing.
+- Obtain independent security review and resolve all critical/high findings.
+
+## 4. Explicit no-go conditions
+
+Do not onboard customers, accept real taxpayer data, enable production persistence or describe the service as production-ready while any of these conditions remains true:
+
+- Provider, region, identity, storage and recovery architecture are not approved.
+- Cross-tenant access tests or permission-revocation tests are incomplete.
+- Private upload quarantine/scanning and retention/deletion controls are missing.
+- Backup restoration has not been demonstrated.
+- GST formats/rules have not received qualified CA review.
+- Privacy, data-processing, terms and incident-response reviews are incomplete.
+- Critical/high security findings remain unresolved.
+
+A development setting that enables persistence is not a production deployment switch. Keep the development-only guard and synthetic-data policy in place.
+
+## 5. Recommended engineering sequence
+
+1. Complete a route-by-route security and authorization inventory, including negative tests for each role and organization boundary.
+2. Add robust frontend session expiry/revocation handling and tenant-switch request cancellation/clearing tests.
+3. Harden import processing with content-signature validation, resource limits and an explicit quarantine/storage design before adding any real file retention.
+4. Complete provider comparison using current region, connection, storage, backup/restore, quota and total-cost evidence; do not provision paid infrastructure without an explicit decision.
+5. Build repeatable restore, migration and incident-response drills using synthetic data.
+6. Obtain CA review of supported file formats and reconciliation rules.
+7. Complete independent security/privacy review and a controlled release checklist.
+
+## 6. Scope that remains excluded
+
+Do not expand v0.1 into automated GST filing, autonomous tax decisions, AI agents, payment execution/holds, banking integrations, supplier messaging or ERP replacement. Those require separate product, legal, privacy, security and operational approval.
+
+## 7. Status language
+
+Use these descriptions consistently:
+
+- **Implemented:** code exists and is covered by relevant tests.
+- **Development POC:** tested with synthetic fixtures; not approved for customer data.
+- **Not implemented:** no working capability exists yet.
+- **Production-ready:** may be used only after every applicable release gate is independently verified and explicitly approved.
+
+At this review point, Finance Helper is a substantial development prototype with multiple integrated, tested workflows. It is not production-ready and must remain synthetic-data-only.
