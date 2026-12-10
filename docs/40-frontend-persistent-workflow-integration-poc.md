@@ -11,6 +11,7 @@ The browser uses provider-neutral Authorization Code + PKCE. Configure these Vit
 
 - `VITE_FINANCE_HELPER_OIDC_ISSUER`: exact OIDC issuer value used by the backend verifier.
 - `VITE_FINANCE_HELPER_OIDC_CLIENT_ID`: public OIDC client ID.
+- `VITE_FINANCE_HELPER_OIDC_AUDIENCE`: optional API audience requested from providers that support an `audience` authorization parameter.
 - `VITE_FINANCE_HELPER_OIDC_REDIRECT_URI`: exact registered redirect URI; defaults to the app origin.
 
 The OIDC provider must allow the application origin for authorization-code token exchange (CORS) and register the exact redirect URI. Configure the backend with the matching `FINANCE_HELPER_AUTH_ISSUER`, `FINANCE_HELPER_AUTH_AUDIENCE` and `FINANCE_HELPER_AUTH_JWKS_URL`. The access token is held in React memory only and is not written to localStorage or sessionStorage. Session refresh requires signing in again. Only the short-lived PKCE verifier and OAuth state are stored in sessionStorage for the redirect round trip and removed before token exchange.
