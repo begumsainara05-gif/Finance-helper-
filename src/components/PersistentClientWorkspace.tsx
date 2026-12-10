@@ -5,7 +5,7 @@ import { AlertCircle, Archive, BriefcaseBusiness, CheckCircle2, ChevronLeft, Che
 const PAGE_SIZE = 25;
 
 function initials(name: string): string {
-  return name.trim().split(/\\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() || "").join("") || "CL";
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() || "").join("") || "CL";
 }
 
 function formatDate(value: string): string {
