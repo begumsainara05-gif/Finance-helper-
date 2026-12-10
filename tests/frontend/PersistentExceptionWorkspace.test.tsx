@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PersistentExceptionWorkspace } from "../../src/components/PersistentExceptionWorkspace";
 
@@ -66,6 +66,7 @@ describe("persistent exception workspace", () => {
 
     render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
     expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /All loaded/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByText(/Synthetic CA Client/).length).toBeGreaterThan(0);
     expect(screen.getByText("Synthetic test difference.")).toBeInTheDocument();
     await user.selectOptions(await screen.findByRole("combobox", { name: "Assign to member" }), "a8000000-0000-4000-8000-000000000001");
@@ -80,6 +81,8 @@ describe("persistent exception workspace", () => {
 
     await user.selectOptions(screen.getByLabelText("Review status"), "in_review");
     await waitFor(() => expect(screen.getByLabelText("Review status")).toHaveValue("in_review"));
+    await user.click(within(screen.getByLabelText("Filter loaded exception cases")).getByRole("button", { name: /In review/ }));
+    expect(within(screen.getByLabelText("Filter loaded exception cases")).getByRole("button", { name: /In review/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("exception comment_added")).toBeInTheDocument();
     expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/comments` && call.method === "POST")).toBe(true);
     expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/status` && call.method === "PATCH")).toBe(true);
@@ -89,5 +92,19 @@ describe("persistent exception workspace", () => {
         expect(request).toBeDefined();
       }
     }
+  });
+
+  it("keeps the exception queue usable when audit history is denied", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith("/api/v1/exceptions?")) return response({ items: [caseItem], limit: 50, offset: 0 });
+    if (url.startsWith("/api/v1/audit-events?")) return response({ detail: "Audit permission denied." }, 403);
+    if (url.includes("/comments")) return response({ items: [] });
+    if (url.includes("/auth/organizations/")) return response({ detail: "Member directory restricted." }, 403);
+    return response({ detail: "Unexpected request." }, 404);
+  }));
+  render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
+  expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Queue is available, but audit history could not load");
   });
 });
