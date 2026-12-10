@@ -1,6 +1,6 @@
 # Finance Helper — CA Reconciliation Operations Platform
 
-**India-first · v0.1 implementation in progress · Private repository**
+**India-first · v0.1 implementation in progress · Development prototype**
 
 Finance Helper is an India-first CA-practice workspace prototype. Its current import workflow accepts a documented standard CSV template for development preview; native GST portal export formats still require CA-reviewed schema mapping. The workspace demonstrates reconciliation, discrepancy review, work assignment and reporting.
 
@@ -16,7 +16,7 @@ The Reconciliation screen includes downloads for the standard CSV template and t
 
 The easiest way to view the current interface is GitHub Codespaces. The repository includes a phone-preview setup that installs frontend and Python dependencies, starts FastAPI and Vite, and proxies API calls through the website preview.
 
-1. Open the [Finance Helper Codespace setup](https://github.com/codespaces/new?repo=begumsainara05-gif%2FFinance-helper-&ref=feat%2Fv0.1-foundation) while signed in to the GitHub account that has access to this private repository.
+1. Open the [Finance Helper Codespace setup](https://github.com/codespaces/new?repo=begumsainara05-gif%2FFinance-helper-&ref=feat%2Fv0.1-foundation) while signed in to the GitHub account that has access to this repository.
 2. Tap **Create codespace** and wait for the workspace to finish setting up. The first start can take a few minutes.
 3. The website preview should open automatically when port 5173 is ready. If it does not, open the **Ports** tab, find **5173 — Finance Helper website**, and tap its open-in-browser icon.
 4. Keep the Codespace running while viewing the preview. Stop it from the Codespaces menu when finished to avoid using its free usage allowance unnecessarily.
