@@ -58,6 +58,9 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [52 Browser Authentication Temporary-State Cleanup](52-browser-auth-temporary-state-cleanup.md) | Clear transient OAuth state on sign-out, session invalidation and failed sign-in initiation |
 | [53 Persistent Organization Team Directory](53-persistent-organization-team-directory.md) | Read-only team directory using authenticated organization membership API |
 | [54 Tenant Switch Async Response Isolation](54-tenant-switch-async-response-isolation.md) | Ignore stale report and exception responses after changing organization workspaces |
+| [55 Client and Reconciliation Tenant-Switch Guards](55-client-and-reconciliation-tenant-switch-guards.md) | Guard client mutations and persistent reconciliation results across organization changes |
+| [56 API Route Authorization Inventory](56-api-route-authorization-inventory.md) | Every versioned route, required permission, role access and intentionally public development route |
+| [57 Complete Role Permission Matrix Integration Tests](57-complete-role-permission-matrix-integration-tests.md) | Every role checked against every supported tenant permission in PostgreSQL integration tests |
 
 ## Experimental engineering artifacts
 

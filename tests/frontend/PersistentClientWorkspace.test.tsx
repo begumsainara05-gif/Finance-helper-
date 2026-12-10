@@ -89,4 +89,77 @@ describe("persistent client workspace", () => {
     render(<PersistentClientWorkspace session={session} canManage/>);
     expect(await screen.findByRole("alert")).toHaveTextContent("The organization role cannot perform this action.");
   });
+  it("does not apply a delayed client creation response to a newly selected organization", async () => {
+    const user = userEvent.setup();
+    const nextSession = { ...session, accessToken: "synthetic-next-client-token", organizationId: "b1000000-0000-4000-8000-000000000001" };
+    const nextClient = { ...client, id: "b3000000-0000-4000-8000-000000000003", display_name: "Next Organization Client" };
+    let resolveCreate: ((value: ReturnType<typeof response>) => void) | undefined;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const token = new Headers(init?.headers).get("Authorization");
+      if (url.startsWith("/api/v1/clients?")) {
+        return Promise.resolve(response({
+          items: token === "Bearer synthetic-client-token" ? [{ ...client }] : [nextClient],
+          total_count: 1, limit: 25, offset: 0
+        }));
+      }
+      if (url === "/api/v1/clients" && init?.method === "POST") {
+        return new Promise(resolve => { resolveCreate = resolve; });
+      }
+      return Promise.resolve(response({ detail: "Unexpected request" }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { rerender } = render(<PersistentClientWorkspace session={session} canManage/>);
+    expect(await screen.findByText("Synthetic Trading Co")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add client" }));
+    await user.type(screen.getByLabelText("Client / business name"), "Old Tenant New Client");
+    await user.click(screen.getByRole("button", { name: "Create workspace" }));
+    await waitFor(() => expect(resolveCreate).toBeDefined());
+
+    rerender(<PersistentClientWorkspace session={nextSession} canManage/>);
+    expect(await screen.findByText("Next Organization Client")).toBeInTheDocument();
+
+    resolveCreate?.(response({ ...client, id: "b4000000-0000-4000-8000-000000000004", display_name: "Old Tenant New Client" }, 201));
+    await waitFor(() => expect(screen.queryByText("Client workspace created and recorded in the audit history.")).toBeNull());
+    expect(screen.getByText("Next Organization Client")).toBeInTheDocument();
+    expect(screen.queryByText("Old Tenant New Client")).toBeNull();
+  });
+
+  it("does not apply a delayed archive response to a newly selected organization", async () => {
+    const user = userEvent.setup();
+    const nextSession = { ...session, accessToken: "synthetic-next-client-token", organizationId: "b1000000-0000-4000-8000-000000000001" };
+    const nextClient = { ...client, id: "b3000000-0000-4000-8000-000000000003", display_name: "Next Organization Client" };
+    let resolveArchive: ((value: ReturnType<typeof response>) => void) | undefined;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const token = new Headers(init?.headers).get("Authorization");
+      if (url.startsWith("/api/v1/clients?")) {
+        return Promise.resolve(response({
+          items: token === "Bearer synthetic-client-token" ? [{ ...client }] : [nextClient],
+          total_count: 1, limit: 25, offset: 0
+        }));
+      }
+      if (url.endsWith("/archive") && init?.method === "POST") {
+        return new Promise(resolve => { resolveArchive = resolve; });
+      }
+      return Promise.resolve(response({ detail: "Unexpected request" }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { rerender } = render(<PersistentClientWorkspace session={session} canManage/>);
+    expect(await screen.findByText("Synthetic Trading Co")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Archive" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(resolveArchive).toBeDefined());
+
+    rerender(<PersistentClientWorkspace session={nextSession} canManage/>);
+    expect(await screen.findByText("Next Organization Client")).toBeInTheDocument();
+
+    resolveArchive?.(response({ ...client, status: "archived" }, 200));
+    await waitFor(() => expect(screen.queryByText(/Synthetic Trading Co.*archived/)).toBeNull());
+    expect(screen.getByText("Next Organization Client")).toBeInTheDocument();
+    expect(screen.queryByText("Synthetic Trading Co")).toBeNull();
+  });
+
 });

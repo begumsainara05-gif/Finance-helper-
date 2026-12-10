@@ -1,7 +1,7 @@
 # Current Development Status and Production Release Gates
 
-- Review date: 2026-12-10
-- Reviewed development line: stacked implementation through Reconciliation upload/run UX hardening (draft PR #34)
+- Review date: 2026-12-11
+- Reviewed development line: stacked implementation through tenant-switch async response guards (draft PR #45)
 - Status: **development-only proof of concept; not production-ready**
 - Data policy: **synthetic fixtures only**
 
@@ -22,6 +22,10 @@ The active feature stack has progressed beyond the original stateless UI foundat
 | Reports | Saved run history, traceable result detail and formula-safe CSV export | Bounded development API and synthetic records |
 | Overview | Organization-scoped dashboard using saved runs, clients and exception data | Read-only; explicit loading/error states |
 | Upload UX | Empty/oversized/non-CSV selection checks, file metadata and mutual exclusion of preview/save actions | Browser checks are early feedback; backend validation remains authoritative |
+| Team directory | Read-only authenticated organization member directory, restricted to owner/admin | Server enforces membership and role; invitations and role changes are not implemented |
+| Browser session cleanup | OIDC error callback cleanup, 401 invalidation and temporary PKCE cleanup on sign-out/session exit | Local browser cleanup only; no provider-side logout or token revocation |
+| Tenant-switch consistency | Stale-response guards for team, client, exception, report and persistent reconciliation workflows | UI data consistency defense; backend authorization and RLS remain authoritative |
+| Route authorization inventory | Explicit route-to-permission inventory and automated test that every versioned API operation is classified | Does not replace route-by-route negative integration tests or independent security review |
 
 The feature stack is intentionally kept on a development branch with draft pull requests. The default `main` branch has not been advanced by this work. Draft PRs are not equivalent to an approved release.
 
@@ -36,7 +40,7 @@ The recent stacked PR descriptions report successful CI runs covering:
 - Production-mode frontend build.
 - Chromium browser smoke tests.
 
-The latest upload/run UX hardening PR (#34) reports all four CI jobs passing. This evidence validates only the tested code paths and fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
+The recent stacked PRs #35–#45 report successful CI validation. The latest tenant-switch guard PR (#45, workflow run #770) passed all four jobs: frontend interaction tests, TypeScript/build, Chromium browser smoke, backend API tests, PostgreSQL 16 integration and full-history secret scanning. PRs #43 and #44 also passed their complete CI runs. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
 
 Re-run the complete checks against the exact release candidate after any material code, dependency, branch or deployment change.
 
@@ -92,9 +96,9 @@ A development setting that enables persistence is not a production deployment sw
 
 ## 5. Recommended engineering sequence
 
-1. Complete a route-by-route security and authorization inventory, including negative tests for each role and organization boundary.
-2. Add robust frontend session expiry/revocation handling and tenant-switch request cancellation/clearing tests.
-3. Harden import processing with content-signature validation, resource limits and an explicit quarantine/storage design before adding any real file retention.
+1. Extend the route inventory with negative API integration tests for every role, tenant boundary, object lookup, pagination, count and export path; verify revocation on every protected endpoint.
+2. Complete provider-side session logout/revocation and account lifecycle flows; current browser cleanup is local only.
+3. Harden import processing with content-signature validation, quarantine and malware scanning before any real file retention.
 4. Complete provider comparison using current region, connection, storage, backup/restore, quota and total-cost evidence; do not provision paid infrastructure without an explicit decision.
 5. Build repeatable restore, migration and incident-response drills using synthetic data.
 6. Obtain CA review of supported file formats and reconciliation rules.
