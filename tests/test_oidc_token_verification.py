@@ -116,10 +116,17 @@ def test_unsupported_token_headers_are_rejected(configured_verifier, header):
         "exp": now + 300,
         "nbf": now - 1,
     }
+    algorithm = header["alg"]
+    if algorithm == "HS256":
+        signing_key = "synthetic-hmac-test-secret"
+    elif algorithm == "none":
+        signing_key = None
+    else:
+        signing_key = configured_verifier
     token = jwt.encode(
         claims,
-        configured_verifier,
-        algorithm=header["alg"] if header["alg"] != "none" else "RS256",
+        signing_key,
+        algorithm=algorithm,
         headers=header,
     )
     assert_unauthorized(token)
