@@ -267,7 +267,6 @@ async def create_persistent_reconciliation_run(
                 INSERT INTO finance_helper_poc.exception_cases
                     (organization_id, client_id, reconciliation_run_id, case_key, status)
                 VALUES (%s, %s, %s, %s, 'open')
-                ON CONFLICT (organization_id, reconciliation_run_id, case_key) DO NOTHING
                 """,
                 (context.organization_id, str(payload.client_id), run_id, f"reconciliation:{result_key}"),
             )
