@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.routes.auth import router as auth_router
+from backend.app.api.routes.audit import router as audit_router
 from backend.app.api.routes.clients import router as clients_router
 from backend.app.api.routes.exceptions import router as exceptions_router
 from backend.app.api.routes.health import router as health_router
@@ -81,6 +82,7 @@ app.add_middleware(
 
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(audit_router, prefix="/api/v1")
 app.include_router(clients_router, prefix="/api/v1")
 app.include_router(exceptions_router, prefix="/api/v1")
 app.include_router(reconciliation_router, prefix="/api/v1")
