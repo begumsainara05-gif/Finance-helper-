@@ -83,14 +83,12 @@ async def _run_summary(context: AuthorizedTenantContext, run_id: str, *, replay:
         (run_id,),
     )
     category_counts = {item[0]: item[1] for item in await counts_cursor.fetchall()}
-    exception_cursor = await context.connection.execute(
-        """
-        SELECT count(*) FROM finance_helper_poc.exception_cases
-        WHERE reconciliation_run_id = %s
-        """,
-        (run_id,),
+    # Preparers can run reconciliations but cannot read the exception queue.
+    # Every non-exact classification creates exactly one case in this transaction.
+    exception_count = sum(
+        count for classification, count in category_counts.items()
+        if classification != "exact"
     )
-    exception_count = (await exception_cursor.fetchone())[0]
     return {
         "id": row[0],
         "client_id": row[1],
