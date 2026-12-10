@@ -140,7 +140,7 @@ export const financeApi = {
     return request<{ items: {
       id: string; actor_user_id: string; event_type: string; entity_type: string;
       entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
-    }[]; limit: number; offset: number }>(session, `/api/v1/audit?${query.toString()}`);
+    }[]; limit: number; offset: number }>(session, `/api/v1/audit-events?${query.toString()}`);
   },
   listExceptions: (session: ApiSession, options: { clientId?: string; status?: string; limit?: number; offset?: number } = {}) => {
     const query = new URLSearchParams();
