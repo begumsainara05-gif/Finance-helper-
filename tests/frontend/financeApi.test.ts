@@ -17,6 +17,31 @@ const session = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("authenticated Finance Helper API client", () => {
+
+  it("loads verified organizations and owner/admin member identifiers without a client-selected tenant header", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ items: [{ id: session.organizationId, name: "Synthetic Firm", role: "owner" }] }))
+      .mockResolvedValueOnce(response({ items: [{ user_id: "a2000000-0000-4000-8000-000000000002", role: "reviewer", label: "Reviewer · 000002" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const organizations = await financeApi.listOrganizations("synthetic-access-token");
+    const members = await financeApi.listOrganizationMembers("synthetic-access-token", session.organizationId);
+
+    expect(organizations.items[0]).toMatchObject({ id: session.organizationId, name: "Synthetic Firm", role: "owner" });
+    expect(members.items[0]).toMatchObject({ role: "reviewer", label: "Reviewer · 000002" });
+    const [orgUrl, orgInit] = fetchMock.mock.calls[0];
+    const [memberUrl, memberInit] = fetchMock.mock.calls[1];
+    expect(orgUrl).toBe("/api/v1/auth/organizations");
+    expect(memberUrl).toBe(`/api/v1/auth/organizations/${session.organizationId}/members`);
+    for (const init of [orgInit, memberInit]) {
+      const headers = new Headers((init as RequestInit).headers);
+      expect(headers.get("Authorization")).toBe("Bearer synthetic-access-token");
+      expect(headers.has("X-Organization-ID")).toBe(false);
+      expect((init as RequestInit).cache).toBe("no-store");
+    }
+  });
+
+
   it("attaches bearer and organization headers to tenant-scoped reads", async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({ items: [] }));
     vi.stubGlobal("fetch", fetchMock);
