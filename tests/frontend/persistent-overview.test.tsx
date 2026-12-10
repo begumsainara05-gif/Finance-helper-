@@ -39,7 +39,7 @@ describe("persistent overview workspace", () => {
 
     render(<PersistentOverviewWorkspace session={session}/>);
     expect(await screen.findByText("7")).toBeInTheDocument();
-    expect(await screen.findByText("Synthetic Practice Client")).toBeInTheDocument();
+    expect((await screen.findAllByText("Synthetic Practice Client")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
     for (const call of fetchMock.mock.calls) {
