@@ -58,3 +58,5 @@ The `database/poc/` folder contains a disposable, synthetic-data-only PostgreSQL
 ## Governance
 
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
+
+| [47 Reconciliation Upload and Run UX Hardening](47-reconciliation-upload-and-run-ux-hardening.md) | Client-side CSV selection checks, readable file metadata and mutually exclusive preview/persisted operations |
