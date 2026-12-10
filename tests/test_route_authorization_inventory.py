@@ -40,6 +40,7 @@ PROTECTED_PERMISSIONS = {
     ("/api/v1/exceptions/{case_id}/comments", "GET"): "exceptions.read",
     ("/api/v1/exceptions/{case_id}/comments", "POST"): "exceptions.review",
     ("/api/v1/exceptions/{case_id}/assign", "POST"): "exceptions.review",
+    ("/api/v1/exceptions/{case_id}/assignments/{assignment_id}/revoke", "POST"): "exceptions.review",
     ("/api/v1/exceptions/{case_id}/status", "PATCH"): "exceptions.review",
     ("/api/v1/audit-events", "GET"): "audit.read",
 }
