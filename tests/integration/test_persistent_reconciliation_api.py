@@ -1,0 +1,215 @@
+"""Synthetic PostgreSQL tests for persisted reconciliation runs and lineage."""
+from __future__ import annotations
+
+import asyncio
+import os
+from uuid import UUID
+
+import psycopg
+import pytest
+from fastapi import HTTPException
+
+from backend.app.api.routes.imports import persist_csv_import
+from backend.app.api.routes.reconciliation_runs import (
+    ReconciliationRunCreate,
+    create_persistent_reconciliation_run,
+    get_reconciliation_run,
+)
+from backend.app.auth.authorization import authorized_tenant_transaction
+from backend.app.auth.models import VerifiedIdentity
+from backend.app.db.postgres import PostgresSettings, open_postgres_pool
+
+ISSUER = "https://persistent-run.example.test/"
+ORG = "b1000000-0000-4000-8000-000000000001"
+USER = "b2000000-0000-4000-8000-000000000001"
+CLIENT = "b3000000-0000-4000-8000-000000000001"
+SUBJECT = "persistent-run-preparer"
+
+
+@pytest.fixture(scope="module")
+def database_url() -> str:
+    value = os.getenv("DATABASE_URL")
+    if not value:
+        pytest.skip("DATABASE_URL is required for reconciliation API PostgreSQL integration tests")
+    return value
+
+
+@pytest.fixture(scope="module", autouse=True)
+def seed_run_fixtures(database_url: str) -> None:
+    with psycopg.connect(database_url) as connection:
+        with connection.transaction():
+            connection.execute(
+                "INSERT INTO finance_helper_poc.organizations (id, name) VALUES (%s, 'Persistent Run Test Org') ON CONFLICT DO NOTHING",
+                (ORG,),
+            )
+            connection.execute(
+                "INSERT INTO finance_helper_poc.users (id) VALUES (%s) ON CONFLICT DO NOTHING",
+                (USER,),
+            )
+            connection.execute(
+                """
+                INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status)
+                VALUES (%s, %s, 'preparer', 'active')
+                ON CONFLICT (organization_id, user_id)
+                DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status
+                """,
+                (ORG, USER),
+            )
+            connection.execute(
+                """
+                INSERT INTO finance_helper_poc.external_identities (user_id, issuer, subject)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (issuer, subject) DO UPDATE SET user_id = EXCLUDED.user_id
+                """,
+                (USER, ISSUER, SUBJECT),
+            )
+            connection.execute(
+                """
+                INSERT INTO finance_helper_poc.clients (id, organization_id, display_name, status)
+                VALUES (%s, %s, 'Persistent Run Client', 'active')
+                ON CONFLICT (id) DO UPDATE SET status = 'active'
+                """,
+                (CLIENT, ORG),
+            )
+
+
+def open_pool(database_url: str):
+    return open_postgres_pool(
+        PostgresSettings(conninfo=database_url, min_size=1, max_size=4, timeout=5.0)
+    )
+
+
+def csv_bytes(rows: list[tuple[str, str]]) -> bytes:
+    header = (
+        "supplier_gstin,recipient_gstin,document_type,invoice_number,invoice_date,"
+        "taxable_value,igst,cgst,sgst,cess\n"
+    )
+    lines = [
+        f"22AAAAA0000A1Z5,22BBBBB0000B1Z5,invoice,{number},2026-01-15,{amount},0,0,0,0"
+        for number, amount in rows
+    ]
+    return (header + "\n".join(lines) + "\n").encode("utf-8")
+
+
+def test_reconciliation_persists_results_exceptions_and_idempotent_replay(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="imports.create",
+            ) as context:
+                gstr = await persist_csv_import(
+                    csv_bytes([("INV-1", "100.00"), ("INV-2", "200.00")]),
+                    client_id=UUID(CLIENT), source_type="gstr2b",
+                    idempotency_key="run-gstr-import", context=context,
+                )
+                purchase = await persist_csv_import(
+                    csv_bytes([("INV-1", "110.00")]),
+                    client_id=UUID(CLIENT), source_type="purchase_register",
+                    idempotency_key="run-purchase-import", context=context,
+                )
+                assert gstr["status"] == "completed"
+                assert purchase["status"] == "completed"
+
+            payload = ReconciliationRunCreate(
+                client_id=UUID(CLIENT),
+                gstr2b_import_job_id=UUID(gstr["id"]),
+                purchase_register_import_job_id=UUID(purchase["id"]),
+            )
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="reconciliation.run",
+            ) as context:
+                first = await create_persistent_reconciliation_run(
+                    payload, idempotency_key="persistent-run-once", context=context
+                )
+                replay = await create_persistent_reconciliation_run(
+                    payload, idempotency_key="persistent-run-once", context=context
+                )
+                assert first["id"] == replay["id"]
+                assert replay["idempotent_replay"] is True
+                assert first["status"] == "completed"
+                assert first["result_count"] == 2
+                assert first["category_counts"]["partial"] == 1
+                assert first["category_counts"]["missing_purchase_register"] == 1
+                assert first["exception_count"] == 2
+
+                detail = await get_reconciliation_run(
+                    UUID(first["id"]), limit=100, offset=0, context=context
+                )
+                assert len(detail["matches"]) == 2
+                assert all(item["difference_summary"]["gstr2b_source_record_ids"] for item in detail["matches"])
+
+                with pytest.raises(HTTPException) as conflict:
+                    await create_persistent_reconciliation_run(
+                        payload, idempotency_key="persistent-run-once-different", context=context
+                    )
+                # A different idempotency key is a distinct valid run.
+                assert conflict.value.status_code == 404 or conflict.value.status_code == 409
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_reconciliation_rejects_imports_for_different_clients(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="clients.manage",
+            ) as context:
+                cursor = await context.connection.execute(
+                    """
+                    INSERT INTO finance_helper_poc.clients (organization_id, display_name, status)
+                    VALUES (%s, 'Other Import Client', 'active')
+                    RETURNING id::text
+                    """,
+                    (ORG,),
+                )
+                other_client_id = (await cursor.fetchone())[0]
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="imports.create",
+            ) as context:
+                gstr = await persist_csv_import(
+                    csv_bytes([("OTHER-1", "100.00")]),
+                    client_id=UUID(other_client_id), source_type="gstr2b",
+                    idempotency_key="run-other-client-import", context=context,
+                )
+                purchase = await persist_csv_import(
+                    csv_bytes([("MAIN-1", "100.00")]),
+                    client_id=UUID(CLIENT), source_type="purchase_register",
+                    idempotency_key="run-main-client-import", context=context,
+                )
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="reconciliation.run",
+            ) as context:
+                with pytest.raises(HTTPException) as rejected:
+                    await create_persistent_reconciliation_run(
+                        ReconciliationRunCreate(
+                            client_id=UUID(CLIENT),
+                            gstr2b_import_job_id=UUID(gstr["id"]),
+                            purchase_register_import_job_id=UUID(purchase["id"]),
+                        ),
+                        idempotency_key="run-cross-client-rejected",
+                        context=context,
+                    )
+                assert rejected.value.status_code == 422
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
