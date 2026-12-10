@@ -37,7 +37,7 @@ function randomValue(size = 32): string {
 
 async function discover(): Promise<{ authorization_endpoint: string; token_endpoint: string }> {
   if (!ISSUER || !CLIENT_ID) throw new Error("OIDC sign-in is not configured for this environment.");
-  const response = await fetch(`${ISSUER}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } });
+  const response = await fetch(`${ISSUER.replace(/\\/$/, "")}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("The identity provider discovery request failed.");
   const metadata = await response.json();
   if (metadata.issuer !== ISSUER || typeof metadata.authorization_endpoint !== "string" || typeof metadata.token_endpoint !== "string") {
