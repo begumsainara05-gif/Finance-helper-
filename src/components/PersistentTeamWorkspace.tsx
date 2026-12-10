@@ -16,6 +16,7 @@ export function PersistentTeamWorkspace({ session, canView }: { session: ApiSess
       setBusy(false);
       return () => { active = false; };
     }
+    setMembers([]);
     setBusy(true);
     setError("");
     financeApi.listOrganizationMembers(session.accessToken, session.organizationId)
