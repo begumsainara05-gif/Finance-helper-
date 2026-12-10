@@ -104,7 +104,7 @@ describe("Finance Helper workspace interactions", () => {
     expect(screen.getByRole("heading", { name: "Notifications" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Security & access" })).toBeInTheDocument();
     expect(screen.getByText(/Notification delivery is not connected in v0.1/)).toBeInTheDocument();
-    expect(screen.getByText(/Authentication and role-based access are not implemented/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect an account to access protected organization workspaces/)).toBeInTheDocument();
 
     const reminders = screen.getByRole("switch", { name: "Exception reminders" });
     const summary = screen.getByRole("switch", { name: "Daily practice summary" });
@@ -134,7 +134,7 @@ describe("Finance Helper workspace interactions", () => {
     await user.click(screen.getByRole("button", { name: "Clients" }));
     expect(screen.getByRole("button", { name: /Add client/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Notifications unavailable in demo" })).toBeDisabled();
-    expect(screen.getByTitle("Workspace switching requires authenticated organization access.")).toBeDisabled();
+    expect(screen.getByTitle("Connect an account and select an organization in the top bar.")).toBeDisabled();
   });
 
   it("searches the exception queue and preserves review edits while navigating", async () => {
