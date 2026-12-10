@@ -111,3 +111,13 @@ def test_enforces_maximum_data_record_count() -> None:
 
     assert rejected.value.status_code == 413
     assert f"{MAX_ROWS:,}-row limit" in str(rejected.value.detail)
+
+
+def test_rejects_malformed_quoted_header_with_http_422() -> None:
+    malformed = b'"unterminated header,supplier_gstin\\n' + VALID_ROW.encode("utf-8")
+
+    with pytest.raises(HTTPException) as rejected:
+        _parse_csv(malformed)
+
+    assert rejected.value.status_code == 422
+    assert "malformed" in str(rejected.value.detail).lower()
