@@ -169,7 +169,7 @@ def test_viewer_can_read_but_cannot_add_comment_or_change_status(database_url: s
             async with authorized_tenant_transaction(
                 pool, identity=identity, organization_id=ORG, required_permission="exceptions.read"
             ) as context:
-                result = await list_exceptions(limit=20, offset=0, context=context)
+                result = await list_exceptions(case_status=None, limit=20, offset=0, context=context)
                 assert any(item["id"] == CASE for item in result["items"])
 
             with pytest.raises(PermissionDeniedError):
