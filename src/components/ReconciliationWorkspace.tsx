@@ -141,12 +141,27 @@ async function uploadPreview(file: File, sourceType: SourceType): Promise<Import
   return payload as ImportPreview;
 }
 
-function FilePicker({label,description,file,onChange,preview,disabled}:{label:string;description:string;file:File|null;onChange:(file:File|null)=>void;preview:ImportPreview|null;disabled:boolean}) {
+function formatFileSize(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+}
+
+function FilePicker({label,description,file,onChange,onInvalid,preview,disabled}:{label:string;description:string;file:File|null;onChange:(file:File|null)=>void;onInvalid:(message:string)=>void;preview:ImportPreview|null;disabled:boolean}) {
   return <label className={`import-file-card ${disabled ? "is-disabled" : ""}`}>
     <span className="import-file-icon"><FileSpreadsheet size={19}/></span>
-    <span className="import-file-copy"><strong>{label}</strong><small>{description}</small><b>{file ? file.name : "Choose a CSV file"}</b></span>
+    <span className="import-file-copy"><strong>{label}</strong><small>{description}</small><b>{file ? file.name : "Choose a CSV file"}</b>{file && <small className="import-file-size">{formatFileSize(file.size)} · CSV selected</small>}</span>
     <span className="import-file-action"><Upload size={15}/>{file ? "Change" : "Browse"}</span>
-    <input aria-label={label} type="file" accept=".csv,text/csv" disabled={disabled} onChange={event=>{onChange(event.currentTarget.files?.[0] ?? null);event.currentTarget.value="";}}/>
+    <input aria-label={label} type="file" accept=".csv,text/csv" disabled={disabled} onChange={event=>{
+      const selected=event.currentTarget.files?.[0] ?? null;
+      event.currentTarget.value="";
+      if (!selected) { onChange(null); onInvalid(""); return; }
+      const message = selected.size === 0 ? "The selected CSV file is empty."
+        : selected.size > MAX_FILE_BYTES ? `${selected.name} exceeds the 4 MiB file limit.`
+        : !selected.name.toLowerCase().endsWith(".csv") ? "Choose a file with the .csv extension."
+        : "";
+      if (message) { onChange(null); onInvalid(message); return; }
+      onInvalid("");
+      onChange(selected);
+    }}/>
     {preview && <span className="import-file-count"><CheckCircle2 size={14}/> {preview.valid_record_count} valid rows · {preview.invalid_record_count} errors</span>}
   </label>;
 }
@@ -234,6 +249,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
   const [persistentError,setPersistentError] = useState("");
   const [persistentSuccess,setPersistentSuccess] = useState("");
   const [resultSource,setResultSource] = useState<"preview"|"persisted">("preview");
+  const isProcessing = busy || persistentBusy;
 
   useEffect(() => {
     let active = true;
@@ -279,7 +295,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
   }, [accessToken, organizationId, selectedClientId]);
 
   const runPreview = async () => {
-    if (!gstrFile || !purchaseFile || busy) return;
+    if (!gstrFile || !purchaseFile || isProcessing) return;
     setBusy(true);
     setError("");
     setResult(null);
@@ -330,7 +346,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
   };
 
   const runPersistent = async () => {
-    if (!gstrFile || !purchaseFile || !session || !selectedClientId || persistentBusy) return;
+    if (!gstrFile || !purchaseFile || !session || !selectedClientId || isProcessing) return;
     setPersistentBusy(true);
     setPersistentError("");
     setPersistentSuccess("");
@@ -425,13 +441,13 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         <div className="persistent-panel-heading"><div><strong>Save to a client workspace</strong><span>Authenticate, choose an organization and client, then create a database-backed reconciliation workpaper.</span></div><span className="demo-tag-inline">DEVELOPMENT POC</span></div>
         {!accessToken ? <p className="persistent-hint">Connect an account in the top bar. OIDC sign-in must be configured by the deployment administrator.</p> : !session ? <p className="persistent-hint">Enter a valid organization UUID in the top bar. Membership and permissions are verified by the API.</p> : <>
           <label className="persistent-client-select">Client workspace
-            <select aria-label="Persistent client workspace" value={selectedClientId} onChange={event=>setSelectedClientId(event.target.value)}>
+            <select aria-label="Persistent client workspace" value={selectedClientId} disabled={isProcessing} onChange={event=>setSelectedClientId(event.target.value)}>
               <option value="">Choose an active client</option>
               {clients.map(client=><option key={client.id} value={client.id}>{client.display_name}</option>)}
             </select>
           </label>
           {clients.length === 0 && <p className="persistent-hint">No active client workspaces are available for this organization, or your account lacks client-read access.</p>}
-          <button className="button button-primary" type="button" onClick={()=>void runPersistent()} disabled={!gstrFile || !purchaseFile || !selectedClientId || persistentBusy}>
+          <button className="button button-primary" type="button" onClick={()=>void runPersistent()} disabled={!gstrFile || !purchaseFile || !selectedClientId || isProcessing}>
             {persistentBusy ? <><LoaderCircle className="spin-icon" size={16}/> Saving imports & reconciling…</> : "Save imports & run reconciliation"}
           </button>
         </>}
@@ -446,10 +462,10 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         </div>
       </section>}
       <div className="import-file-grid">
-        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} preview={gstrPreview} disabled={busy}/>
-        <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} preview={purchasePreview} disabled={busy}/>
+        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} onInvalid={message=>{setError(message);setGstrFile(null);setGstrPreview(null);setResult(null);onResult(null);}} preview={gstrPreview} disabled={isProcessing}/>
+        <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} onInvalid={message=>{setError(message);setPurchaseFile(null);setPurchasePreview(null);setResult(null);onResult(null);}} preview={purchasePreview} disabled={isProcessing}/>
       </div>
-      <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || busy}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={busy}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
+      <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || isProcessing}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={isProcessing}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
       {error && <div className="import-error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
       {(gstrPreview || purchasePreview) && <div className="import-validation-grid">
         {[{title:"GSTR-2B validation",preview:gstrPreview},{title:"Purchase register validation",preview:purchasePreview}].map(item=>item.preview&&<div className="validation-card" key={item.title}><strong>{item.title}</strong><span>{item.preview.valid_record_count} valid · {item.preview.invalid_record_count} invalid</span><small>SHA-256: {item.preview.file_sha256.slice(0,18)}…</small>{item.preview.errors.slice(0,4).map(issue=><p key={issue.row}>Row {issue.row}: {issue.message}</p>)}{(item.preview.errors.length > 4 || item.preview.errors_truncated) && <p>Additional validation errors are not shown here. Correct all invalid rows before running reconciliation.</p>}

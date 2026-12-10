@@ -566,3 +566,9 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
   .client-error,.exception-error { align-items:flex-start; flex-wrap:wrap; }
   .client-error span,.exception-error span { flex-basis:calc(100% - 28px); }
 }
+
+
+/* Reconciliation upload feedback */
+.import-file-size { display:block; margin-top:3px; color:#8b7c6d; font-size:10px; font-weight:600; }
+.import-file-card:focus-within { outline:2px solid #c8a256; outline-offset:3px; }
+.import-file-card.is-disabled { cursor:not-allowed; opacity:.72; }
