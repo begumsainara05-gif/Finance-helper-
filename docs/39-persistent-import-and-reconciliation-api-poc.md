@@ -13,7 +13,7 @@ The upload endpoint accepts only the documented Finance Helper CSV template as U
 
 - Requires `imports.create`; reads are protected by `reconciliation.read`.
 - `Idempotency-Key` is mandatory. Reusing it with the same client, source type and exact file content returns the original job. Reusing it with different input returns 409.
-- Valid rows are persisted; invalid row numbers/messages are retained in a bounded validation summary (up to 50 errors plus a truncation flag).
+- Valid rows are persisted; invalid physical source line numbers/messages are retained in a bounded validation summary (up to 50 errors plus a truncation flag). Quoted multiline fields do not shift later row references.
 - An import with no valid rows is persisted as failed with `no_valid_records`; it creates no source records.
 - Client must be active and visible to the authorized organization.
 - Upload bytes are parsed in memory and discarded. **No original file bytes are retained and no private object-storage implementation exists.** The stored digest and byte count are metadata, not a file backup.
@@ -48,3 +48,8 @@ CI uses synthetic PostgreSQL fixtures to exercise:
 ## Hard limitations
 
 These endpoints return 503 outside explicit `FINANCE_HELPER_ENV=development` and use the experimental `finance_helper_poc` schema. The POC does not provide secure original-file storage, malware scanning, native GST portal/ERP import formats, production migrations, a background queue, backup/restore, CA-reviewed tax rules or production deployment. Do not use real taxpayer/client data.
+
+
+## CSV parser correctness hardening (2026-12-10)
+
+The shared parser tracks the physical starting line of each logical CSV record, including records whose quoted fields span multiple physical lines. Malformed quoted headers and malformed record structure are converted to controlled HTTP 422 responses. Unit tests cover encoding, null bytes, header shape, extra values, invalid amounts and the maximum record count. These tests verify parser boundaries, not tax-rule correctness or production security certification.

@@ -25,7 +25,7 @@ Rules:
 - Tax fields may be zero; all ten columns are required.
 - Maximum file size: 4 MiB. Maximum data rows: 5,000.
 - Unsupported columns, duplicate headers, invalid encoding and malformed CSV are rejected.
-- Invalid rows are reported with their source line number; they are not silently accepted.
+- Invalid rows are reported with their physical starting line number in the uploaded CSV; quoted fields spanning multiple lines do not shift later source-row references. They are not silently accepted.
 
 ## Endpoints
 
@@ -73,3 +73,8 @@ Still required: CA-reviewed native source schemas and rules; authentication; org
 ## Strict JSON request parsing (2026-12-09)
 
 The reconciliation preview parser rejects duplicate object keys at every nesting level and rejects non-standard numeric constants (`NaN`, `Infinity`, and `-Infinity`). This avoids ambiguous payload interpretation and non-finite monetary inputs. Invalid strict JSON returns HTTP 422. Pydantic schema errors retain their structured validation details. This hardening does not add authentication, persistence or tenant isolation.
+
+
+## CSV parser boundary tests (2026-12-10)
+
+The parser now tracks physical CSV line positions independently from logical CSV records. A quoted field containing a newline therefore does not shift the source-row references for later records. The parser also converts malformed header quoting into a controlled HTTP 422 response. Automated tests cover UTF-8 BOM handling, invalid UTF-8, null bytes, duplicate/missing/extra headers, extra row values, invalid amounts, malformed quoting and the 5,000-record boundary. This is parser correctness hardening only; it does not expand the accepted template or establish tax correctness.

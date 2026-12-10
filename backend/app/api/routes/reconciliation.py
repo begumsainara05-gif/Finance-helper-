@@ -113,7 +113,10 @@ def _parse_csv(content: bytes) -> tuple[list[dict], list[dict]]:
         raise HTTPException(status_code=422, detail="CSV contains invalid null characters.")
 
     reader = csv.DictReader(io.StringIO(decoded, newline=""), strict=True)
-    headers = reader.fieldnames or []
+    try:
+        headers = reader.fieldnames or []
+    except csv.Error as exc:
+        raise HTTPException(status_code=422, detail="CSV structure is malformed.") from exc
     if len(headers) != len(set(headers)):
         raise HTTPException(status_code=422, detail="CSV contains duplicate column names.")
     normalized_headers = [header.strip().lower() for header in headers]
@@ -130,9 +133,16 @@ def _parse_csv(content: bytes) -> tuple[list[dict], list[dict]]:
 
     valid_rows: list[dict] = []
     errors: list[dict] = []
+    data_row_count = 0
+    previous_line_number = reader.line_num
     try:
-        for row_number, row in enumerate(reader, start=2):
-            if row_number - 1 > MAX_ROWS:
+        for row in reader:
+            data_row_count += 1
+            # DictReader iterates logical CSV records. Track physical source lines
+            # separately because quoted fields may legally span multiple lines.
+            row_number = previous_line_number + 1
+            previous_line_number = reader.line_num
+            if data_row_count > MAX_ROWS:
                 raise HTTPException(status_code=413, detail=f"CSV exceeds the {MAX_ROWS:,}-row limit.")
             if None in row:
                 errors.append({"row": row_number, "message": "Row contains more values than the header."})
