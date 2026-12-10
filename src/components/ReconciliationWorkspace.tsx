@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useFinanceAuth } from "../auth/FinanceAuthProvider";
+import { financeApi, type ApiClient, type ApiImport } from "../api/financeApi";
 import { downloadCsvFile } from "../utils/downloadCsv";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload, Download, Play, ShieldAlert } from "lucide-react";
 
@@ -36,6 +38,7 @@ type MatchResult = {
   explanation: string;
 };
 type RunHistoryItem = { id: string; createdAt: string; gstr2bCount: number; purchaseCount: number; resultCount: number; exactCount: number; reviewCount: number; duplicateCount: number; missingCount: number };
+type PersistedRunItem = { id: string; status: string; result_count: number; created_at: string; completed_at: string | null };
 export type ReconciliationResult = {
   rules_version: string;
   gstr2b_count: number;
@@ -148,6 +151,49 @@ function FilePicker({label,description,file,onChange,preview,disabled}:{label:st
   </label>;
 }
 
+async function fileIdempotencyKey(file: File, clientId: string, sourceType: SourceType): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+  const hex = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
+  return `fh-${sourceType}-${clientId.slice(0, 8)}-${hex}`;
+}
+
+function mapPersistedRun(
+  run: Awaited<ReturnType<typeof financeApi.getRun>>,
+  gstrCount: number,
+  purchaseCount: number
+): ReconciliationResult {
+  const categoryMap: Record<string, string> = {
+    exact: "exact_match",
+    partial: "partial_match",
+    duplicate_candidate: "duplicate_candidate",
+    missing_gstr2b: "missing_in_gstr2b",
+    missing_purchase_register: "missing_in_purchase_register"
+  };
+  const categoryCounts: Record<string, number> = {};
+  Object.entries(run.category_counts).forEach(([key, count]) => {
+    categoryCounts[categoryMap[key] || key] = count;
+  });
+  return {
+    rules_version: run.rules_version,
+    gstr2b_count: gstrCount,
+    purchase_count: purchaseCount,
+    result_count: run.result_count,
+    category_counts: categoryCounts,
+    results: run.matches.map(match => {
+      const summary = match.difference_summary;
+      return {
+        category: summary.category,
+        match_key: summary.match_key,
+        gstr2b_rows: summary.gstr2b_source_rows || [],
+        purchase_rows: summary.purchase_source_rows || [],
+        differences: summary.differences || [],
+        explanation: summary.explanation || ""
+      };
+    }),
+    disclaimer: "Persisted comparison workpaper only. This is not an ITC eligibility determination, GST filing or tax opinion."
+  };
+}
+
 export function ReconciliationWorkspace({onResult}:{onResult:(result:ReconciliationResult|null)=>void}) {
   const [apiStatus,setApiStatus] = useState<"checking"|"online"|"offline">("checking");
   useEffect(() => {
@@ -167,6 +213,59 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
   const [runHistory,setRunHistory] = useState<RunHistoryItem[]>([]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const { accessToken, organizationId } = useFinanceAuth();
+  const session = accessToken && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(organizationId)
+    ? { accessToken, organizationId }
+    : null;
+  const [clients,setClients] = useState<ApiClient[]>([]);
+  const [selectedClientId,setSelectedClientId] = useState("");
+  const [persistedImports,setPersistedImports] = useState<ApiImport[]>([]);
+  const [persistedRuns,setPersistedRuns] = useState<PersistedRunItem[]>([]);
+  const [persistentBusy,setPersistentBusy] = useState(false);
+  const [persistentError,setPersistentError] = useState("");
+  const [persistentSuccess,setPersistentSuccess] = useState("");
+  const [resultSource,setResultSource] = useState<"preview"|"persisted">("preview");
+
+  useEffect(() => {
+    let active = true;
+    if (!session) {
+      setClients([]);
+      setSelectedClientId("");
+      setPersistedImports([]);
+      setPersistedRuns([]);
+      return;
+    }
+    financeApi.listClients(session).then(payload => {
+      if (!active) return;
+      const activeClients = payload.items.filter(client => client.status === "active");
+      setClients(activeClients);
+      setSelectedClientId(current => activeClients.some(client => client.id === current) ? current : activeClients[0]?.id || "");
+    }).catch(caught => {
+      if (active) setPersistentError(caught instanceof Error ? caught.message : "Could not load client workspaces.");
+    });
+    return () => { active = false; };
+  }, [accessToken, organizationId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!session || !selectedClientId) {
+      setPersistedImports([]);
+      setPersistedRuns([]);
+      return;
+    }
+    Promise.all([
+      financeApi.listImports(session, selectedClientId),
+      financeApi.listRuns(session, selectedClientId)
+    ]).then(([imports, runs]) => {
+      if (!active) return;
+      setPersistedImports(imports.items);
+      setPersistedRuns(runs.items);
+      setPersistentError("");
+    }).catch(caught => {
+      if (active) setPersistentError(caught instanceof Error ? caught.message : "Could not load saved workspace history.");
+    });
+    return () => { active = false; };
+  }, [accessToken, organizationId, selectedClientId]);
 
   const runPreview = async () => {
     if (!gstrFile || !purchaseFile || busy) return;
@@ -198,6 +297,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
       const payload = await readApiResponse(response);
       const completed = payload as ReconciliationResult;
       setResult(completed);
+      setResultSource("preview");
       onResult(completed);
       setResultPage(0);
       setRunHistory(current => [{
@@ -215,6 +315,65 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
       setError(caught instanceof Error ? caught.message : "Something went wrong while preparing the preview.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const runPersistent = async () => {
+    if (!gstrFile || !purchaseFile || !session || !selectedClientId || persistentBusy) return;
+    setPersistentBusy(true);
+    setPersistentError("");
+    setPersistentSuccess("");
+    try {
+      const [gstrKey, purchaseKey] = await Promise.all([
+        fileIdempotencyKey(gstrFile, selectedClientId, "gstr2b"),
+        fileIdempotencyKey(purchaseFile, selectedClientId, "purchase_register")
+      ]);
+      const [gstrImport, purchaseImport] = await Promise.all([
+        financeApi.createImport(session, selectedClientId, "gstr2b", gstrFile, gstrKey),
+        financeApi.createImport(session, selectedClientId, "purchase_register", purchaseFile, purchaseKey)
+      ]);
+      if (gstrImport.status !== "completed" || purchaseImport.status !== "completed") {
+        throw new Error("One or both imports failed validation. Review the import history and correct the source CSV files.");
+      }
+      if (gstrImport.invalid_record_count || purchaseImport.invalid_record_count) {
+        const firstError = gstrImport.validation_summary?.errors?.[0] || purchaseImport.validation_summary?.errors?.[0];
+        throw new Error(firstError ? `CSV validation error at row ${firstError.row}: ${firstError.message}` : "Some rows failed validation. Correct them before reconciliation.");
+      }
+      const runKey = `fh-run-${selectedClientId}-${gstrImport.id}-${purchaseImport.id}`;
+      const created = await financeApi.createRun(session, {
+        client_id: selectedClientId,
+        gstr2b_import_job_id: gstrImport.id,
+        purchase_register_import_job_id: purchaseImport.id
+      }, runKey);
+      const savedRun = await financeApi.getRun(session, created.id);
+      const completed = mapPersistedRun(savedRun, gstrImport.valid_record_count, purchaseImport.valid_record_count);
+      setGstrPreview(null);
+      setPurchasePreview(null);
+      setResult(completed);
+      setResultSource("persisted");
+      onResult(completed);
+      setResultPage(0);
+      setPersistentSuccess(`Saved run ${created.id} with ${created.result_count.toLocaleString("en-IN")} classifications.`);
+      const [imports, runs] = await Promise.all([
+        financeApi.listImports(session, selectedClientId),
+        financeApi.listRuns(session, selectedClientId)
+      ]);
+      setPersistedImports(imports.items);
+      setPersistedRuns(runs.items);
+    } catch (caught) {
+      setPersistentError(caught instanceof Error ? caught.message : "The persistent reconciliation could not be completed.");
+      try {
+        const [imports, runs] = await Promise.all([
+          financeApi.listImports(session, selectedClientId),
+          financeApi.listRuns(session, selectedClientId)
+        ]);
+        setPersistedImports(imports.items);
+        setPersistedRuns(runs.items);
+      } catch {
+        // Preserve the primary operation error; history can be refreshed after reconnecting.
+      }
+    } finally {
+      setPersistentBusy(false);
     }
   };
 
@@ -236,7 +395,31 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
   return <div className="import-workspace">
     <section className="panel full-panel import-panel">
       <div className="panel-heading"><div><h3>Start a reconciliation</h3><p>Upload two files using the Finance Helper standard CSV format</p><span className={`api-state ${apiStatus}`}>{apiStatus === "checking" ? "Checking API…" : apiStatus === "online" ? "API connected · Preview only" : "API offline · Start the development backend"}</span></div><div className="import-download-actions"><button className="text-action" type="button" onClick={downloadTemplate}><Download size={14}/> CSV template</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("gstr2b")}><Download size={14}/> Sample GSTR-2B</button><button className="text-action" type="button" onClick={()=>downloadSyntheticSample("purchase_register")}><Download size={14}/> Sample purchase register</button></div></div>
-      <div className="import-safety-note"><ShieldAlert size={17}/><span><strong>Development preview only.</strong> Use synthetic test data, never real taxpayer files. No files or records are saved; authentication and tenant isolation are not implemented.</span></div>
+      <div className="import-safety-note"><ShieldAlert size={17}/><span><strong>Development POC only.</strong> Use synthetic test data, never real taxpayer files. Preview mode is temporary; the authenticated workflow stores normalized records and audit metadata, but not original file bytes.</span></div>
+      <div className="persistent-workspace-panel">
+        <div className="persistent-panel-heading"><div><strong>Save to a client workspace</strong><span>Authenticate, choose an organization and client, then create a durable reconciliation workpaper.</span></div><span className="demo-tag-inline">DEVELOPMENT POC</span></div>
+        {!accessToken ? <p className="persistent-hint">Connect an account in the top bar. OIDC sign-in must be configured by the deployment administrator.</p> : !session ? <p className="persistent-hint">Enter a valid organization UUID in the top bar. Membership and permissions are verified by the API.</p> : <>
+          <label className="persistent-client-select">Client workspace
+            <select aria-label="Persistent client workspace" value={selectedClientId} onChange={event=>setSelectedClientId(event.target.value)}>
+              <option value="">Choose an active client</option>
+              {clients.map(client=><option key={client.id} value={client.id}>{client.display_name}</option>)}
+            </select>
+          </label>
+          {clients.length === 0 && <p className="persistent-hint">No active client workspaces are available for this organization, or your account lacks client-read access.</p>}
+          <button className="button button-primary" type="button" onClick={()=>void runPersistent()} disabled={!gstrFile || !purchaseFile || !selectedClientId || persistentBusy}>
+            {persistentBusy ? <><LoaderCircle className="spin-icon" size={16}/> Saving imports & reconciling…</> : "Save imports & run reconciliation"}
+          </button>
+        </>}
+        {persistentError && <div className="import-error" role="alert"><AlertCircle size={16}/><span>{persistentError}</span></div>}
+        {persistentSuccess && <div className="persistent-success" role="status"><CheckCircle2 size={16}/><span>{persistentSuccess}</span></div>}
+      </div>
+      {session && selectedClientId && <section className="panel full-panel saved-history-panel">
+        <div className="panel-heading"><div><h3>Saved workspace history</h3><p>{clients.find(client=>client.id===selectedClientId)?.display_name || "Selected client"} · server-backed records</p></div><span className="demo-tag-inline">PERSISTED</span></div>
+        <div className="saved-history-columns">
+          <div><strong>Imports</strong>{persistedImports.length ? persistedImports.slice(0,6).map(item=><div className="saved-history-row" key={item.id}><span>{item.source_type === "gstr2b" ? "GSTR-2B" : "Purchase register"}</span><small>{item.valid_record_count} valid · {item.invalid_record_count} invalid</small><b className={item.status === "completed" ? "saved-status-good" : "saved-status-muted"}>{item.status}</b></div>) : <p className="persistent-hint">No saved imports yet.</p>}</div>
+          <div><strong>Reconciliation runs</strong>{persistedRuns.length ? persistedRuns.slice(0,6).map(item=><div className="saved-history-row" key={item.id}><span>{item.id.slice(0,8)}…</span><small>{item.result_count} classifications</small><b className={item.status === "completed" ? "saved-status-good" : "saved-status-muted"}>{item.status}</b></div>) : <p className="persistent-hint">No saved runs yet.</p>}</div>
+        </div>
+      </section>}
       <div className="import-file-grid">
         <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");}} preview={gstrPreview} disabled={busy}/>
         <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");}} preview={purchasePreview} disabled={busy}/>
@@ -259,7 +442,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
       <p className="settings-preview-note">This history exists only while this page remains open. It is not stored on the server and is not a durable audit record.</p>
     </section>}
     {result && <section className="panel full-panel results-panel" aria-live="polite">
-      <div className="panel-heading"><div><h3>Reconciliation preview</h3><p>Rules {result.rules_version} · {result.gstr2b_count.toLocaleString()} GSTR-2B rows compared with {result.purchase_count.toLocaleString()} purchase rows</p></div><div className="import-result-actions"><button className="text-action" type="button" onClick={()=>downloadReconciliationCsv(result,gstrPreview,purchasePreview)}><Download size={14}/> Export results CSV</button><span className="demo-tag-inline">NOT SAVED</span></div></div>
+      <div className="panel-heading"><div><h3>{resultSource === "persisted" ? "Saved reconciliation workpaper" : "Reconciliation preview"}</h3><p>Rules {result.rules_version} · {result.gstr2b_count.toLocaleString()} GSTR-2B rows compared with {result.purchase_count.toLocaleString()} purchase rows</p></div><div className="import-result-actions"><button className="text-action" type="button" onClick={()=>downloadReconciliationCsv(result,gstrPreview,purchasePreview)}><Download size={14}/> Export results CSV</button><span className="demo-tag-inline">{resultSource === "persisted" ? "SAVED" : "NOT SAVED"}</span></div></div>
       <div className="result-count-grid">
         {[
           ["Exact matches",result.category_counts.exact_match || 0,"exact_match"],
