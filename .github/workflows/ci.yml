@@ -176,9 +176,17 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/014_durable_workflow_assertions.sql
+      - name: Apply narrow active-membership predicate
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/015_active_membership_predicate.sql
+      - name: Assert active-membership predicate and self-only visibility
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/015_active_membership_predicate_assertions.sql
       - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_ENV: development
-        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py tests/integration/test_client_api.py
+        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py tests/integration/test_client_api.py tests/integration/test_exception_api.py
