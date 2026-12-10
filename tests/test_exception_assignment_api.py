@@ -114,3 +114,64 @@ def test_revocation_is_disabled_outside_development_poc(monkeypatch):
 
     assert disabled.value.status_code == 503
     assert connection.statements == []
+
+
+class ListingCursor:
+    def __init__(self, *, one=None, rows=None):
+        self.one = one
+        self.rows = rows or []
+
+    async def fetchone(self):
+        return self.one
+
+    async def fetchall(self):
+        return self.rows
+
+
+class ListingConnection:
+    def __init__(self):
+        self.statements = []
+
+    async def execute(self, query, params=None):
+        normalized = " ".join(query.split())
+        self.statements.append((normalized, params))
+        if "SELECT client_id::text FROM finance_helper_poc.exception_cases" in normalized:
+            return ListingCursor(one=(CLIENT_ID,))
+        if normalized.startswith("SELECT count(*) FROM finance_helper_poc.exception_assignments"):
+            return ListingCursor(one=(2,))
+        if normalized.startswith("SELECT id::text, assigned_user_id::text"):
+            return ListingCursor(rows=[
+                (str(ASSIGNMENT_ID), ASSIGNEE_ID, ASSIGNER_ID, "revoked", None, None),
+            ])
+        return ListingCursor()
+
+
+def test_assignment_history_is_tenant_scoped_and_paginated(monkeypatch):
+    from backend.app.api.routes.exceptions import list_exception_assignments
+
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    connection = ListingConnection()
+    result = asyncio.run(
+        list_exception_assignments(CASE_ID, limit=1, offset=1, context=_context(connection))
+    )
+
+    assert result["total_count"] == 2
+    assert result["limit"] == 1
+    assert result["offset"] == 1
+    assert result["items"][0]["status"] == "revoked"
+    assert connection.statements[1][1] == (str(CASE_ID),)
+    assert connection.statements[2][1] == (str(CASE_ID), 1, 1)
+    assert "ORDER BY assigned_at DESC, id DESC" in connection.statements[2][0]
+
+
+def test_assignment_history_is_disabled_outside_development_poc(monkeypatch):
+    from backend.app.api.routes.exceptions import list_exception_assignments
+
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    connection = ListingConnection()
+    with pytest.raises(HTTPException) as disabled:
+        asyncio.run(
+            list_exception_assignments(CASE_ID, context=_context(connection))
+        )
+    assert disabled.value.status_code == 503
+    assert connection.statements == []
