@@ -228,4 +228,22 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(contents[2]).toContain("INV-004");
   });
 
+  it("rejects empty, oversized and non-CSV files before any API upload", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () => apiResponse({ status: "ok" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<ReconciliationWorkspace onResult={vi.fn()} />);
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await user.upload(inputs[0], new File([], "empty.csv", { type: "text/csv" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("selected CSV file is empty");
+    expect(screen.getByRole("button", { name: /Validate & reconcile/ })).toBeDisabled();
+
+    await user.upload(inputs[0], new File(["x".repeat(4 * 1024 * 1024 + 1)], "too-large.csv", { type: "text/csv" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("exceeds the 4 MiB file limit");
+
+    await user.upload(inputs[0], new File(["not csv"], "notes.txt", { type: "text/plain" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(".csv extension");
+    expect(fetchMock.mock.calls.length).toBe(1);
+  });
+
 });
