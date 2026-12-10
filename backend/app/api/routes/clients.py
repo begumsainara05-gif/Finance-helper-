@@ -33,13 +33,6 @@ class ClientCreate(BaseModel):
         return normalized
 
 
-class ClientRecord(BaseModel):
-    id: str
-    display_name: str
-    status: Literal["active", "archived"]
-    created_at: str
-
-
 def _require_development_poc() -> None:
     if os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() != "development":
         raise HTTPException(
