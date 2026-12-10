@@ -32,7 +32,7 @@ describe("authenticated Finance Helper API client", () => {
   });
 
   it("uploads CSV bytes with a stable idempotency key and no JSON content type", async () => {
-    const fetchMock = vi.fn(async () => response({
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({
       id: "c1000000-0000-4000-8000-000000000001",
       status: "completed",
       original_file_bytes_retained: false
