@@ -2,7 +2,8 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from psycopg_pool import AsyncConnectionPool
+from psycopg import Error as PsycopgError
+from psycopg_pool import AsyncConnectionPool, PoolClosed, PoolTimeout, TooManyRequests
 
 from backend.app.auth.identity import VerifiedIdentity, require_verified_identity
 from backend.app.auth.repository import (
@@ -63,8 +64,14 @@ async def list_organizations(
 ) -> dict:
     _require_development_poc()
     pool = _pool_or_503(request)
-    user_id = await _resolve_user(pool, identity)
-    memberships = await list_active_memberships(pool, internal_user_id=user_id)
+    try:
+        user_id = await _resolve_user(pool, identity)
+        memberships = await list_active_memberships(pool, internal_user_id=user_id)
+    except (PsycopgError, PoolClosed, PoolTimeout, TooManyRequests) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Organization directory is temporarily unavailable.",
+        ) from exc
     return {
         "items": [
             {
@@ -88,10 +95,16 @@ async def list_organization_members(
 ) -> dict:
     _require_development_poc()
     pool = _pool_or_503(request)
-    user_id = await _resolve_user(pool, identity)
-    membership = await get_active_membership(
-        pool, internal_user_id=user_id, organization_id=str(organization_id)
-    )
+    try:
+        user_id = await _resolve_user(pool, identity)
+        membership = await get_active_membership(
+            pool, internal_user_id=user_id, organization_id=str(organization_id)
+        )
+    except (PsycopgError, PoolClosed, PoolTimeout, TooManyRequests) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Organization member directory is temporarily unavailable.",
+        ) from exc
     if membership is None:
         raise HTTPException(status_code=403, detail="Organization access is not authorized.")
     if membership.role not in {"owner", "admin"}:
@@ -105,6 +118,11 @@ async def list_organization_members(
         )
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail="Organization selection is invalid.") from exc
+    except (PsycopgError, PoolClosed, PoolTimeout, TooManyRequests) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Organization member directory is temporarily unavailable.",
+        ) from exc
     return {
         "items": [
             {
