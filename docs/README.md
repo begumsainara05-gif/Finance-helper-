@@ -42,7 +42,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [36 Tenant-Authorized Client API POC](36-tenant-authorized-client-api-poc.md) | Development-only client list/create/archive endpoints using same-transaction identity, membership, role and RLS checks |
 | [37 Tenant-Authorized Exception Workflow API POC](37-tenant-authorized-exception-workflow-api-poc.md) | Development-only exception queue, comments, active-member assignment, status lifecycle and atomic audit writes |
 | [38 Tenant-Scoped Audit History API POC](38-tenant-scoped-audit-history-api-poc.md) | Development-only read-only audit history endpoint restricted to owner/admin roles |
-| [37 Tenant-Authorized Exception Workflow API POC](37-tenant-authorized-exception-workflow-api-poc.md) | Development-only exception queue, comments, active-member assignment, status lifecycle and atomic audit writes |
+| [39 Persistent Import and Reconciliation API POC](39-persistent-import-and-reconciliation-api-poc.md) | Development-only CSV import persistence, idempotency, run execution, match lineage and exception generation |
 
 ## Experimental engineering artifacts
 
