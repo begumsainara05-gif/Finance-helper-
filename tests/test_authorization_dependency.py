@@ -3,7 +3,8 @@ import asyncio
 
 import pytest
 from fastapi import FastAPI, HTTPException
-from psycopg_pool import AsyncConnectionPool
+from psycopg import OperationalError
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from starlette.requests import Request
 
 from backend.app.auth.dependencies import require_authorized_tenant
@@ -84,8 +85,8 @@ def test_invalid_organization_id_is_rejected_before_pool_acquisition():
 @pytest.mark.parametrize(
     "database_error",
     [
-        pytest.param(__import__("psycopg").OperationalError("synthetic connection detail"), id="driver-error"),
-        pytest.param(__import__("psycopg_pool").PoolTimeout("synthetic pool detail"), id="pool-timeout"),
+        pytest.param(OperationalError("synthetic connection detail"), id="driver-error"),
+        pytest.param(PoolTimeout("synthetic pool detail"), id="pool-timeout"),
     ],
 )
 def test_database_acquisition_failures_are_sanitized_as_service_unavailable(
