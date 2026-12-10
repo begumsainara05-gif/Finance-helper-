@@ -33,4 +33,4 @@ This is intentionally a development-only POC endpoint set. Each route returns 50
 
 No production identity provider, customer onboarding, invitation flow, production database migration, backups, retention execution, secure file storage, GST format ingestion, or production deployment has been implemented. Import, reconciliation, exception and reporting routes are not yet persistent. The API is not production-ready.
 
-The PostgreSQL integration tests use fabricated identities, organizations, memberships and client names in the disposable CI database. The JWT verifier itself is covered separately by the unit/API test suite; this route integration suite overrides only the verified-identity dependency to focus on tenant authorization and SQL behavior.
+The PostgreSQL integration tests invoke the route operations with fabricated identities, organizations, memberships and client names in the disposable CI database. They use the real same-transaction authorization helper and RLS policies. The FastAPI authorization dependency and JWT verifier are covered separately by their own test suites; the client integration suite focuses on the route operations and SQL behavior.
