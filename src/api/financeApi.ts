@@ -83,8 +83,7 @@ export const financeApi = {
   listRuns: (session: ApiSession, clientId: string) =>
     request<{ items: { id: string; client_id: string; status: string; result_count: number; created_at: string; completed_at: string | null }[] }>(
       session, `/api/v1/reconciliation/runs?client_id=${encodeURIComponent(clientId)}&limit=100`
-    )
-
+    ),
   listExceptions: (session: ApiSession, options: { clientId?: string; status?: string; limit?: number; offset?: number } = {}) => {
     const query = new URLSearchParams();
     if (options.clientId) query.set("client_id", options.clientId);
