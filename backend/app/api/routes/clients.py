@@ -92,7 +92,7 @@ async def list_clients(
         )
         search_pattern = f"%{escaped_search}%"
 
-    where = "WHERE (%s IS NULL OR display_name ILIKE %s ESCAPE E'\\\\\\\\') AND (%s IS NULL OR status = %s)"
+    where = "WHERE (%s::text IS NULL OR display_name ILIKE %s ESCAPE E'\\\\') AND (%s::text IS NULL OR status = %s)"
     parameters = (search_pattern, search_pattern, client_status, client_status)
     count_cursor = await context.connection.execute(
         f"SELECT count(*) FROM finance_helper_poc.clients {where}",
