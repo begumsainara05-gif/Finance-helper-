@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { financeApi, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
-import { Activity, AlertCircle, ArrowRight, BriefcaseBusiness, ClipboardList, FileSpreadsheet, LoaderCircle, PlusCircle, RefreshCw, Users } from "lucide-react";
+import { Activity, AlertCircle, ArrowRight, BriefcaseBusiness, ClipboardList, FileSpreadsheet, LoaderCircle, PlusCircle, RefreshCw } from "lucide-react";
 
 type Section = "Overview" | "Clients" | "Reconciliation" | "Exceptions" | "Reports" | "Team";
 type RunSummary = {
