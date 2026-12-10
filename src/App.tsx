@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
 import { downloadCsvFile } from "./utils/downloadCsv";
+import { FinanceAuthControls } from "./auth/FinanceAuthProvider";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
@@ -119,7 +120,7 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{section}</strong></div></div>
-          <div className="topbar-actions"><div className="demo-pill"><span/> DEMO WORKSPACE</div><button className="icon-button notification" aria-label="Notifications unavailable in demo" disabled title="Notification delivery is not connected."><Bell size={18}/><i/></button><div className="topbar-avatar">SA</div></div>
+          <div className="topbar-actions"><FinanceAuthControls/><div className="demo-pill"><span/> DEMO WORKSPACE</div><button className="icon-button notification" aria-label="Notifications unavailable in demo" disabled title="Notification delivery is not connected."><Bell size={18}/><i/></button><div className="topbar-avatar">SA</div></div>
         </header>
 
         <div className="page-content">

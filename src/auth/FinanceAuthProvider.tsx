@@ -1,0 +1,205 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+export type FinanceSession = {
+  accessToken: string;
+  organizationId: string;
+};
+
+type FinanceAuthContextValue = {
+  accessToken: string | null;
+  organizationId: string;
+  setOrganizationId: (value: string) => void;
+  configured: boolean;
+  busy: boolean;
+  error: string;
+  signIn: () => Promise<void>;
+  signOut: () => void;
+};
+
+const FinanceAuthContext = createContext<FinanceAuthContextValue | null>(null);
+const ISSUER = import.meta.env.VITE_FINANCE_HELPER_OIDC_ISSUER || "";
+const CLIENT_ID = import.meta.env.VITE_FINANCE_HELPER_OIDC_CLIENT_ID || "";
+const API_AUDIENCE = import.meta.env.VITE_FINANCE_HELPER_OIDC_AUDIENCE || "";
+const REDIRECT_URI = import.meta.env.VITE_FINANCE_HELPER_OIDC_REDIRECT_URI || window.location.origin;
+const STATE_KEY = "finance-helper.oauth.state";
+const VERIFIER_KEY = "finance-helper.oauth.verifier";
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  bytes.forEach(value => { binary += String.fromCharCode(value); });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function randomValue(size = 32): string {
+  const bytes = new Uint8Array(size);
+  crypto.getRandomValues(bytes);
+  return base64Url(bytes);
+}
+
+async function discover(): Promise<{ authorization_endpoint: string; token_endpoint: string }> {
+  if (!ISSUER || !CLIENT_ID) throw new Error("OIDC sign-in is not configured for this environment.");
+  const response = await fetch(`${ISSUER.endsWith("/") ? ISSUER.slice(0, -1) : ISSUER}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("The identity provider discovery request failed.");
+  const metadata = await response.json();
+  if (metadata.issuer !== ISSUER || typeof metadata.authorization_endpoint !== "string" || typeof metadata.token_endpoint !== "string") {
+    throw new Error("The identity provider metadata did not match the configured issuer.");
+  }
+  for (const endpoint of [metadata.authorization_endpoint, metadata.token_endpoint]) {
+    const parsed = new URL(endpoint);
+    const localDevelopment = import.meta.env.DEV && ["localhost", "127.0.0.1"].includes(parsed.hostname);
+    if (parsed.protocol !== "https:" && !localDevelopment) throw new Error("The identity provider must use HTTPS.");
+  }
+  return metadata;
+}
+
+async function readJson(response: Response): Promise<any> {
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = typeof payload?.detail === "string" ? payload.detail : "The request could not be completed.";
+    throw new Error(detail);
+  }
+  return payload;
+}
+
+export function FinanceAuthProvider({ children }: { children: ReactNode }) {
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [organizationId, setOrganizationId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const callbackStarted = useRef(false);
+  const configured = Boolean(ISSUER && CLIENT_ID);
+
+  useEffect(() => {
+    if (callbackStarted.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const oauthError = params.get("error");
+    if (oauthError) {
+      callbackStarted.current = true;
+      setError("The identity provider cancelled or rejected sign-in.");
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
+    if (!code) return;
+    callbackStarted.current = true;
+    const state = params.get("state") || "";
+    const expectedState = sessionStorage.getItem(STATE_KEY) || "";
+    const verifier = sessionStorage.getItem(VERIFIER_KEY) || "";
+    sessionStorage.removeItem(STATE_KEY);
+    sessionStorage.removeItem(VERIFIER_KEY);
+    window.history.replaceState({}, document.title, window.location.pathname);
+    if (!state || !expectedState || state !== expectedState || !verifier) {
+      setError("Sign-in could not be verified. Please start again.");
+      return;
+    }
+
+    let active = true;
+    setBusy(true);
+    void (async () => {
+      try {
+        const metadata = await discover();
+        const response = await fetch(metadata.token_endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+          body: new URLSearchParams({
+            grant_type: "authorization_code",
+            client_id: CLIENT_ID,
+            code,
+            redirect_uri: REDIRECT_URI,
+            code_verifier: verifier
+          })
+        });
+        const tokenPayload = await readJson(response);
+        if (typeof tokenPayload.access_token !== "string" || !tokenPayload.access_token) {
+          throw new Error("The identity provider did not return an access token.");
+        }
+        const verify = await fetch("/api/v1/auth/session", {
+          headers: { Authorization: `Bearer ${tokenPayload.access_token}` }
+        });
+        await readJson(verify);
+        if (active) {
+          setAccessToken(tokenPayload.access_token);
+          setError("");
+        }
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : "Sign-in failed.");
+      } finally {
+        if (active) setBusy(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const signIn = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      const metadata = await discover();
+      const verifier = randomValue(48);
+      const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+      const state = randomValue(32);
+      sessionStorage.setItem(STATE_KEY, state);
+      sessionStorage.setItem(VERIFIER_KEY, verifier);
+      const url = new URL(metadata.authorization_endpoint);
+      const authorizationParams = new URLSearchParams({
+        response_type: "code",
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        scope: "openid",
+        state,
+        code_challenge: challenge,
+        code_challenge_method: "S256"
+      });
+      if (API_AUDIENCE) authorizationParams.set("audience", API_AUDIENCE);
+      url.search = authorizationParams.toString();
+      window.location.assign(url.toString());
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not start sign-in.");
+      setBusy(false);
+    }
+  };
+
+  const signOut = () => {
+    setAccessToken(null);
+    setOrganizationId("");
+    setError("");
+  };
+
+  const value = useMemo(() => ({
+    accessToken, organizationId, setOrganizationId, configured, busy, error, signIn, signOut
+  }), [accessToken, organizationId, configured, busy, error]);
+
+  return <FinanceAuthContext.Provider value={value}>{children}</FinanceAuthContext.Provider>;
+}
+
+const EMPTY_AUTH_CONTEXT: FinanceAuthContextValue = {
+  accessToken: null,
+  organizationId: "",
+  setOrganizationId: () => {},
+  configured: Boolean(ISSUER && CLIENT_ID),
+  busy: false,
+  error: "",
+  signIn: async () => {},
+  signOut: () => {}
+};
+
+export function useFinanceAuth(): FinanceAuthContextValue {
+  return useContext(FinanceAuthContext) || EMPTY_AUTH_CONTEXT;
+}
+
+export function FinanceAuthControls() {
+  const { accessToken, organizationId, setOrganizationId, configured, busy, error, signIn, signOut } = useFinanceAuth();
+  return <div className="auth-controls">
+    {accessToken ? <>
+      <span className="auth-connected"><i/> Authenticated session</span>
+      <label className="org-id-control">
+        <span>Organization ID</span>
+        <input aria-label="Organization ID" value={organizationId} onChange={event => setOrganizationId(event.target.value.trim())} placeholder="Paste authorized organization UUID" />
+      </label>
+      <button className="button button-secondary auth-button" type="button" onClick={signOut}>Sign out</button>
+    </> : <button className="button button-secondary auth-button" type="button" onClick={() => void signIn()} disabled={!configured || busy}>
+      {busy ? "Connecting…" : configured ? "Connect account" : "Sign-in not configured"}
+    </button>}
+    {error && <span className="auth-error" role="alert">{error}</span>}
+  </div>;
+}

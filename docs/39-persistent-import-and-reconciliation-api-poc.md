@@ -4,6 +4,7 @@
 - Import route: `POST /api/v1/imports?client_id=...&source_type=gstr2b|purchase_register`
 - Import history: `GET /api/v1/imports` and `GET /api/v1/imports/{job_id}`
 - Reconciliation route: `POST /api/v1/reconciliation/runs`
+- Run history: `GET /api/v1/reconciliation/runs?client_id=...`
 - Run detail: `GET /api/v1/reconciliation/runs/{run_id}`
 
 ## Import lifecycle

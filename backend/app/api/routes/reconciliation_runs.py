@@ -321,6 +321,44 @@ async def create_reconciliation_run(
     )
 
 
+@router.get("", summary="List persisted reconciliation runs for the authorized organization")
+async def list_reconciliation_runs(
+    client_id: UUID | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=10_000),
+    context: AuthorizedTenantContext = Depends(require_authorized_tenant("reconciliation.read")),
+) -> dict:
+    _require_development_poc()
+    cursor = await context.connection.execute(
+        """
+        SELECT id::text, client_id::text, rules_version, status,
+               result_count, created_at, started_at, completed_at
+        FROM finance_helper_poc.reconciliation_runs
+        WHERE (%s::uuid IS NULL OR client_id = %s::uuid)
+        ORDER BY created_at DESC, id DESC
+        LIMIT %s OFFSET %s
+        """,
+        (str(client_id) if client_id else None, str(client_id) if client_id else None, limit, offset),
+    )
+    return {
+        "items": [
+            {
+                "id": row[0],
+                "client_id": row[1],
+                "rules_version": row[2],
+                "status": row[3],
+                "result_count": row[4],
+                "created_at": row[5],
+                "started_at": row[6],
+                "completed_at": row[7],
+            }
+            for row in await cursor.fetchall()
+        ],
+        "limit": limit,
+        "offset": offset,
+    }
+
+
 @router.get("/{run_id}", summary="Read a reconciliation run and traceable match results")
 async def get_reconciliation_run(
     run_id: UUID,
