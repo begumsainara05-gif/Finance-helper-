@@ -151,7 +151,7 @@ function App() {
               <section className="panel full-panel"><div className="panel-heading"><div><h3>Demo data only</h3><p>Sign in and select an organization to see persisted workspace metrics.</p></div></div><p className="settings-preview-note">These figures are illustrative and are not connected to saved client or reconciliation records.</p></section>
             </>)} 
 
-          {section === "Clients"{section === "Clients" && (accessToken && organizationId
+          {section === "Clients" && (accessToken && organizationId
             ? <PersistentClientWorkspace session={{ accessToken, organizationId }} canManage={canManageClients}/>
             : accessToken
               ? <section className="panel full-panel placeholder-panel"><div className="placeholder-icon"><BriefcaseBusiness size={22}/></div><h3>Select an organization workspace</h3><p>Choose an active organization from the workspace selector in the top bar to load its saved client records.</p></section>
