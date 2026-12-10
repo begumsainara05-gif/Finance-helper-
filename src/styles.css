@@ -572,3 +572,7 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 .import-file-size { display:block; margin-top:3px; color:#8b7c6d; font-size:10px; font-weight:600; }
 .import-file-card:focus-within { outline:2px solid #c8a256; outline-offset:3px; }
 .import-file-card.is-disabled { cursor:not-allowed; opacity:.72; }
+
+.assignment-history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.assignment-history-row > div { min-width: 0; }
+.assignment-history-row .text-action { flex: 0 0 auto; }
