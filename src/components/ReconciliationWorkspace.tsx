@@ -182,7 +182,7 @@ function mapPersistedRun(
     results: run.matches.map(match => {
       const summary = match.difference_summary;
       return {
-        category: summary.category,
+        category: categoryMap[match.classification] || match.classification,
         match_key: summary.match_key,
         gstr2b_rows: summary.gstr2b_source_rows || [],
         purchase_rows: summary.purchase_source_rows || [],
