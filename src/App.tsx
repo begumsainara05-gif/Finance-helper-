@@ -189,7 +189,11 @@ function App() {
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
           </div>}
           {section === "Reports" && (accessToken && organizationId ? <PersistentReportsWorkspace session={{ accessToken, organizationId }}/> : <ReportsPanel result={liveResult}/>)}
-          {section === "Team" && <TeamPanel items={reviewItems} assignments={teamAssignments} onAssign={(id,member)=>setTeamAssignments(current=>({...current,[id]:member}))}/>}
+          {section === "Team" && (accessToken && organizationId
+            ? <PersistentTeamWorkspace session={{ accessToken, organizationId }} canView={activeOrganization?.role === "owner" || activeOrganization?.role === "admin"}/>
+            : accessToken
+              ? <section className="panel full-panel placeholder-panel"><div className="placeholder-icon"><Users size={22}/></div><h3>Select an organization workspace</h3><p>Choose an active organization in the top bar to load its team directory.</p></section>
+              : <TeamPanel items={reviewItems} assignments={teamAssignments} onAssign={(id,member)=>setTeamAssignments(current=>({...current,[id]:member}))}/>)}
           <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
         </div>
       </main>
