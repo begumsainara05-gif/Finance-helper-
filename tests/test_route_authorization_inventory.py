@@ -3,8 +3,27 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from backend.app.api.routes.audit import router as audit_router
+from backend.app.api.routes.auth import router as auth_router
+from backend.app.api.routes.clients import router as clients_router
+from backend.app.api.routes.exceptions import router as exceptions_router
+from backend.app.api.routes.health import router as health_router
+from backend.app.api.routes.imports import router as imports_router
+from backend.app.api.routes.reconciliation import router as preview_router
+from backend.app.api.routes.reconciliation_runs import router as runs_router
 from backend.app.auth.identity import require_verified_identity
 from backend.app.main import app
+
+ROUTERS = (
+    health_router,
+    auth_router,
+    audit_router,
+    clients_router,
+    exceptions_router,
+    imports_router,
+    runs_router,
+    preview_router,
+)
 
 
 PROTECTED_PERMISSIONS = {
@@ -40,16 +59,15 @@ INTENTIONALLY_PUBLIC_DEVELOPMENT_ROUTES = {
 
 def _api_routes() -> dict[tuple[str, str], object]:
     result: dict[tuple[str, str], object] = {}
-    for route in app.routes:
-        path = getattr(route, "path", None)
-        methods = getattr(route, "methods", None)
-        if not isinstance(path, str) or not path.startswith("/api/v1") or not hasattr(route, "dependant"):
-            continue
-        for method in methods or set():
-            if method in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
-                result[(route.path, method)] = route
+    for router in ROUTERS:
+        for route in router.routes:
+            path = f"/api/v1{route.path}"
+            if not hasattr(route, "dependant"):
+                continue
+            for method in route.methods or set():
+                if method in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+                    result[(path, method)] = route
     return result
-
 
 def _dependency_calls(route: object) -> Iterator[object]:
     def walk(dependant) -> Iterator[object]:
@@ -67,6 +85,13 @@ def test_every_versioned_api_operation_is_in_the_explicit_route_inventory() -> N
         | INTENTIONALLY_PUBLIC_DEVELOPMENT_ROUTES
     )
     assert set(_api_routes()) == expected
+    openapi_operations = {
+        (path, method.upper())
+        for path, operations in app.openapi()["paths"].items()
+        if path.startswith("/api/v1")
+        for method in operations
+    }
+    assert openapi_operations == expected
 
 
 def test_every_business_route_has_exactly_one_fixed_server_permission() -> None:
