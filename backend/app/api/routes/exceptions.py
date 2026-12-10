@@ -291,6 +291,56 @@ async def update_exception_status(
     return {"id": existing[0], "status": existing[1]}
 
 
+@router.get(
+    "/{case_id}/assignments",
+    summary="List assignment history for an exception",
+)
+async def list_exception_assignments(
+    case_id: UUID,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=10_000),
+    context: AuthorizedTenantContext = Depends(require_authorized_tenant("exceptions.read")),
+) -> dict:
+    _require_development_poc()
+    await _case_client_id(context, case_id)
+    count_cursor = await context.connection.execute(
+        """
+        SELECT count(*)
+        FROM finance_helper_poc.exception_assignments
+        WHERE exception_case_id = %s
+        """,
+        (str(case_id),),
+    )
+    total_count = (await count_cursor.fetchone())[0]
+    cursor = await context.connection.execute(
+        """
+        SELECT id::text, assigned_user_id::text, assigned_by_user_id::text,
+               status, assigned_at, revoked_at
+        FROM finance_helper_poc.exception_assignments
+        WHERE exception_case_id = %s
+        ORDER BY assigned_at DESC, id DESC
+        LIMIT %s OFFSET %s
+        """,
+        (str(case_id), limit, offset),
+    )
+    return {
+        "items": [
+            {
+                "id": row[0],
+                "assigned_user_id": row[1],
+                "assigned_by_user_id": row[2],
+                "status": row[3],
+                "assigned_at": row[4],
+                "revoked_at": row[5],
+            }
+            for row in await cursor.fetchall()
+        ],
+        "total_count": total_count,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
 @router.post(
     "/{case_id}/assignments/{assignment_id}/revoke",
     summary="Revoke the active assignment for an exception",
