@@ -167,13 +167,8 @@ def test_import_rejects_archived_client(database_url: str) -> None:
     async def scenario() -> None:
         pool = await open_pool(database_url)
         try:
-            async with authorized_tenant_transaction(
-                pool,
-                identity=VerifiedIdentity(SUBJECT, ISSUER),
-                organization_id=ORG,
-                required_permission="clients.manage",
-            ) as context:
-                await context.connection.execute(
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
                     "UPDATE finance_helper_poc.clients SET status = 'archived' WHERE id = %s",
                     (CLIENT,),
                 )
@@ -190,6 +185,11 @@ def test_import_rejects_archived_client(database_url: str) -> None:
                     )
                 assert rejected.value.status_code == 409
         finally:
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    "UPDATE finance_helper_poc.clients SET status = 'active' WHERE id = %s",
+                    (CLIENT,),
+                )
             await pool.close()
 
     asyncio.run(scenario())
