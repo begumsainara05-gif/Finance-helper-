@@ -37,7 +37,7 @@ function randomValue(size = 32): string {
 
 async function discover(): Promise<{ authorization_endpoint: string; token_endpoint: string }> {
   if (!ISSUER || !CLIENT_ID) throw new Error("OIDC sign-in is not configured for this environment.");
-  const response = await fetch(`${ISSUER.replace(/\\/$/, "")}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } });
+  const response = await fetch(`${ISSUER.endsWith("/") ? ISSUER.slice(0, -1) : ISSUER}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("The identity provider discovery request failed.");
   const metadata = await response.json();
   if (metadata.issuer !== ISSUER || typeof metadata.authorization_endpoint !== "string" || typeof metadata.token_endpoint !== "string") {
@@ -72,6 +72,13 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
     if (callbackStarted.current) return;
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
+    const oauthError = params.get("error");
+    if (oauthError) {
+      callbackStarted.current = true;
+      setError("The identity provider cancelled or rejected sign-in.");
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
     if (!code) return;
     callbackStarted.current = true;
     const state = params.get("state") || "";
