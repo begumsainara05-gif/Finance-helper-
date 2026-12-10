@@ -8,8 +8,8 @@ import { PersistentReportsWorkspace } from "./components/PersistentReportsWorksp
 import { PersistentOverviewWorkspace } from "./components/PersistentOverviewWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
-  Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
-  LayoutGrid, Menu, MoreHorizontal, Plus, Search, Settings, ShieldCheck,
+  Check, ChevronDown, CircleHelp, FileSpreadsheet, Filter, Home,
+  LayoutGrid, Menu, Plus, Search, Settings, ShieldCheck,
   Users, X, Download, ClipboardList, UserPlus
 } from "lucide-react";
 
@@ -44,7 +44,6 @@ function App() {
   const canManageClients = activeOrganization?.role === "owner" || activeOrganization?.role === "admin";
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const period = "November 2026";
   const [clientSearch, setClientSearch] = useState("");
   const [exceptionSearch, setExceptionSearch] = useState("");
   const [clientStatusFilter, setClientStatusFilter] = useState("All statuses");
@@ -81,12 +80,6 @@ function App() {
         tone: item.category === "partial_match" || item.category === "duplicate_candidate" ? "amber" : "red"
       }))
     : exceptions;
-
-  const attentionBreakdown = [
-    { label: "Field differences", count: reviewItems.filter(item => item.issue === "Field differences" || item.issue.toLowerCase().includes("differs")).length, description: "Values need reviewer comparison", tone: "amber" },
-    { label: "Missing records", count: reviewItems.filter(item => item.issue.toLowerCase().includes("missing")).length, description: "Present in only one source", tone: "red" },
-    { label: "Duplicate candidates", count: reviewItems.filter(item => item.issue.toLowerCase().includes("duplicate")).length, description: "Potential duplicate keys", tone: "blue" }
-  ];
 
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
   const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
