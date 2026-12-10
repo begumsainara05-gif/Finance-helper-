@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -16,7 +17,7 @@ from backend.app.auth.dependencies import require_authorized_tenant
 from backend.app.services.reconciliation import InvoiceRecord, RULES_VERSION, reconcile_records
 
 router = APIRouter(prefix="/reconciliation/runs", tags=["reconciliation-runs-poc"])
-IDEMPOTENCY_PATTERN = __import__("re").compile(r"^[A-Za-z0-9._:-]{1,160}$")
+IDEMPOTENCY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
 CLASSIFICATION_MAP = {
     "exact_match": "exact",
     "partial_match": "partial",
