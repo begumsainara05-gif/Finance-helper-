@@ -49,6 +49,9 @@ BEGIN
     IF finance_helper_poc.has_permission('exceptions.review') THEN
         RAISE EXCEPTION 'synthetic preparer must not gain exception review';
     END IF;
+    IF finance_helper_poc.lock_active_client('13000000-0000-4000-8000-000000000001') <> 'active' THEN
+        RAISE EXCEPTION 'preparer must be able to verify and lock an active client without UPDATE permission';
+    END IF;
     INSERT INTO finance_helper_poc.exception_cases
         (organization_id, client_id, reconciliation_run_id, case_key, status)
     VALUES
