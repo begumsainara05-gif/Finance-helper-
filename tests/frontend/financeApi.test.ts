@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { financeApi, FinanceApiError } from "../../src/api/financeApi";
+import { financeApi, FinanceApiError, FINANCE_SESSION_INVALID_EVENT } from "../../src/api/financeApi";
 
 function response(payload: unknown, status = 200) {
   return {
@@ -17,7 +17,6 @@ const session = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("authenticated Finance Helper API client", () => {
-
   it("loads verified organizations and owner/admin member identifiers without a client-selected tenant header", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response({ items: [{ id: session.organizationId, name: "Synthetic Firm", role: "owner" }] }))
@@ -40,7 +39,6 @@ describe("authenticated Finance Helper API client", () => {
       expect((init as RequestInit).cache).toBe("no-store");
     }
   });
-
 
   it("attaches bearer and organization headers to tenant-scoped reads", async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({ items: [] }));
@@ -118,6 +116,32 @@ describe("authenticated Finance Helper API client", () => {
     expect(headers.get("Content-Type")).toBe("text/csv");
     expect(headers.get("Idempotency-Key")).toBe("fh-test-idempotency");
     expect(init?.body).toBe(file);
+  });
+
+  it("signals session invalidation on HTTP 401 but not on permission-denied HTTP 403", async () => {
+    const listener = vi.fn();
+    window.addEventListener(FINANCE_SESSION_INVALID_EVENT, listener);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ detail: "Authentication is no longer valid." }, 401))
+      .mockResolvedValueOnce(response({ detail: "Organization access is not authorized." }, 403));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(financeApi.listClients(session)).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    await expect(financeApi.listClients(session)).rejects.toMatchObject({ status: 403 });
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(FINANCE_SESSION_INVALID_EVENT, listener);
+  });
+
+  it("signals invalidation for identity-scoped requests too", async () => {
+    const listener = vi.fn();
+    window.addEventListener(FINANCE_SESSION_INVALID_EVENT, listener);
+    vi.stubGlobal("fetch", vi.fn(async () => response({ detail: "Authentication is no longer valid." }, 401)));
+
+    await expect(financeApi.listOrganizations("synthetic-access-token")).rejects.toMatchObject({ status: 401 });
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(FINANCE_SESSION_INVALID_EVENT, listener);
   });
 
   it("surfaces authorization failures without swallowing HTTP status", async () => {
