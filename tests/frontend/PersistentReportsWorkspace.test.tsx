@@ -47,7 +47,7 @@ describe("persistent reports and audit workspace", () => {
         id: run.client_id, display_name: "Synthetic Co", status: "active", created_at: run.created_at
       }], total_count: 1, limit: 100, offset: 0 });
       if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [run], limit: 100, offset: 0 });
-      if (url === "/api/v1/audit?limit=50&offset=0") return response({ items: [{
+      if (url === "/api/v1/audit-events?limit=50&offset=0") return response({ items: [{
         id: "b7000000-0000-4000-8000-000000000001",
         actor_user_id: "b8000000-0000-4000-8000-000000000001",
         event_type: "reconciliation.completed",
@@ -80,7 +80,7 @@ describe("persistent reports and audit workspace", () => {
         id: run.client_id, display_name: "Synthetic Co", status: "active", created_at: run.created_at
       }], total_count: 1, limit: 100, offset: 0 });
       if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [run], limit: 100, offset: 0 });
-      if (url.startsWith("/api/v1/audit?")) return response({ detail: "Audit access is not available for this role." }, 403);
+      if (url.startsWith("/api/v1/audit-events?")) return response({ detail: "Audit access is not available for this role." }, 403);
       if (url.startsWith(`/api/v1/reconciliation/runs/${run.id}?`)) return response(detail);
       return response({ detail: "Unexpected request" }, 404);
     }));
