@@ -162,10 +162,19 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
   return <FinanceAuthContext.Provider value={value}>{children}</FinanceAuthContext.Provider>;
 }
 
+const EMPTY_AUTH_CONTEXT: FinanceAuthContextValue = {
+  accessToken: null,
+  organizationId: "",
+  setOrganizationId: () => {},
+  configured: Boolean(ISSUER && CLIENT_ID),
+  busy: false,
+  error: "",
+  signIn: async () => {},
+  signOut: () => {}
+};
+
 export function useFinanceAuth(): FinanceAuthContextValue {
-  const value = useContext(FinanceAuthContext);
-  if (!value) throw new Error("useFinanceAuth must be used inside FinanceAuthProvider.");
-  return value;
+  return useContext(FinanceAuthContext) || EMPTY_AUTH_CONTEXT;
 }
 
 export function FinanceAuthControls() {
