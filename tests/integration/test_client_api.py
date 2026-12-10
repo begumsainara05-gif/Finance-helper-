@@ -123,8 +123,19 @@ def test_owner_can_create_list_and_archive_client_with_atomic_audit(database_url
                 pool, identity=identity, organization_id=ORG_A,
                 required_permission="clients.read",
             ) as context:
-                listed = await list_clients(limit=50, offset=0, context=context)
+                listed = await list_clients(limit=50, offset=0, search=None, client_status=None, context=context)
             assert [item["id"] for item in listed["items"]] == [record["id"]]
+            assert listed["total_count"] == 1
+
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                filtered = await list_clients(
+                    limit=25, offset=0, search="north", client_status="active", context=context
+                )
+            assert filtered["total_count"] == 1
+            assert filtered["items"][0]["display_name"] == "North Branch"
 
             async with authorized_tenant_transaction(
                 pool, identity=identity, organization_id=ORG_A,
@@ -132,6 +143,16 @@ def test_owner_can_create_list_and_archive_client_with_atomic_audit(database_url
             ) as context:
                 archived = await archive_client(UUID(record["id"]), context)
             assert archived["status"] == "archived"
+
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                archived_filter = await list_clients(
+                    limit=25, offset=0, search="north", client_status="archived", context=context
+                )
+            assert archived_filter["total_count"] == 1
+            assert archived_filter["items"][0]["status"] == "archived"
 
             async with authorized_tenant_transaction(
                 pool, identity=identity, organization_id=ORG_A,
