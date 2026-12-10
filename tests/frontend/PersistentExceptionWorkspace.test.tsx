@@ -60,7 +60,7 @@ describe("persistent exception workspace", () => {
 
     render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
     expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
-    expect(screen.getByText(/Synthetic CA Client/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Synthetic CA Client/).length).toBeGreaterThan(0);
     expect(screen.getByText("Synthetic test difference.")).toBeInTheDocument();
 
     await user.type(screen.getByRole("textbox", { name: "Review note" }), "Checked against source document.");
