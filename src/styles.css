@@ -394,3 +394,14 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
  .saved-history-row{grid-template-columns:minmax(0,1fr) auto}
  .saved-history-row b{grid-column:2}
 }
+
+
+@media(max-width:760px){
+  .topbar{height:auto;min-height:59px;flex-wrap:wrap;gap:8px;padding:8px 16px}
+  .topbar-left{min-width:0;flex:1}
+  .topbar-actions{width:100%;justify-content:space-between;gap:8px}
+  .auth-controls{flex:1;min-width:0;max-width:none;justify-content:flex-start;flex-wrap:wrap}
+  .auth-controls .auth-button{font-size:10px;min-height:32px;padding:0 10px}
+  .org-id-control{flex:1 1 100%;min-width:0;order:3}
+  .org-id-control input{width:100%;max-width:none}
+}
