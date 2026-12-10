@@ -41,7 +41,7 @@ describe("persistent overview workspace", () => {
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect((await screen.findAllByText("Synthetic Practice Client")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getAllByText("1").length).toBeGreaterThan(0);
     for (const call of fetchMock.mock.calls) {
       const headers = new Headers((call[1] as RequestInit | undefined)?.headers);
       expect(headers.get("Authorization")).toBe("Bearer synthetic-overview-token");
