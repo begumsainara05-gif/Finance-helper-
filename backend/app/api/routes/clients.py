@@ -86,9 +86,9 @@ async def list_clients(
     search_pattern = None
     if normalized_search:
         escaped_search = (
-            normalized_search.replace("\\\\", "\\\\\\\\")
-            .replace("%", "\\\\%")
-            .replace("_", "\\\\_")
+            normalized_search.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
         )
         search_pattern = f"%{escaped_search}%"
 
