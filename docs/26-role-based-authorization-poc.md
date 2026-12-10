@@ -17,6 +17,7 @@
 | Run reconciliation | Yes | Yes | No | Yes | No |
 | Read exception cases | Yes | Yes | Yes | No | Yes |
 | Read audit history | Yes | Yes | No | No | No |
+| Revoke exception assignments | Yes | Yes | Yes | No | No |
 | Review exception cases | Yes | Yes | Yes | No | No |
 
 This is an initial access model for the POC, not a final business policy. The application must separately authorize every endpoint, export, file, invitation, administrative action and background job. CA review is not represented by a database role unless explicitly designed and audited.
