@@ -78,8 +78,8 @@ export const financeApi = {
         body: JSON.stringify(payload)
       }
     ),
-  getRun: (session: ApiSession, runId: string) =>
-    request<ApiRun>(session, `/api/v1/reconciliation/runs/${encodeURIComponent(runId)}?limit=100`),
+  getRun: (session: ApiSession, runId: string, offset = 0) =>
+    request<ApiRun>(session, `/api/v1/reconciliation/runs/${encodeURIComponent(runId)}?limit=100&offset=${offset}`),
   listRuns: (session: ApiSession, clientId: string) =>
     request<{ items: { id: string; client_id: string; status: string; result_count: number; created_at: string; completed_at: string | null }[] }>(
       session, `/api/v1/reconciliation/runs?client_id=${encodeURIComponent(clientId)}&limit=100`
