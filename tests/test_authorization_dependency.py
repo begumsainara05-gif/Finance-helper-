@@ -3,7 +3,8 @@ import asyncio
 
 import pytest
 from fastapi import FastAPI, HTTPException
-from psycopg_pool import AsyncConnectionPool
+from psycopg import OperationalError
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from starlette.requests import Request
 
 from backend.app.auth.dependencies import require_authorized_tenant
@@ -75,6 +76,55 @@ def test_invalid_organization_id_is_rejected_before_pool_acquisition():
                 await anext(generated)
             assert raised.value.status_code == 400
             assert raised.value.detail == "The organization selection is invalid."
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "database_error",
+    [
+        pytest.param(OperationalError("synthetic connection detail"), id="driver-error"),
+        pytest.param(PoolTimeout("synthetic pool detail"), id="pool-timeout"),
+    ],
+)
+def test_database_acquisition_failures_are_sanitized_as_service_unavailable(
+    monkeypatch, database_error
+):
+    from contextlib import asynccontextmanager
+
+    import backend.app.auth.dependencies as dependencies
+
+    @asynccontextmanager
+    async def fail_before_authorization(*args, **kwargs):
+        raise database_error
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(
+        dependencies,
+        "authorized_tenant_transaction",
+        fail_before_authorization,
+    )
+
+    async def scenario():
+        pool = AsyncConnectionPool(
+            conninfo="postgresql://synthetic:synthetic@localhost/synthetic",
+            open=False,
+        )
+        try:
+            dependency = require_authorized_tenant("clients.read")
+            generated = dependency(
+                request=make_request(pool=pool),
+                organization_id=ORG_ID,
+                identity=IDENTITY,
+            )
+            with pytest.raises(HTTPException) as raised:
+                await anext(generated)
+
+            assert raised.value.status_code == 503
+            assert raised.value.detail == "Tenant data access is temporarily unavailable."
+            assert "synthetic" not in raised.value.detail
         finally:
             await pool.close()
 
