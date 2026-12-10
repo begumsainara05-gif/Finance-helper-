@@ -61,6 +61,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [55 Client and Reconciliation Tenant-Switch Guards](55-client-and-reconciliation-tenant-switch-guards.md) | Guard client mutations and persistent reconciliation results across organization changes |
 | [56 API Route Authorization Inventory](56-api-route-authorization-inventory.md) | Every versioned route, required permission, role access and intentionally public development route |
 | [57 Complete Role Permission Matrix Integration Tests](57-complete-role-permission-matrix-integration-tests.md) | Every role checked against every supported tenant permission in PostgreSQL integration tests |
+| [58 Exception Assignment Revocation Lifecycle](58-exception-assignment-revocation-lifecycle.md) | Tenant-scoped, auditable and idempotent exception assignment revocation |
 
 ## Experimental engineering artifacts
 
