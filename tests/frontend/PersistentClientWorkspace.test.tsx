@@ -59,6 +59,8 @@ describe("persistent client workspace", () => {
 
     const existingRow = screen.getByText("Synthetic Trading Co").closest("tr");
     await user.click(existingRow!.querySelector("button")!);
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
     expect(await screen.findByText(/archived/)).toBeInTheDocument();
 
     const createCall = calls.find(call => call.url === "/api/v1/clients" && call.method === "POST");
