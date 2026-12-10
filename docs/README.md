@@ -53,6 +53,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [47 Reconciliation Upload and Run UX Hardening](47-reconciliation-upload-and-run-ux-hardening.md) | CSV selection checks, file metadata and mutually exclusive preview/persisted operations |
 | [48 Current Development Status and Release Gates](48-current-development-status-and-release-gates.md) | Implemented development workflows, validation evidence, production blockers and next engineering sequence |
 | [49 Session Expiry and Revocation Handling](49-session-expiry-and-revocation-handling.md) | Client invalidation on API 401, 403 distinction and local session cleanup |
+| [50 Tenant Authorization Dependency Lifecycle Tests](50-tenant-authorization-dependency-lifecycle-tests.md) | Commit, rollback, generator-close and cancellation cleanup regression coverage |
 
 ## Experimental engineering artifacts
 
