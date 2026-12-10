@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFinanceAuth } from "../auth/FinanceAuthProvider";
 import { financeApi, type ApiClient, type ApiImport } from "../api/financeApi";
 import { downloadCsvFile } from "../utils/downloadCsv";
@@ -250,8 +250,21 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
   const [persistentSuccess,setPersistentSuccess] = useState("");
   const [resultSource,setResultSource] = useState<"preview"|"persisted">("preview");
   const isProcessing = busy || persistentBusy;
+  const sessionGeneration = useRef(0);
 
   useEffect(() => {
+    sessionGeneration.current += 1;
+    setPersistentBusy(false);
+    setPersistentError("");
+    setPersistentSuccess("");
+    setPersistedImports([]);
+    setPersistedRuns([]);
+    setResult(null);
+    setResultPage(0);
+    setResultSource("preview");
+    setGstrPreview(null);
+    setPurchasePreview(null);
+    onResult(null);
     let active = true;
     if (!session) {
       setClients([]);
@@ -347,6 +360,9 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
 
   const runPersistent = async () => {
     if (!gstrFile || !purchaseFile || !session || !selectedClientId || isProcessing) return;
+    const generation = sessionGeneration.current;
+    const runSession = session;
+    const clientId = selectedClientId;
     setPersistentBusy(true);
     setPersistentError("");
     setPersistentSuccess("");
@@ -355,13 +371,15 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         throw new Error("Each CSV file must be 4 MiB or smaller.");
       }
       const [gstrKey, purchaseKey] = await Promise.all([
-        fileIdempotencyKey(gstrFile, selectedClientId, "gstr2b"),
-        fileIdempotencyKey(purchaseFile, selectedClientId, "purchase_register")
+        fileIdempotencyKey(gstrFile, clientId, "gstr2b"),
+        fileIdempotencyKey(purchaseFile, clientId, "purchase_register")
       ]);
+      if (generation !== sessionGeneration.current) return;
       const [gstrImport, purchaseImport] = await Promise.all([
-        financeApi.createImport(session, selectedClientId, "gstr2b", gstrFile, gstrKey),
-        financeApi.createImport(session, selectedClientId, "purchase_register", purchaseFile, purchaseKey)
+        financeApi.createImport(runSession, clientId, "gstr2b", gstrFile, gstrKey),
+        financeApi.createImport(runSession, clientId, "purchase_register", purchaseFile, purchaseKey)
       ]);
+      if (generation !== sessionGeneration.current) return;
       if (gstrImport.status !== "completed" || purchaseImport.status !== "completed") {
         throw new Error("One or both imports failed validation. Review the import history and correct the source CSV files.");
       }
@@ -369,20 +387,23 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         const firstError = gstrImport.validation_summary?.errors?.[0] || purchaseImport.validation_summary?.errors?.[0];
         throw new Error(firstError ? `CSV validation error at row ${firstError.row}: ${firstError.message}` : "Some rows failed validation. Correct them before reconciliation.");
       }
-      const runKey = `fh-run-${selectedClientId}-${gstrImport.id}-${purchaseImport.id}`;
-      const created = await financeApi.createRun(session, {
-        client_id: selectedClientId,
+      const runKey = `fh-run-${clientId}-${gstrImport.id}-${purchaseImport.id}`;
+      const created = await financeApi.createRun(runSession, {
+        client_id: clientId,
         gstr2b_import_job_id: gstrImport.id,
         purchase_register_import_job_id: purchaseImport.id
       }, runKey);
-      const firstPage = await financeApi.getRun(session, created.id, 0);
+      if (generation !== sessionGeneration.current) return;
+      const firstPage = await financeApi.getRun(runSession, created.id, 0);
+      if (generation !== sessionGeneration.current) return;
       const pageOffsets = Array.from(
         { length: Math.ceil(Math.max(0, firstPage.result_count - firstPage.matches.length) / 100) },
         (_, index) => (index + 1) * 100
       );
       const remainingPages = await Promise.all(
-        pageOffsets.map(offset => financeApi.getRun(session, created.id, offset))
+        pageOffsets.map(offset => financeApi.getRun(runSession, created.id, offset))
       );
+      if (generation !== sessionGeneration.current) return;
       const savedRun = { ...firstPage, matches: [...firstPage.matches, ...remainingPages.flatMap(page => page.matches)] };
       const completed = mapPersistedRun(savedRun, gstrImport.valid_record_count, purchaseImport.valid_record_count);
       setGstrPreview(null);
@@ -393,25 +414,28 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
       setResultPage(0);
       setPersistentSuccess(`Saved run ${created.id} with ${created.result_count.toLocaleString("en-IN")} classifications.`);
       const [imports, runs] = await Promise.all([
-        financeApi.listImports(session, selectedClientId),
-        financeApi.listRuns(session, selectedClientId)
+        financeApi.listImports(runSession, clientId),
+        financeApi.listRuns(runSession, clientId)
       ]);
+      if (generation !== sessionGeneration.current) return;
       setPersistedImports(imports.items);
       setPersistedRuns(runs.items);
     } catch (caught) {
+      if (generation !== sessionGeneration.current) return;
       setPersistentError(caught instanceof Error ? caught.message : "The persistent reconciliation could not be completed.");
       try {
         const [imports, runs] = await Promise.all([
-          financeApi.listImports(session, selectedClientId),
-          financeApi.listRuns(session, selectedClientId)
+          financeApi.listImports(runSession, clientId),
+          financeApi.listRuns(runSession, clientId)
         ]);
+        if (generation !== sessionGeneration.current) return;
         setPersistedImports(imports.items);
         setPersistedRuns(runs.items);
       } catch {
         // Preserve the primary operation error; history can be refreshed after reconnecting.
       }
     } finally {
-      setPersistentBusy(false);
+      if (generation === sessionGeneration.current) setPersistentBusy(false);
     }
   };
 
