@@ -47,6 +47,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [41 Persistent Exception and Audit Workspace POC](41-persistent-exception-audit-workspace-poc.md) | Authenticated exception queue, saved comments/status, assignments and read-only audit history |
 | [42 Verified Organization and Member Directory POC](42-verified-organization-and-member-directory-poc.md) | Active organization discovery and owner/admin-only member picker backed by restricted resolver RLS |
 | [43 Persistent Client Workspace Management UI](43-persistent-client-workspace-management-ui.md) | Authenticated client list, search, status filters, pagination, create and archive controls |
+| [44 Persistent Practice Reports and Audit Workspace](44-persistent-practice-reports-and-audit-workspace.md) | Saved reconciliation run history, traceable result detail, safe CSV export and read-only audit events |
 
 ## Experimental engineering artifacts
 
