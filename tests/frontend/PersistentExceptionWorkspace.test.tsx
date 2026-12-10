@@ -59,7 +59,7 @@ describe("persistent exception workspace", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
-    expect(await screen.findByText("SYN-100")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
     expect(screen.getByText("Synthetic CA Client")).toBeInTheDocument();
     expect(screen.getByText("Synthetic test difference.")).toBeInTheDocument();
 
