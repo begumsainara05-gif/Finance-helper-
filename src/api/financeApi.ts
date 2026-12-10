@@ -2,6 +2,10 @@ export type ApiSession = { accessToken: string; organizationId: string };
 export type ApiClient = { id: string; display_name: string; status: "active" | "archived"; created_at: string };
 export type ApiOrganization = { id: string; name: string; role: "owner" | "admin" | "reviewer" | "preparer" | "viewer" };
 export type ApiOrganizationMember = { user_id: string; role: ApiOrganization["role"]; label: string };
+export type ApiAuditEvent = {
+  id: string; actor_user_id: string; event_type: string; entity_type: string;
+  entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
+};
 
 async function requestIdentity<T>(accessToken: string, path: string): Promise<T> {
   const response = await fetch(path, {
