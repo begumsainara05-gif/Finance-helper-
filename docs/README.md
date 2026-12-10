@@ -55,6 +55,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [49 Session Expiry and Revocation Handling](49-session-expiry-and-revocation-handling.md) | Client invalidation on API 401, 403 distinction and local session cleanup |
 | [50 Tenant Authorization Dependency Lifecycle Tests](50-tenant-authorization-dependency-lifecycle-tests.md) | Commit, rollback, generator-close and cancellation cleanup regression coverage |
 | [51 OIDC Callback Failure Hardening](51-oidc-callback-failure-hardening.md) | Clear temporary PKCE values on provider errors and reject invalid callback state before token exchange |
+| [52 Browser Authentication Temporary-State Cleanup](52-browser-auth-temporary-state-cleanup.md) | Clear transient OAuth state on sign-out, session invalidation and failed sign-in initiation |
 
 ## Experimental engineering artifacts
 
