@@ -166,13 +166,8 @@ def test_reconciliation_rejects_imports_for_different_clients(database_url: str)
     async def scenario() -> None:
         pool = await open_pool(database_url)
         try:
-            async with authorized_tenant_transaction(
-                pool,
-                identity=VerifiedIdentity(SUBJECT, ISSUER),
-                organization_id=ORG,
-                required_permission="clients.manage",
-            ) as context:
-                cursor = await context.connection.execute(
+            with psycopg.connect(database_url) as connection:
+                cursor = connection.execute(
                     """
                     INSERT INTO finance_helper_poc.clients (organization_id, display_name, status)
                     VALUES (%s, 'Other Import Client', 'active')
@@ -180,7 +175,7 @@ def test_reconciliation_rejects_imports_for_different_clients(database_url: str)
                     """,
                     (ORG,),
                 )
-                other_client_id = (await cursor.fetchone())[0]
+                other_client_id = cursor.fetchone()[0]
             async with authorized_tenant_transaction(
                 pool,
                 identity=VerifiedIdentity(SUBJECT, ISSUER),
