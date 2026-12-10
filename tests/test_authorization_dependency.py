@@ -4,9 +4,14 @@ import asyncio
 import pytest
 from fastapi import FastAPI, HTTPException
 from psycopg import OperationalError
-from psycopg_pool import AsyncConnectionPool, PoolTimeout
+from psycopg_pool import AsyncConnectionPool, PoolClosed, PoolTimeout, TooManyRequests
 from starlette.requests import Request
 
+from backend.app.auth.authorization import (
+    ActiveMembershipRequiredError,
+    IdentityNotMappedError,
+    PermissionDeniedError,
+)
 from backend.app.auth.dependencies import require_authorized_tenant
 from backend.app.auth.models import VerifiedIdentity
 
@@ -87,6 +92,8 @@ def test_invalid_organization_id_is_rejected_before_pool_acquisition():
     [
         pytest.param(OperationalError("synthetic connection detail"), id="driver-error"),
         pytest.param(PoolTimeout("synthetic pool detail"), id="pool-timeout"),
+        pytest.param(PoolClosed("synthetic pool closed detail"), id="pool-closed"),
+        pytest.param(TooManyRequests("synthetic pool overloaded detail"), id="pool-overloaded"),
     ],
 )
 def test_database_acquisition_failures_are_sanitized_as_service_unavailable(
@@ -124,6 +131,56 @@ def test_database_acquisition_failures_are_sanitized_as_service_unavailable(
 
             assert raised.value.status_code == 503
             assert raised.value.detail == "Tenant data access is temporarily unavailable."
+            assert "synthetic" not in raised.value.detail
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+
+@pytest.mark.parametrize(
+    "authorization_error",
+    [
+        pytest.param(IdentityNotMappedError("synthetic identity detail"), id="identity-not-mapped"),
+        pytest.param(ActiveMembershipRequiredError("synthetic membership detail"), id="membership-inactive"),
+        pytest.param(PermissionDeniedError("synthetic permission detail"), id="permission-denied"),
+    ],
+)
+def test_authorization_failures_are_sanitized_as_forbidden(
+    monkeypatch, authorization_error
+):
+    from contextlib import asynccontextmanager
+
+    import backend.app.auth.dependencies as dependencies
+
+    @asynccontextmanager
+    async def fail_authorization(*args, **kwargs):
+        raise authorization_error
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(
+        dependencies,
+        "authorized_tenant_transaction",
+        fail_authorization,
+    )
+
+    async def scenario():
+        pool = AsyncConnectionPool(
+            conninfo="postgresql://synthetic:synthetic@localhost/synthetic",
+            open=False,
+        )
+        try:
+            generated = require_authorized_tenant("clients.read")(
+                request=make_request(pool=pool),
+                organization_id=ORG_ID,
+                identity=IDENTITY,
+            )
+            with pytest.raises(HTTPException) as raised:
+                await anext(generated)
+
+            assert raised.value.status_code == 403
+            assert raised.value.detail == "Organization access is not authorized."
             assert "synthetic" not in raised.value.detail
         finally:
             await pool.close()
