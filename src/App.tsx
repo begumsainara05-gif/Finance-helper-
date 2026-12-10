@@ -3,6 +3,7 @@ import { ReconciliationWorkspace, type ReconciliationResult } from "./components
 import { downloadCsvFile } from "./utils/downloadCsv";
 import { FinanceAuthControls, useFinanceAuth } from "./auth/FinanceAuthProvider";
 import { PersistentExceptionWorkspace } from "./components/PersistentExceptionWorkspace";
+import { PersistentClientWorkspace } from "./components/PersistentClientWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
@@ -36,7 +37,9 @@ const exceptions = [
 ];
 
 function App() {
-  const { accessToken, organizationId } = useFinanceAuth();
+  const { accessToken, organizationId, organizations } = useFinanceAuth();
+  const activeOrganization = organizations.find(item => item.id === organizationId);
+  const canManageClients = activeOrganization?.role === "owner" || activeOrganization?.role === "admin";
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
   const period = "November 2026";
@@ -164,7 +167,12 @@ function App() {
             </section>
           </>}
 
-          {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input aria-label="Search clients or GSTIN" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><label className="filter-select-label"><Filter size={15}/><select className="filter-select" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event=>setClientStatusFilter(event.target.value)}><option>All statuses</option><option>In review</option><option>Completed</option><option>Needs attention</option></select></label></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).length===0&&<tr><td colSpan={6} className="muted-cell">No sample clients match these filters.</td></tr>}</tbody></table></div></section>}
+          {section === "Clients" && (accessToken && organizationId
+            ? <PersistentClientWorkspace session={{ accessToken, organizationId }} canManage={canManageClients}/>
+            : accessToken
+              ? <section className="panel full-panel placeholder-panel"><div className="placeholder-icon"><BriefcaseBusiness size={22}/></div><h3>Select an organization workspace</h3><p>Choose an active organization from the workspace selector in the top bar to load its saved client records.</p></section>
+              : <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Illustrative sample records · Connect an account to load saved workspaces</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input aria-label="Search clients or GSTIN" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><label className="filter-select-label"><Filter size={15}/><select className="filter-select" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event=>setClientStatusFilter(event.target.value)}><option>All statuses</option><option>In review</option><option>Completed</option><option>Needs attention</option></select></label></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).length===0&&<tr><td colSpan={6} className="muted-cell">No sample clients match these filters.</td></tr>}</tbody></table></div></section>
+          )}
 
           {section === "Exceptions" && (accessToken && organizationId ? <PersistentExceptionWorkspace session={{ accessToken, organizationId }} search={exceptionSearch} onSearch={setExceptionSearch}/> : <ExceptionWorkspace search={exceptionSearch} onSearch={setExceptionSearch} items={reviewItems} statuses={exceptionStatuses} notes={exceptionNotes} onStatusChange={(id,value)=>setExceptionStatuses(current=>({...current,[id]:value}))} onAddNote={(id,note)=>setExceptionNotes(current=>({...current,[id]:[...(current[id]||[]),note]}))}/>)} 
 
