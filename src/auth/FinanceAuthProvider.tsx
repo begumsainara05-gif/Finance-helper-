@@ -90,6 +90,8 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
     const oauthError = params.get("error");
     if (oauthError) {
       callbackStarted.current = true;
+      sessionStorage.removeItem(STATE_KEY);
+      sessionStorage.removeItem(VERIFIER_KEY);
       setError("The identity provider cancelled or rejected sign-in.");
       window.history.replaceState({}, document.title, window.location.pathname);
       return;

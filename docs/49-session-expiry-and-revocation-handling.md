@@ -7,6 +7,7 @@
 ## Behavior
 
 - Both identity-scoped and organization-scoped API client helpers inspect failed HTTP responses.
+- An OAuth error callback clears the temporary PKCE state and verifier before showing a generic sign-in failure. Invalid state or a missing verifier also stops the callback before any token exchange and clears the temporary values.
 - An HTTP 401 dispatches the shared `finance-helper:session-invalid` browser event.
 - The authentication provider listens for that event and clears the in-memory access token, selected organization and organization list.
 - The provider shows a clear message asking the user to sign in again.
@@ -26,6 +27,7 @@ Frontend API tests cover:
 - A subsequent 403 does not emit another invalid-session event.
 - An identity-scoped organization request returning 401 also emits the event.
 - Existing API error tests continue to verify that HTTP status and server messages are preserved.
+- OIDC callback tests cover provider-declared errors, mismatched state and missing PKCE verifier, including URL cleanup and proof that invalid callbacks do not begin token exchange.
 
 ## Remaining session work
 
