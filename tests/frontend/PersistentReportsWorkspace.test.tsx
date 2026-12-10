@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { PersistentReportsWorkspace } from "../../src/components/PersistentReportsWorkspace";
+import { financeApi } from "../../src/api/financeApi";
 
 const session = {
   accessToken: "synthetic-reports-token",
@@ -38,7 +39,7 @@ function response(payload: unknown, status = 200) {
 }
 
 describe("persistent reports and audit workspace", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it("loads saved run details, client names and audit events", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -88,4 +89,37 @@ describe("persistent reports and audit workspace", () => {
     expect(await screen.findByText("SYN-001")).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent("Audit access is not available for this role.");
   });
+  it("does not let an old tenant report detail overwrite the newly selected organization", async () => {
+    const oldRun = { ...run, id: "b3000000-0000-4000-8000-000000000011" };
+    const newRun = { ...run, id: "b3000000-0000-4000-8000-000000000022" };
+    const oldDetail = { ...detail, id: oldRun.id, matches: [{ ...detail.matches[0], id: "b4000000-0000-4000-8000-000000000011", difference_summary: { ...detail.matches[0].difference_summary, match_key: { ...detail.matches[0].difference_summary.match_key, invoice_number: "OLD-TENANT-INVOICE" } } }] };
+    const newDetail = { ...detail, id: newRun.id, matches: [{ ...detail.matches[0], id: "b4000000-0000-4000-8000-000000000022", difference_summary: { ...detail.matches[0].difference_summary, match_key: { ...detail.matches[0].difference_summary.match_key, invoice_number: "NEW-TENANT-INVOICE" } } }] };
+    let resolveOldDetail: ((value: typeof oldDetail) => void) | undefined;
+
+    vi.spyOn(financeApi, "listClients").mockImplementation(async current => ({
+      items: [{ id: current.organizationId === session.organizationId ? oldRun.client_id : "a9000000-0000-4000-8000-000000000009", display_name: "Synthetic Co", status: "active", created_at: run.created_at }],
+      total_count: 1, limit: 100, offset: 0
+    }));
+    vi.spyOn(financeApi, "listRuns").mockImplementation(async current => ({
+      items: [current.organizationId === session.organizationId ? oldRun : newRun]
+    }));
+    vi.spyOn(financeApi, "listAuditEvents").mockResolvedValue({ items: [] });
+    vi.spyOn(financeApi, "getRun").mockImplementation(async current => {
+      if (current.organizationId === session.organizationId) {
+        return await new Promise(resolve => { resolveOldDetail = resolve; });
+      }
+      return newDetail;
+    });
+
+    const { rerender } = render(<PersistentReportsWorkspace session={session}/>);
+    await waitFor(() => expect(resolveOldDetail).toBeDefined());
+
+    rerender(<PersistentReportsWorkspace session={{ ...session, organizationId: "b1000000-0000-4000-8000-000000000001" }}/>);
+    expect(await screen.findByText("NEW-TENANT-INVOICE")).toBeInTheDocument();
+
+    resolveOldDetail?.(oldDetail);
+    await waitFor(() => expect(screen.queryByText("OLD-TENANT-INVOICE")).toBeNull());
+    expect(screen.getByText("NEW-TENANT-INVOICE")).toBeInTheDocument();
+  });
+
 });
