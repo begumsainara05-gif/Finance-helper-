@@ -17,7 +17,7 @@ type FinanceAuthContextValue = {
 };
 
 const FinanceAuthContext = createContext<FinanceAuthContextValue | null>(null);
-const ISSUER = (import.meta.env.VITE_FINANCE_HELPER_OIDC_ISSUER || "").replace(/\/$/, "");
+const ISSUER = import.meta.env.VITE_FINANCE_HELPER_OIDC_ISSUER || "";
 const CLIENT_ID = import.meta.env.VITE_FINANCE_HELPER_OIDC_CLIENT_ID || "";
 const REDIRECT_URI = import.meta.env.VITE_FINANCE_HELPER_OIDC_REDIRECT_URI || window.location.origin;
 const STATE_KEY = "finance-helper.oauth.state";
