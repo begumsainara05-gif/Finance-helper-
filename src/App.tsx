@@ -4,6 +4,7 @@ import { downloadCsvFile } from "./utils/downloadCsv";
 import { FinanceAuthControls, useFinanceAuth } from "./auth/FinanceAuthProvider";
 import { PersistentExceptionWorkspace } from "./components/PersistentExceptionWorkspace";
 import { PersistentClientWorkspace } from "./components/PersistentClientWorkspace";
+import { PersistentReportsWorkspace } from "./components/PersistentReportsWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
   Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
@@ -210,7 +211,7 @@ function App() {
             </div>
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
           </div>}
-          {section === "Reports" && <ReportsPanel result={liveResult}/>}
+          {section === "Reports" && (accessToken && organizationId ? <PersistentReportsWorkspace session={{ accessToken, organizationId }}/> : <ReportsPanel result={liveResult}/>)}
           {section === "Team" && <TeamPanel items={reviewItems} assignments={teamAssignments} onAssign={(id,member)=>setTeamAssignments(current=>({...current,[id]:member}))}/>}
           <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
         </div>
