@@ -14,10 +14,13 @@ BEGIN
         RAISE EXCEPTION 'expected existing synthetic import fixture';
     END IF;
 
-    SELECT count(*), max(record_data)
-      INTO source_record_count, record_payload
+    SELECT count(*) INTO source_record_count
       FROM finance_helper_poc.source_records
      WHERE import_job_id = '30000000-0000-4000-8000-000000000002';
+    SELECT record_data INTO record_payload
+      FROM finance_helper_poc.source_records
+     WHERE import_job_id = '30000000-0000-4000-8000-000000000002'
+     LIMIT 1;
     IF source_record_count <> 1 OR jsonb_typeof(record_payload) <> 'object' THEN
         RAISE EXCEPTION 'legacy source-record payload default is not a JSON object';
     END IF;
