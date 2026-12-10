@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { financeApi, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
 import { Activity, AlertCircle, BriefcaseBusiness, FileSpreadsheet, LoaderCircle, RefreshCw } from "lucide-react";
 
@@ -68,7 +68,7 @@ export function PersistentOverviewWorkspace({ session }: { session: ApiSession }
   const latestRun = runs[0];
   const exactCount = latestDetail?.category_counts.exact ?? latestDetail?.category_counts.exact_match ?? null;
   const reviewCount = latestDetail && exactCount !== null ? Math.max(0, latestDetail.result_count - exactCount) : null;
-  const metric = (label: string, value: string, note: string, icon: React.ReactNode) =>
+  const metric = (label: string, value: string, note: string, icon: ReactNode) =>
     <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon blue">{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{note}</div></div>;
 
   return <div className="workflow-page persistent-overview">
