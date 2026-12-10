@@ -58,3 +58,35 @@ CREATE POLICY exception_cases_insert ON finance_helper_poc.exception_cases
             OR finance_helper_poc.has_permission('reconciliation.run')
         )
     );
+
+-- Narrow lock helper: preparers may import but must not receive client UPDATE
+-- rights merely to lock an active client row. The function checks transaction-
+-- local organization context before taking a key-share lock.
+CREATE OR REPLACE FUNCTION finance_helper_poc.lock_active_client(target_client_id UUID)
+RETURNS TEXT
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, finance_helper_poc
+AS $$
+DECLARE
+    current_org UUID;
+    client_status TEXT;
+BEGIN
+    current_org := NULLIF(current_setting('app.current_organization_id', true), '')::uuid;
+    IF current_org IS NULL OR target_client_id IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT status
+      INTO client_status
+      FROM finance_helper_poc.clients
+     WHERE organization_id = current_org
+       AND id = target_client_id
+     FOR KEY SHARE;
+
+    RETURN client_status;
+END;
+$$;
+REVOKE ALL ON FUNCTION finance_helper_poc.lock_active_client(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION finance_helper_poc.lock_active_client(UUID) TO finance_helper_app;
