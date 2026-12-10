@@ -50,7 +50,7 @@ describe("authenticated Finance Helper API client", () => {
 
     const [url, init] = fetchMock.mock.calls[0];
     const headers = new Headers((init as RequestInit).headers);
-    expect(url).toBe("/api/v1/clients?limit=100");
+    expect(url).toBe("/api/v1/clients?limit=25&offset=0");
     expect(headers.get("Authorization")).toBe("Bearer synthetic-access-token");
     expect(headers.get("X-Organization-ID")).toBe(session.organizationId);
     expect((init as RequestInit).cache).toBe("no-store");
