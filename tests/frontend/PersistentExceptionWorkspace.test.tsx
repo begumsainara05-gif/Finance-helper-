@@ -69,7 +69,7 @@ describe("persistent exception workspace", () => {
 
     await user.selectOptions(screen.getByLabelText("Review status"), "in_review");
     await waitFor(() => expect(screen.getByLabelText("Review status")).toHaveValue("in_review"));
-    expect(screen.getByText("exception comment added")).toBeInTheDocument();
+    expect(screen.getByText("exception comment_added")).toBeInTheDocument();
     expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/comments` && call.method === "POST")).toBe(true);
     expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/status` && call.method === "PATCH")).toBe(true);
     for (const call of calls) {
