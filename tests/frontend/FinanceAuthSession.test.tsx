@@ -4,7 +4,7 @@ import { FinanceAuthControls, FinanceAuthProvider } from "../../src/auth/Finance
 import { FINANCE_SESSION_INVALID_EVENT } from "../../src/api/financeApi";
 
 describe("Finance Helper session invalidation", () => {
-  it("clears the local session and asks the user to authenticate again", () => {
+  it("shows a re-authentication prompt after session invalidation", () => {
     render(
       <FinanceAuthProvider>
         <FinanceAuthControls />
