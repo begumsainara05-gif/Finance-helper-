@@ -107,11 +107,16 @@ async def list_exceptions(
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     cursor = await context.connection.execute(
         f"""
-        SELECT id::text, client_id::text, reconciliation_run_id::text,
-               case_key, status, created_at
-        FROM finance_helper_poc.exception_cases
-        {where}
-        ORDER BY created_at DESC, id DESC
+        SELECT ec.id::text, ec.client_id::text, c.display_name,
+               ec.reconciliation_run_id::text, ec.case_key, ec.status, ec.created_at,
+               mr.difference_summary
+        FROM finance_helper_poc.exception_cases AS ec
+        JOIN finance_helper_poc.clients AS c ON c.id = ec.client_id
+        LEFT JOIN finance_helper_poc.match_results AS mr
+          ON mr.reconciliation_run_id = ec.reconciliation_run_id
+         AND mr.result_key = split_part(ec.case_key, ':', 2)
+        {where.replace("client_id", "ec.client_id").replace("status =", "ec.status =")}
+        ORDER BY ec.created_at DESC, ec.id DESC
         LIMIT %s OFFSET %s
         """,
         (*params, limit, offset),
@@ -122,10 +127,12 @@ async def list_exceptions(
             {
                 "id": row[0],
                 "client_id": row[1],
-                "reconciliation_run_id": row[2],
-                "case_key": row[3],
-                "status": row[4],
-                "created_at": row[5],
+                "client_name": row[2],
+                "reconciliation_run_id": row[3],
+                "case_key": row[4],
+                "status": row[5],
+                "created_at": row[6],
+                "difference_summary": row[7],
             }
             for row in rows
         ],

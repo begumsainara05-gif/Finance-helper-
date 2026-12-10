@@ -44,6 +44,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [38 Tenant-Scoped Audit History API POC](38-tenant-scoped-audit-history-api-poc.md) | Development-only read-only audit history endpoint restricted to owner/admin roles |
 | [39 Persistent Import and Reconciliation API POC](39-persistent-import-and-reconciliation-api-poc.md) | Development-only CSV import persistence, idempotency, run execution, match lineage and exception generation |
 | [40 Frontend Persistent Workflow Integration POC](40-frontend-persistent-workflow-integration-poc.md) | Provider-neutral OIDC PKCE session, authenticated API client, persistent import/run UI and history |
+| [41 Persistent Exception and Audit Workspace POC](41-persistent-exception-audit-workspace-poc.md) | Authenticated exception queue, saved comments/status, assignments and read-only audit history |
 
 ## Experimental engineering artifacts
 

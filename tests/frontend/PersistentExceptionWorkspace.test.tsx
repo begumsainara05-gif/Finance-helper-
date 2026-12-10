@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { PersistentExceptionWorkspace } from "../../src/components/PersistentExceptionWorkspace";
+
+const session = {
+  accessToken: "synthetic-token",
+  organizationId: "a1000000-0000-4000-8000-000000000001"
+};
+const caseId = "a2000000-0000-4000-8000-000000000001";
+const caseItem = {
+  id: caseId,
+  client_id: "a3000000-0000-4000-8000-000000000001",
+  client_name: "Synthetic CA Client",
+  reconciliation_run_id: "a4000000-0000-4000-8000-000000000001",
+  case_key: "reconciliation:synthetic-result-key",
+  status: "open",
+  created_at: "2026-12-10T08:00:00Z",
+  difference_summary: {
+    match_key: { supplier_gstin: "18AABCA1234F1Z5", document_type: "invoice", invoice_number: "SYN-100" },
+    differences: [{ field: "taxable_value", gstr2b_value: "1000.00", purchase_value: "900.00" }],
+    explanation: "Synthetic test difference."
+  }
+};
+function response(payload: unknown, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => payload };
+}
+
+describe("persistent exception workspace", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads tenant cases, saves comments and status transitions, and refreshes audit history", async () => {
+    const user = userEvent.setup();
+    const calls: { url: string; method: string }[] = [];
+    let currentStatus = "open";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method || "GET";
+      calls.push({ url, method });
+      if (url.startsWith("/api/v1/exceptions?")) {
+        return response({ items: [{ ...caseItem, status: currentStatus }], limit: 50, offset: 0 });
+      }
+      if (url === `/api/v1/exceptions/${caseId}/comments` && method === "GET") {
+        return response({ items: [] });
+      }
+      if (url === `/api/v1/exceptions/${caseId}/comments` && method === "POST") {
+        const body = JSON.parse(String(init?.body));
+        return response({ id: "a5000000-0000-4000-8000-000000000001", author_user_id: "a6000000-0000-4000-8000-000000000001", body: body.body, created_at: "2026-12-10T08:01:00Z" }, 201);
+      }
+      if (url === `/api/v1/exceptions/${caseId}/status` && method === "PATCH") {
+        currentStatus = JSON.parse(String(init?.body)).status;
+        return response({ id: caseId, status: currentStatus });
+      }
+      if (url.startsWith("/api/v1/audit-events?")) {
+        return response({ items: [{ id: "a7000000-0000-4000-8000-000000000001", actor_user_id: "a6000000-0000-4000-8000-000000000001", event_type: "exception.comment_added", entity_type: "exception_case", entity_id: caseId, event_data: { comment_id: "synthetic" }, occurred_at: "2026-12-10T08:01:00Z" }] });
+      }
+      return response({ detail: `Unexpected request: ${method} ${url}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
+    expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Synthetic CA Client/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Synthetic test difference.")).toBeInTheDocument();
+
+    await user.type(screen.getByRole("textbox", { name: "Review note" }), "Checked against source document.");
+    await user.click(screen.getByRole("button", { name: "Save comment" }));
+    expect(await screen.findByText("Checked against source document.")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Review status"), "in_review");
+    await waitFor(() => expect(screen.getByLabelText("Review status")).toHaveValue("in_review"));
+    expect(screen.getByText("exception comment_added")).toBeInTheDocument();
+    expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/comments` && call.method === "POST")).toBe(true);
+    expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/status` && call.method === "PATCH")).toBe(true);
+    for (const call of calls) {
+      if (call.url.startsWith("/api/v1/")) {
+        const request = fetchMock.mock.calls.find(([url, init]) => String(url) === call.url && (init?.method || "GET") === call.method);
+        expect(request).toBeDefined();
+      }
+    }
+  });
+});
