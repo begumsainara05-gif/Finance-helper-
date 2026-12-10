@@ -200,14 +200,11 @@ async def assign_exception(
     _require_development_poc()
     client_id = await _case_client_id(context, case_id)
     cursor = await context.connection.execute(
-        """
-        SELECT 1
-        FROM finance_helper_poc.memberships
-        WHERE organization_id = %s AND user_id = %s AND status = 'active'
-        """,
-        (context.organization_id, str(payload.assigned_user_id)),
+        "SELECT finance_helper_poc.is_active_org_member(%s)",
+        (str(payload.assigned_user_id),),
     )
-    if await cursor.fetchone() is None:
+    member_row = await cursor.fetchone()
+    if member_row is None or member_row[0] is not True:
         raise HTTPException(status_code=422, detail="Assignee must be an active organization member.")
     try:
         # A savepoint keeps the outer authorized transaction usable if a concurrent
