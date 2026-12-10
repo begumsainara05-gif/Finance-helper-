@@ -283,7 +283,10 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
     }).catch(caught => {
       if (active) setPersistentError(caught instanceof Error ? caught.message : "Could not load client workspaces.");
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      sessionGeneration.current += 1;
+    };
   }, [accessToken, organizationId]);
 
   useEffect(() => {
