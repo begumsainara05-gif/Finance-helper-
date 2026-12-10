@@ -19,7 +19,7 @@ Every endpoint requires a verified access token, an `X-Organization-ID` selector
 ## Transaction and security behavior
 
 - Case ownership is resolved from the tenant-visible exception row; callers cannot submit organization or client ownership.
-- The assignment target must have an active membership in the authorized organization.
+- The assignment target must have an active membership in the authorized organization. A narrow, lock-protected `SECURITY DEFINER` predicate checks this without broadening the app role's self-only membership SELECT policy.
 - Database constraints enforce case/client/organization consistency and at most one active assignment per case.
 - Comment author and assignment actor are derived from the authorized transaction context.
 - Comment, assignment and actual status-transition writes append audit events in the same transaction. Audit failure rolls back the operation.
@@ -31,4 +31,4 @@ Every endpoint requires a verified access token, an `X-Organization-ID` selector
 
 These endpoints return 503 outside explicit `FINANCE_HELPER_ENV=development` and use the experimental `finance_helper_poc` schema. They are not production migrations. Do not connect real taxpayer/client data. No production DB/provider, production identity provider, secure file storage, GST data mapping, CA-reviewed tax rules, backup/restore or production deployment exists yet.
 
-The PostgreSQL CI tests use synthetic organizations, memberships, clients, reconciliation runs and exception cases. Passing them validates only the exercised POC paths; it is not production certification.
+The PostgreSQL CI tests use synthetic organizations, memberships, clients, reconciliation runs and exception cases. Migration 015 adds a narrowly scoped active-membership predicate; its assertion script verifies active/revoked/non-member behavior while proving the ordinary app role still sees only its own membership row. Passing them validates only the exercised POC paths; it is not production certification.
