@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+import { financeApi } from "../../src/api/financeApi";
+import { useFinanceAuth } from "../../src/auth/FinanceAuthProvider";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReconciliationWorkspace } from "../../src/components/ReconciliationWorkspace";
+
+vi.mock("../../src/auth/FinanceAuthProvider", () => ({
+  useFinanceAuth: vi.fn(() => ({ accessToken: null, organizationId: "" }))
+}));
 
 const record = {
   supplier_gstin: "18AABCA1234F1Z5",
