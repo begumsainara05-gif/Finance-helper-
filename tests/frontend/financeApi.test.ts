@@ -50,10 +50,33 @@ describe("authenticated Finance Helper API client", () => {
 
     const [url, init] = fetchMock.mock.calls[0];
     const headers = new Headers((init as RequestInit).headers);
-    expect(url).toBe("/api/v1/clients?limit=100");
+    expect(url).toBe("/api/v1/clients?limit=25&offset=0");
     expect(headers.get("Authorization")).toBe("Bearer synthetic-access-token");
     expect(headers.get("X-Organization-ID")).toBe(session.organizationId);
     expect((init as RequestInit).cache).toBe("no-store");
+  });
+
+  it("supports searchable, filtered, paginated client reads and tenant-scoped writes", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ items: [], total_count: 0, limit: 25, offset: 25 }))
+      .mockResolvedValueOnce(response({ id: "c3000000-0000-4000-8000-000000000003", display_name: "Synthetic Client", status: "active", created_at: "2026-12-10T08:00:00Z" }, 201))
+      .mockResolvedValueOnce(response({ id: "c3000000-0000-4000-8000-000000000003", display_name: "Synthetic Client", status: "archived", created_at: "2026-12-10T08:00:00Z" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const listed = await financeApi.listClients(session, { limit: 25, offset: 25, search: "Synthetic", status: "active" });
+    await financeApi.createClient(session, "Synthetic Client");
+    await financeApi.archiveClient(session, "c3000000-0000-4000-8000-000000000003");
+
+    expect(listed.total_count).toBe(0);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/clients?limit=25&offset=25&search=Synthetic&status=active");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/clients");
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/clients/c3000000-0000-4000-8000-000000000003/archive");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ display_name: "Synthetic Client" });
+    for (const [, init] of fetchMock.mock.calls) {
+      const headers = new Headers((init as RequestInit).headers);
+      expect(headers.get("Authorization")).toBe("Bearer synthetic-access-token");
+      expect(headers.get("X-Organization-ID")).toBe(session.organizationId);
+    }
   });
 
   it("uploads CSV bytes with a stable idempotency key and no JSON content type", async () => {

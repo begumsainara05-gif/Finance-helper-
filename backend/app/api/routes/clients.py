@@ -77,21 +77,42 @@ async def _record_audit(
 async def list_clients(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=10_000),
+    search: str | None = Query(default=None, max_length=100),
+    client_status: Literal["active", "archived"] | None = Query(default=None, alias="status"),
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("clients.read")),
 ) -> dict:
     _require_development_poc()
+    normalized_search = " ".join(search.split()) if search else None
+    search_pattern = None
+    if normalized_search:
+        escaped_search = (
+            normalized_search.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        search_pattern = f"%{escaped_search}%"
+
+    where = "WHERE (%s::text IS NULL OR display_name ILIKE %s ESCAPE E'\\\\') AND (%s::text IS NULL OR status = %s)"
+    parameters = (search_pattern, search_pattern, client_status, client_status)
+    count_cursor = await context.connection.execute(
+        f"SELECT count(*) FROM finance_helper_poc.clients {where}",
+        parameters,
+    )
+    total_count = (await count_cursor.fetchone())[0]
     cursor = await context.connection.execute(
-        """
+        f"""
         SELECT id::text, display_name, status, created_at
         FROM finance_helper_poc.clients
+        {where}
         ORDER BY created_at DESC, id DESC
         LIMIT %s OFFSET %s
         """,
-        (limit, offset),
+        (*parameters, limit, offset),
     )
     rows = await cursor.fetchall()
     return {
         "items": [_client_record(row) for row in rows],
+        "total_count": total_count,
         "limit": limit,
         "offset": offset,
     }

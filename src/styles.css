@@ -405,3 +405,38 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
   .org-id-control{flex:1 1 100%;min-width:0;order:3}
   .org-id-control input{width:100%;max-width:none}
 }
+
+
+/* Persistent client workspace */
+.persistent-client-actions{display:flex;align-items:center;gap:12px}
+.persistent-client-toolbar{align-items:center}
+.persistent-client-toolbar .search-box{flex:1;max-width:390px}
+.client-create-form{border:1px solid #eae2d6;background:#f8f5ef;border-radius:9px;padding:14px;margin:0 0 15px}
+.client-create-form>label{display:block;font-size:10px;font-weight:700;color:#5f5143;margin-bottom:7px}
+.client-create-controls{display:flex;align-items:center;gap:8px}
+.client-create-controls input{min-width:0;flex:1;height:36px;border:1px solid #e5dccf;border-radius:7px;background:#fff;padding:0 10px;font-size:11px;color:#2c241e}
+.client-field-error{color:#b45345;font-size:10px;margin:6px 0 0}
+.client-archive-button{display:inline-flex;align-items:center;gap:5px;border:1px solid #eadfd2;background:#fff;border-radius:6px;padding:6px 8px;color:#8a5944;font-size:9px;font-weight:700}
+.client-archive-button:hover{background:#fff4ed;border-color:#e8cbbb}
+.client-archive-button:disabled{opacity:.5;cursor:not-allowed}
+.client-empty-state{text-align:center!important;padding:34px 12px!important;color:#8b7d6e!important}
+.client-empty-state svg,.client-empty-state strong,.client-empty-state span{display:block;margin:0 auto 7px}
+.client-empty-state strong{font-size:11px;color:#514335}
+.client-empty-state span{font-size:10px;color:#938677}
+.client-pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 0 5px;color:#887b6c;font-size:10px}
+.client-pagination>div{display:flex;gap:7px}
+.client-pagination .button{padding:7px 9px;font-size:9px}
+.persistent-clients .settings-preview-note{line-height:1.5}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){
+  .persistent-client-actions{gap:8px}
+  .persistent-client-actions .button{padding:8px 9px;font-size:9px}
+  .persistent-client-toolbar{flex-wrap:wrap}
+  .persistent-client-toolbar .search-box{max-width:none;flex-basis:100%}
+  .client-create-controls{flex-wrap:wrap}
+  .client-create-controls input{flex-basis:100%}
+  .client-create-controls .button{flex:1;justify-content:center}
+  .client-pagination{align-items:flex-start;flex-direction:column}
+  .client-pagination>div{width:100%}
+  .client-pagination .button{flex:1;justify-content:center}
+}
