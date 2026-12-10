@@ -5,10 +5,11 @@ import { FinanceAuthControls, useFinanceAuth } from "./auth/FinanceAuthProvider"
 import { PersistentExceptionWorkspace } from "./components/PersistentExceptionWorkspace";
 import { PersistentClientWorkspace } from "./components/PersistentClientWorkspace";
 import { PersistentReportsWorkspace } from "./components/PersistentReportsWorkspace";
+import { PersistentOverviewWorkspace } from "./components/PersistentOverviewWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
-  Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
-  LayoutGrid, Menu, MoreHorizontal, Plus, Search, Settings, ShieldCheck,
+  Check, ChevronDown, CircleHelp, FileSpreadsheet, Filter, Home,
+  LayoutGrid, Menu, Plus, Search, Settings, ShieldCheck,
   Users, X, Download, ClipboardList, UserPlus
 } from "lucide-react";
 
@@ -43,7 +44,6 @@ function App() {
   const canManageClients = activeOrganization?.role === "owner" || activeOrganization?.role === "admin";
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const period = "November 2026";
   const [clientSearch, setClientSearch] = useState("");
   const [exceptionSearch, setExceptionSearch] = useState("");
   const [clientStatusFilter, setClientStatusFilter] = useState("All statuses");
@@ -80,12 +80,6 @@ function App() {
         tone: item.category === "partial_match" || item.category === "duplicate_candidate" ? "amber" : "red"
       }))
     : exceptions;
-
-  const attentionBreakdown = [
-    { label: "Field differences", count: reviewItems.filter(item => item.issue === "Field differences" || item.issue.toLowerCase().includes("differs")).length, description: "Values need reviewer comparison", tone: "amber" },
-    { label: "Missing records", count: reviewItems.filter(item => item.issue.toLowerCase().includes("missing")).length, description: "Present in only one source", tone: "red" },
-    { label: "Duplicate candidates", count: reviewItems.filter(item => item.issue.toLowerCase().includes("duplicate")).length, description: "Potential duplicate keys", tone: "blue" }
-  ];
 
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
   const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
@@ -137,36 +131,18 @@ function App() {
 
           {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
 
-          {section === "Overview" && <>
-            <div className="section-heading"><div><h2>Practice overview</h2><p>A snapshot of your reconciliation operations</p></div><span className="period-select" aria-label="Selected demonstration period">{period} · Demo period</span></div>
-            <div className="stats-grid">
-              <Stat title="Total clients" value="24" note="Synthetic demo workspaces" icon={<BriefcaseBusiness size={18}/>} tone="violet"/>
-              <Stat title={liveResult ? "Records in latest run" : "Invoices processed"} value={liveResult ? liveResult.gstr2b_count.toLocaleString("en-IN") + " / " + liveResult.purchase_count.toLocaleString("en-IN") : "1,284"} note={liveResult ? "GSTR-2B / purchase register" : "Illustrative sample figure"} icon={<FileSpreadsheet size={18}/>} tone="blue"/>
-              <Stat title="Exact matches" value={liveResult ? (liveResult.category_counts.exact_match || 0).toLocaleString("en-IN") : "1,096"} note={liveResult ? (liveResult.result_count ? ((liveResult.category_counts.exact_match || 0) / liveResult.result_count * 100).toFixed(1) : "0.0") + "% of classifications" : "Synthetic sample figure"} icon={<Check size={18}/>} tone="green"/>
-              <Stat title="Open exceptions" value={liveResult ? reviewItems.length.toLocaleString("en-IN") : "38"} note={liveResult ? "From latest preview run" : "Synthetic sample figure"} icon={<Activity size={18}/>} tone="orange"/>
-            </div>
-
-            <div className="content-grid">
-              <section className="panel clients-panel">
-                <div className="panel-heading"><div><h3>Recent client activity</h3><p>Latest reconciliation progress</p></div><button className="text-action" onClick={() => go("Clients")}>View all <ArrowRight size={14}/></button></div>
-                <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.slice(0,3).map(c => <tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><div><strong>{c.name}</strong><small>{c.gstin}</small></div></div></td><td>{c.period}</td><td>{c.count}</td><td><div className="match-cell"><strong>{c.matched}</strong><div className="mini-progress"><i style={{width:c.matched}}/></div></div></td><td><Status value={c.status}/></td></tr>)}</tbody></table></div>
-                <button className="mobile-view-all" onClick={() => go("Clients")}>View all clients <ArrowRight size={14}/></button>
-              </section>
-
-              <section className="panel attention-panel">
-                <div className="panel-heading"><div><h3>Needs attention</h3><p>Items waiting for review</p></div><span className="attention-count">{liveResult ? reviewItems.length : 12}</span></div>
-                <div className="attention-list">
-                  {attentionBreakdown.map((item,index)=><div className="attention-item" key={item.label}><div className={`attention-symbol ${item.tone}`}>{index===0?<Activity size={16}/>:index===1?<Clock3 size={16}/>:<Users size={16}/>}</div><div><strong>{item.label}</strong><span>{liveResult ? item.description : "Synthetic sample queue"}</span></div><b>{String(item.count).padStart(2,"0")}</b></div>)}
-                </div>
-                <button className="attention-link" onClick={() => go("Exceptions")}>Review all exceptions <ArrowRight size={14}/></button>
-              </section>
-            </div>
-
-            <section className="panel exceptions-panel">
-              <div className="panel-heading"><div><h3>Recent exceptions</h3><p>Latest discrepancies from your reconciliation runs</p></div><button className="text-action" onClick={() => go("Exceptions")}>See all exceptions <ArrowRight size={14}/></button></div>
-              <div className="table-wrap"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>ISSUE</th><th>AMOUNT</th><th>STATUS</th><th/></tr></thead><tbody>{reviewItems.slice(0,3).map(e => <tr key={e.id}><td><strong className="ref-id">{e.id}</strong><small className="sub-cell">{e.invoice}</small></td><td>{e.client}</td><td>{e.issue}</td><td className="amount">{e.amount}</td><td><Status value={e.status}/></td><td><button className="row-more" type="button" disabled aria-label={`More options unavailable for ${e.id}`} title="Actions are not connected in this demo."><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div>
-            </section>
-          </>}
+          {section === "Overview" && (accessToken && organizationId
+            ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }}/>
+            : <>
+              <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><span className="period-select">Demo period</span></div>
+              <div className="stats-grid">
+                <Stat title="Total clients" value="24" note="Synthetic demo workspaces" icon={<BriefcaseBusiness size={18}/>} tone="violet"/>
+                <Stat title="Invoices processed" value="1,284" note="Illustrative sample figure" icon={<FileSpreadsheet size={18}/>} tone="blue"/>
+                <Stat title="Exact matches" value="1,096" note="Synthetic sample figure" icon={<Check size={18}/>} tone="green"/>
+                <Stat title="Open exceptions" value="38" note="Synthetic sample figure" icon={<Activity size={18}/>} tone="orange"/>
+              </div>
+              <section className="panel full-panel"><div className="panel-heading"><div><h3>Demo data only</h3><p>Sign in and select an organization to see persisted workspace metrics.</p></div></div><p className="settings-preview-note">These figures are illustrative and are not connected to saved client or reconciliation records.</p></section>
+            </>)}
 
           {section === "Clients" && (accessToken && organizationId
             ? <PersistentClientWorkspace session={{ accessToken, organizationId }} canManage={canManageClients}/>
