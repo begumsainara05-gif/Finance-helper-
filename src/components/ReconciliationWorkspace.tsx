@@ -441,13 +441,13 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         <div className="persistent-panel-heading"><div><strong>Save to a client workspace</strong><span>Authenticate, choose an organization and client, then create a database-backed reconciliation workpaper.</span></div><span className="demo-tag-inline">DEVELOPMENT POC</span></div>
         {!accessToken ? <p className="persistent-hint">Connect an account in the top bar. OIDC sign-in must be configured by the deployment administrator.</p> : !session ? <p className="persistent-hint">Enter a valid organization UUID in the top bar. Membership and permissions are verified by the API.</p> : <>
           <label className="persistent-client-select">Client workspace
-            <select aria-label="Persistent client workspace" value={selectedClientId} onChange={event=>setSelectedClientId(event.target.value)}>
+            <select aria-label="Persistent client workspace" value={selectedClientId} disabled={isProcessing} onChange={event=>setSelectedClientId(event.target.value)}>
               <option value="">Choose an active client</option>
               {clients.map(client=><option key={client.id} value={client.id}>{client.display_name}</option>)}
             </select>
           </label>
           {clients.length === 0 && <p className="persistent-hint">No active client workspaces are available for this organization, or your account lacks client-read access.</p>}
-          <button className="button button-primary" type="button" onClick={()=>void runPersistent()} disabled={!gstrFile || !purchaseFile || !selectedClientId || persistentBusy}>
+          <button className="button button-primary" type="button" onClick={()=>void runPersistent()} disabled={!gstrFile || !purchaseFile || !selectedClientId || isProcessing}>
             {persistentBusy ? <><LoaderCircle className="spin-icon" size={16}/> Saving imports & reconciling…</> : "Save imports & run reconciliation"}
           </button>
         </>}
@@ -462,7 +462,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         </div>
       </section>}
       <div className="import-file-grid">
-        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} preview={gstrPreview} disabled={isProcessing}/>
+        <FilePicker label="GSTR-2B records" description="The standard CSV representation of GSTR-2B rows" file={gstrFile} onChange={file=>{setGstrFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} onInvalid={message=>{setError(message);setGstrFile(null);setGstrPreview(null);setResult(null);onResult(null);}} preview={gstrPreview} disabled={isProcessing}/>
         <FilePicker label="Purchase register" description="The matching standard CSV representation" file={purchaseFile} onChange={file=>{setPurchaseFile(file);setGstrPreview(null);setPurchasePreview(null);setResult(null);onResult(null);setError("");setPersistentError("");setPersistentSuccess("");setResultSource("preview");}} onInvalid={message=>{setError(message);setPurchaseFile(null);setPurchasePreview(null);setResult(null);onResult(null);}} preview={purchasePreview} disabled={isProcessing}/>
       </div>
       <div className="import-actions"><button className="button button-primary" type="button" onClick={runPreview} disabled={!gstrFile || !purchaseFile || isProcessing}>{busy ? <><LoaderCircle className="spin-icon" size={16}/> Validating & matching…</> : <><Play size={15}/> Validate & reconcile</>}</button><button className="button button-secondary" type="button" onClick={reset} disabled={isProcessing}>Clear</button><span>Maximum 4 MiB and 5,000 rows per file</span></div>
