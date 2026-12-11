@@ -202,7 +202,8 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
       ]);
       if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setAssignments(history.items);
-      if (requestId !== requestSequence.current) return;
+      setAssignmentTotalCount(history.total_count);
+      setAssignmentOffset(history.items.length);
       setAudit(events.items);
       setAssigneeId("");
       setNotice("Assignment saved. The target must be an active member of this organization.");
