@@ -164,5 +164,58 @@ describe("persistent exception workspace", () => {
     await waitFor(() => expect(screen.queryByText("OLD TENANT COMMENT")).toBeNull());
     expect(screen.getByRole("heading", { name: "NEW-TENANT-CASE" })).toBeInTheDocument();
   });
+  it("does not apply an assignment response after switching to another case", async () => {
+    const user = userEvent.setup();
+    const secondCase = {
+      ...caseItem,
+      id: "a2000000-0000-4000-8000-000000000099",
+      difference_summary: {
+        ...caseItem.difference_summary,
+        match_key: { ...caseItem.difference_summary.match_key, invoice_number: "SYN-200" }
+      }
+    };
+    let resolveAssignment: ((value: ReturnType<typeof response>) => void) | undefined;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method || "GET";
+      if (url.startsWith("/api/v1/exceptions?")) {
+        return Promise.resolve(response({ items: [caseItem, secondCase], limit: 50, offset: 0 }));
+      }
+      if (url.startsWith("/api/v1/auth/organizations/")) {
+        return Promise.resolve(response({ items: [{ user_id: "a8000000-0000-4000-8000-000000000001", role: "reviewer", label: "Reviewer · 000001" }] }));
+      }
+      if (url.endsWith("/assignments?limit=50&offset=0")) {
+        return Promise.resolve(response({ items: [], total_count: 0, limit: 50, offset: 0 }));
+      }
+      if (url.endsWith("/comments")) return Promise.resolve(response({ items: [] }));
+      if (url.startsWith("/api/v1/audit-events?")) return Promise.resolve(response({ items: [] }));
+      if (url === "/api/v1/exceptions/" + caseId + "/assign" && method === "POST") {
+        return new Promise(resolve => { resolveAssignment = resolve; });
+      }
+      return Promise.resolve(response({ detail: "Unexpected request." }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
+    expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Assign to member" }), "a8000000-0000-4000-8000-000000000001");
+    await user.click(screen.getByRole("button", { name: "Save assignment" }));
+    await waitFor(() => expect(resolveAssignment).toBeDefined());
+
+    await user.click(screen.getByRole("button", { name: /SYN-200/ }));
+    expect(await screen.findByRole("heading", { name: "SYN-200" })).toBeInTheDocument();
+    resolveAssignment?.(response({
+      id: "a9000000-0000-4000-8000-000000000001",
+      assigned_user_id: "a8000000-0000-4000-8000-000000000001",
+      assigned_by_user_id: "a6000000-0000-4000-8000-000000000001",
+      status: "active",
+      assigned_at: "2026-12-11T08:00:00Z",
+      revoked_at: null
+    }, 201));
+
+    await waitFor(() => expect(screen.queryByText("Assignment saved. The target must be an active member of this organization.")).toBeNull());
+    expect(screen.queryByText("Active assignment")).toBeNull();
+    expect(screen.getByRole("heading", { name: "SYN-200" })).toBeInTheDocument();
+  });
 
 });

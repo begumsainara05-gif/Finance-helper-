@@ -43,6 +43,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   const [auditError, setAuditError] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | CaseItem["status"]>("all");
   const requestSequence = useRef(0);
+  const detailRequestSequence = useRef(0);
 
   const visible = useMemo(() => items.filter(item => {
     const key = item.difference_summary?.match_key;
@@ -110,6 +111,8 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
 
 
   useEffect(() => {
+    detailRequestSequence.current += 1;
+    setSaving(false);
     if (!selected) { setComments([]); setAssignments([]); return; }
     let active = true;
     setDetailLoading(true);
@@ -129,82 +132,90 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   const changeStatus = async (value: CaseItem["status"]) => {
     if (!selected) return;
     const requestId = requestSequence.current;
+    const detailRequestId = detailRequestSequence.current;
+    const selectedCaseId = selected.id;
     setSaving(true); setError(""); setNotice("");
     try {
-      const updated = await financeApi.updateExceptionStatus(session, selected.id, value);
-      if (requestId !== requestSequence.current) return;
+      const updated = await financeApi.updateExceptionStatus(session, selectedCaseId, value);
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setItems(current => current.map(item => item.id === updated.id ? { ...item, status: updated.status } : item));
       setSaving(false);
       await load(0, false);
-      if (requestSequence.current === requestId + 1) setNotice("Status saved and recorded in the audit history.");
+      if (requestSequence.current === requestId + 1 && detailRequestId === detailRequestSequence.current) setNotice("Status saved and recorded in the audit history.");
     } catch (caught) {
-      if (requestId === requestSequence.current) setError(caught instanceof Error ? caught.message : "Status update failed.");
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setError(caught instanceof Error ? caught.message : "Status update failed.");
     } finally {
-      if (requestId === requestSequence.current) setSaving(false);
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setSaving(false);
     }
   };
   const addComment = async () => {
     if (!selected || !draft.trim()) return;
     const requestId = requestSequence.current;
+    const detailRequestId = detailRequestSequence.current;
+    const selectedCaseId = selected.id;
     setSaving(true); setError(""); setNotice("");
     try {
-      const created = await financeApi.addExceptionComment(session, selected.id, draft.trim());
-      if (requestId !== requestSequence.current) return;
+      const created = await financeApi.addExceptionComment(session, selectedCaseId, draft.trim());
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setComments(current => [...current, created]);
       setDraft("");
       const events = await financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 });
-      if (requestId !== requestSequence.current) return;
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setAudit(events.items);
       setNotice("Comment saved and recorded in the audit history.");
     } catch (caught) {
-      if (requestId === requestSequence.current) setError(caught instanceof Error ? caught.message : "Comment could not be saved.");
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setError(caught instanceof Error ? caught.message : "Comment could not be saved.");
     } finally {
-      if (requestId === requestSequence.current) setSaving(false);
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setSaving(false);
     }
   };
   const assign = async () => {
     if (!selected || !assigneeId.trim()) return;
     const requestId = requestSequence.current;
+    const detailRequestId = detailRequestSequence.current;
+    const selectedCaseId = selected.id;
     setSaving(true); setError(""); setNotice("");
     try {
-      await financeApi.assignException(session, selected.id, assigneeId.trim());
-      if (requestId !== requestSequence.current) return;
+      await financeApi.assignException(session, selectedCaseId, assigneeId.trim());
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       const [history, events] = await Promise.all([
-        financeApi.listExceptionAssignments(session, selected.id),
+        financeApi.listExceptionAssignments(session, selectedCaseId),
         financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 })
       ]);
-      if (requestId !== requestSequence.current) return;
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setAssignments(history.items);
       if (requestId !== requestSequence.current) return;
       setAudit(events.items);
       setAssigneeId("");
       setNotice("Assignment saved. The target must be an active member of this organization.");
     } catch (caught) {
-      if (requestId === requestSequence.current) setError(caught instanceof Error ? caught.message : "Assignment failed.");
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setError(caught instanceof Error ? caught.message : "Assignment failed.");
     } finally {
-      if (requestId === requestSequence.current) setSaving(false);
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setSaving(false);
     }
   };
 
   const revokeAssignment = async (assignmentId: string) => {
     if (!selected) return;
     const requestId = requestSequence.current;
+    const detailRequestId = detailRequestSequence.current;
+    const selectedCaseId = selected.id;
     setSaving(true); setError(""); setNotice("");
     try {
-      await financeApi.revokeExceptionAssignment(session, selected.id, assignmentId);
-      if (requestId !== requestSequence.current) return;
+      await financeApi.revokeExceptionAssignment(session, selectedCaseId, assignmentId);
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       const [history, events] = await Promise.all([
-        financeApi.listExceptionAssignments(session, selected.id),
+        financeApi.listExceptionAssignments(session, selectedCaseId),
         financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 })
       ]);
-      if (requestId !== requestSequence.current) return;
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setAssignments(history.items);
       setAudit(events.items);
       setNotice("Assignment revoked and recorded in the audit history.");
     } catch (caught) {
-      if (requestId === requestSequence.current) setError(caught instanceof Error ? caught.message : "Assignment could not be revoked.");
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setError(caught instanceof Error ? caught.message : "Assignment could not be revoked.");
     } finally {
-      if (requestId === requestSequence.current) setSaving(false);
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setSaving(false);
     }
   };
 
