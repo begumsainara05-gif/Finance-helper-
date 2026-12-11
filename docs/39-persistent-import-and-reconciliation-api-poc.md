@@ -12,7 +12,7 @@
 The upload endpoint accepts only the documented Finance Helper CSV template as UTF-8 `text/csv`, bounded to 4 MiB and 5,000 rows. It validates rows with the existing conservative Pydantic invoice schema, stores normalized JSONB records with their original CSV row numbers, and persists the import job, counts, validation summary, SHA-256 digest, idempotency fingerprint and audit event in one authorized tenant transaction.
 
 - Requires `imports.create`; reads are protected by `reconciliation.read`.
-- `Idempotency-Key` is mandatory. Reusing it with the same client, source type and exact file content returns the original job. Reusing it with different input returns 409.
+- `Idempotency-Key` is mandatory and unique within an organization. A transaction-scoped advisory lock serializes first-use requests for the same organization/key before the existing-job lookup, so concurrent identical submissions converge on one job instead of racing into a unique-constraint failure. Reusing it with the same client, source type and exact file content returns the original job. Reusing it with different input returns 409.
 - Valid rows are persisted; invalid physical source line numbers/messages are retained in a bounded validation summary (up to 50 errors plus a truncation flag). Quoted multiline fields do not shift later row references.
 - An import with no valid rows is persisted as failed with `no_valid_records`; it creates no source records.
 - Client must be active and visible to the authorized organization.
@@ -39,8 +39,9 @@ The current implementation runs synchronously inside the authorized transaction.
 CI uses synthetic PostgreSQL fixtures to exercise:
 - successful and all-invalid imports;
 - normalized source-row persistence and bounded validation summary;
-- same-input idempotent replay and conflicting idempotency-key reuse;
+- same-input idempotent replay, conflicting idempotency-key reuse and concurrent first-use submissions producing exactly one import job;
 - rejection of imports to archived clients;
+- cross-tenant invisibility of import jobs and normalized source rows under a separately authenticated active organization;
 - reconciliation of two persisted import jobs;
 - exact source-row/source-record lineage, differences and generated exceptions;
 - idempotent run replay, mismatched request rejection and cross-client input rejection.

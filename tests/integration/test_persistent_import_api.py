@@ -19,6 +19,9 @@ ORG = "a1000000-0000-4000-8000-000000000001"
 USER = "a2000000-0000-4000-8000-000000000001"
 CLIENT = "a3000000-0000-4000-8000-000000000001"
 SUBJECT = "persistent-import-preparer"
+OTHER_ORG = "b1000000-0000-4000-8000-000000000002"
+OTHER_USER = "b2000000-0000-4000-8000-000000000002"
+OTHER_SUBJECT = "persistent-import-other-tenant"
 
 
 @pytest.fixture(scope="module")
@@ -65,6 +68,31 @@ def seed_import_fixtures(database_url: str) -> None:
                 ON CONFLICT (id) DO UPDATE SET status = 'active'
                 """,
                 (CLIENT, ORG),
+            )
+            connection.execute(
+                "INSERT INTO finance_helper_poc.organizations (id, name) VALUES (%s, 'Persistent Import Other Org') ON CONFLICT DO NOTHING",
+                (OTHER_ORG,),
+            )
+            connection.execute(
+                "INSERT INTO finance_helper_poc.users (id) VALUES (%s) ON CONFLICT DO NOTHING",
+                (OTHER_USER,),
+            )
+            connection.execute(
+                """
+                INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status)
+                VALUES (%s, %s, 'reviewer', 'active')
+                ON CONFLICT (organization_id, user_id)
+                DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status
+                """,
+                (OTHER_ORG, OTHER_USER),
+            )
+            connection.execute(
+                """
+                INSERT INTO finance_helper_poc.external_identities (user_id, issuer, subject)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (issuer, subject) DO UPDATE SET user_id = EXCLUDED.user_id
+                """,
+                (OTHER_USER, ISSUER, OTHER_SUBJECT),
             )
 
 
@@ -193,3 +221,90 @@ def test_import_rejects_archived_client(database_url: str) -> None:
             await pool.close()
 
     asyncio.run(scenario())
+
+def test_concurrent_first_requests_with_same_idempotency_key_create_one_import(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            async def submit():
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=VerifiedIdentity(SUBJECT, ISSUER),
+                    organization_id=ORG,
+                    required_permission="imports.create",
+                ) as context:
+                    return await persist_csv_import(
+                        csv_text(invoice_number="INV-CONCURRENT"),
+                        client_id=UUID(CLIENT),
+                        source_type="gstr2b",
+                        idempotency_key="persistent-import-concurrent-first-request",
+                        context=context,
+                    )
+
+            first, second = await asyncio.gather(submit(), submit())
+            assert first["id"] == second["id"]
+            assert sorted([first["idempotent_replay"], second["idempotent_replay"]]) == [False, True]
+
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="reconciliation.read",
+            ) as context:
+                cursor = await context.connection.execute(
+                    """
+                    SELECT count(*)
+                    FROM finance_helper_poc.import_jobs
+                    WHERE organization_id = %s
+                      AND idempotency_key = %s
+                    """,
+                    (ORG, "persistent-import-concurrent-first-request"),
+                )
+                assert (await cursor.fetchone())[0] == 1
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_import_rows_are_invisible_to_a_different_active_tenant(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="imports.create",
+            ) as owner_context:
+                created = await persist_csv_import(
+                    csv_text(invoice_number="INV-TENANT-BOUNDARY"),
+                    client_id=UUID(CLIENT),
+                    source_type="gstr2b",
+                    idempotency_key="persistent-import-tenant-boundary",
+                    context=owner_context,
+                )
+
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(OTHER_SUBJECT, ISSUER),
+                organization_id=OTHER_ORG,
+                required_permission="reconciliation.read",
+            ) as other_context:
+                hidden_job = await other_context.connection.execute(
+                    "SELECT id FROM finance_helper_poc.import_jobs WHERE id = %s",
+                    (created["id"],),
+                )
+                assert await hidden_job.fetchone() is None
+
+                hidden_rows = await other_context.connection.execute(
+                    "SELECT count(*) FROM finance_helper_poc.source_records WHERE import_job_id = %s",
+                    (created["id"],),
+                )
+                assert (await hidden_rows.fetchone())[0] == 0
+
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
