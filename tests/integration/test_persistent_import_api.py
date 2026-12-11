@@ -193,3 +193,48 @@ def test_import_rejects_archived_client(database_url: str) -> None:
             await pool.close()
 
     asyncio.run(scenario())
+
+def test_concurrent_first_requests_with_same_idempotency_key_create_one_import(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            async def submit():
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=VerifiedIdentity(SUBJECT, ISSUER),
+                    organization_id=ORG,
+                    required_permission="imports.create",
+                ) as context:
+                    return await persist_csv_import(
+                        csv_text(invoice_number="INV-CONCURRENT"),
+                        client_id=UUID(CLIENT),
+                        source_type="gstr2b",
+                        idempotency_key="persistent-import-concurrent-first-request",
+                        context=context,
+                    )
+
+            first, second = await asyncio.gather(submit(), submit())
+            assert first["id"] == second["id"]
+            assert sorted([first["idempotent_replay"], second["idempotent_replay"]]) == [False, True]
+
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="reconciliation.read",
+            ) as context:
+                cursor = await context.connection.execute(
+                    """
+                    SELECT count(*)
+                    FROM finance_helper_poc.import_jobs
+                    WHERE organization_id = %s
+                      AND idempotency_key = %s
+                    """,
+                    (ORG, "persistent-import-concurrent-first-request"),
+                )
+                assert (await cursor.fetchone())[0] == 1
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
