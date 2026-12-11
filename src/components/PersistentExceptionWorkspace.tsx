@@ -124,6 +124,10 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
       return;
     }
     let active = true;
+    setComments([]);
+    setAssignments([]);
+    setAssignmentTotalCount(0);
+    setAssignmentOffset(0);
     setDetailLoading(true);
     setAssignmentLoading(true);
     financeApi.listExceptionComments(session, selected.id)
