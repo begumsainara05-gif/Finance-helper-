@@ -171,10 +171,14 @@ export const financeApi = {
       session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assign`,
       { method: "POST", body: JSON.stringify({ assigned_user_id: assignedUserId }) }
     ),
-  listExceptionAssignments: (session: ApiSession, caseId: string) =>
-    request<{ items: ApiExceptionAssignment[]; total_count: number; limit: number; offset: number }>(
-      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assignments?limit=50&offset=0`
-    ),
+  listExceptionAssignments: (session: ApiSession, caseId: string, options: { limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    query.set("limit", String(options.limit ?? 50));
+    query.set("offset", String(options.offset ?? 0));
+    return request<{ items: ApiExceptionAssignment[]; total_count: number; limit: number; offset: number }>(
+      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assignments?${query.toString()}`
+    );
+  },
   revokeExceptionAssignment: (session: ApiSession, caseId: string, assignmentId: string) =>
     request<ApiExceptionAssignment>(
       session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assignments/${encodeURIComponent(assignmentId)}/revoke`,
