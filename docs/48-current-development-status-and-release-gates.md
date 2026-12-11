@@ -1,7 +1,7 @@
 # Current Development Status and Production Release Gates
 
 - Review date: 2026-12-11
-- Reviewed development line: stacked implementation through exception assignment lifecycle and selected-case response isolation (draft PR #49)
+- Reviewed development line: stacked implementation through exception assignment pagination and concurrent import idempotency safeguards (draft PR #51)
 - Status: **development-only proof of concept; not production-ready**
 - Data policy: **synthetic fixtures only**
 
@@ -16,7 +16,7 @@ The active feature stack has progressed beyond the original stateless UI foundat
 | Organization access | Server-derived identity mapping, organization discovery, active membership and role/permission checks | Synthetic PostgreSQL POC; route-level checks are implemented for the development business APIs |
 | Database | PostgreSQL schema, async pool lifecycle, transaction-local tenant context and connection-pooler compatibility tests | Provider not selected; no production database provisioned |
 | Client workspace | Tenant-scoped list/search/filter/pagination, create and archive controls | Development-only synthetic data |
-| Imports and reconciliation | Bounded standard CSV imports, idempotency, normalized source records, reconciliation runs, deterministic results and source-row lineage | Original file bytes are not retained; native GST exports are not supported |
+| Imports and reconciliation | Bounded standard CSV imports, organization-scoped serialized idempotency, normalized source records, reconciliation runs, deterministic results and source-row lineage | Original file bytes are not retained; native GST exports are not supported |
 | Exception operations | Tenant-scoped queue, comments, status lifecycle, member assignment, paginated assignment history and auditable assignment revocation | Human-reviewed workflow; development-only |
 | Audit history | Append-oriented event writes and restricted, read-only history views | Not a production audit/compliance certification |
 | Reports | Saved run history, traceable result detail and formula-safe CSV export | Bounded development API and synthetic records |
@@ -40,7 +40,7 @@ The recent stacked PR descriptions report successful CI runs covering:
 - Production-mode frontend build.
 - Chromium browser smoke tests.
 
-The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) passed all four CI jobs. PR #48 (exception assignment revocation and paginated assignment history) passed all four CI jobs in workflow run 48784350650. PR #49 (selected-case async response isolation) passed all four CI jobs in workflow run 48784720604; its latest workflow-configuration update also passed all four jobs in run 48785220135. PR #50 (paginated assignment-history UI) passed all four CI jobs in workflow run 48785462077, including backend API tests, PostgreSQL 16 integration, frontend interaction tests/build/browser smoke and full-history secret scanning. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
+The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) passed all four CI jobs. PR #48 (exception assignment revocation and paginated assignment history) passed all four CI jobs in workflow run 48784350650. PR #49 (selected-case async response isolation) passed all four CI jobs in workflow run 48784720604; its latest workflow-configuration update also passed all four jobs in run 48785220135. PR #50 (paginated assignment-history UI) passed all four CI jobs in workflow runs 48785462077 and 48785653352, including backend API tests, PostgreSQL 16 integration, frontend interaction tests/build/browser smoke and full-history secret scanning. PR #51 adds transaction-scoped concurrency protection for organization-scoped CSV import idempotency and integration coverage for concurrent first submissions and cross-tenant import visibility; its final CI run is pending. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
 
 Re-run the complete checks against the exact release candidate after any material code, dependency, branch or deployment change.
 
@@ -96,7 +96,7 @@ A development setting that enables persistence is not a production deployment sw
 
 ## 5. Recommended engineering sequence
 
-1. Extend negative API integration tests for every role, tenant boundary, object lookup, pagination, count and export path; verify membership revocation on every protected endpoint.
+1. Extend negative API integration tests for every role, tenant boundary, object lookup, pagination, count and export path; verify membership revocation on every protected endpoint. The import POC now has a cross-tenant visibility regression test, but this is not exhaustive route coverage.
 2. Complete provider-side session logout/revocation and account lifecycle flows; current browser cleanup is local only.
 3. Harden import processing with content-signature validation, quarantine and malware scanning before any real file retention.
 4. Complete provider comparison using current region, connection, storage, backup/restore, quota and total-cost evidence; do not provision paid infrastructure without an explicit decision.
