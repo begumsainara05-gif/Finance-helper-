@@ -70,6 +70,17 @@ async def persist_csv_import(
         "errors_truncated": len(errors) > 50,
     }
 
+    # Serialize retries for the same organization/key before checking for an
+    # existing row. A missing-row SELECT FOR UPDATE cannot prevent two first
+    # requests from racing into the unique constraint.
+    await context.connection.execute(
+        """
+        SELECT pg_advisory_xact_lock(
+            hashtextextended(%s || ':' || %s, 0)
+        )
+        """,
+        (str(context.organization_id), idempotency_key),
+    )
     existing_cursor = await context.connection.execute(
         """
         SELECT id::text, client_id::text, source_type, status,
@@ -77,10 +88,10 @@ async def persist_csv_import(
                started_at, completed_at, failure_code, validation_summary,
                request_sha256
         FROM finance_helper_poc.import_jobs
-        WHERE idempotency_key = %s
+        WHERE organization_id = %s AND idempotency_key = %s
         FOR UPDATE
         """,
-        (idempotency_key,),
+        (context.organization_id, idempotency_key),
     )
     existing = await existing_cursor.fetchone()
     if existing is not None:
