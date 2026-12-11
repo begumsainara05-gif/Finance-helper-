@@ -63,6 +63,8 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [57 Complete Role Permission Matrix Integration Tests](57-complete-role-permission-matrix-integration-tests.md) | Every role checked against every supported tenant permission in PostgreSQL integration tests |
 | [58 Exception Assignment Revocation Lifecycle](58-exception-assignment-revocation-lifecycle.md) | Tenant-scoped, auditable and idempotent exception assignment revocation |
 
+| [59 Persistent Import Upload Boundary Tests](59-persistent-import-upload-boundary-tests.md) | HTTP content-type, byte-limit, empty-body and idempotency-key boundary regression tests |
+
 ## Experimental engineering artifacts
 
 The `database/poc/` folder contains disposable, synthetic-data-only PostgreSQL experiments. They are not production migrations or proof of production readiness. Read each experiment's README before using it.
