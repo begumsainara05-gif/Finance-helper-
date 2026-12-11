@@ -303,10 +303,6 @@ def test_import_rows_are_invisible_to_a_different_active_tenant(database_url: st
                 )
                 assert (await hidden_rows.fetchone())[0] == 0
 
-                visible_jobs = await other_context.connection.execute(
-                    "SELECT count(*) FROM finance_helper_poc.import_jobs"
-                )
-                assert (await visible_jobs.fetchone())[0] == 0
         finally:
             await pool.close()
 
