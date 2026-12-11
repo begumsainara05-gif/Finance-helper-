@@ -40,7 +40,7 @@ The recent stacked PR descriptions report successful CI runs covering:
 - Production-mode frontend build.
 - Chromium browser smoke tests.
 
-The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) has passed backend API tests, PostgreSQL 16 integration, frontend interaction tests, frontend build and full-history secret scanning; its Chromium browser smoke check was still running at the time of this status update. PR #48 adds exception assignment revocation and paginated assignment history; its CI is running. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
+The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) passed all four CI jobs. PR #48 (exception assignment revocation and paginated assignment history) passed all four CI jobs in workflow run 48784350650, including backend API tests, PostgreSQL 16 integration, frontend interaction tests/build/browser smoke and full-history secret scanning. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
 
 Re-run the complete checks against the exact release candidate after any material code, dependency, branch or deployment change.
 
