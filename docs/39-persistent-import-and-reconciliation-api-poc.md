@@ -41,6 +41,7 @@ CI uses synthetic PostgreSQL fixtures to exercise:
 - normalized source-row persistence and bounded validation summary;
 - same-input idempotent replay, conflicting idempotency-key reuse and concurrent first-use submissions producing exactly one import job;
 - rejection of imports to archived clients;
+- cross-tenant invisibility of import jobs and normalized source rows under a separately authenticated active organization;
 - reconciliation of two persisted import jobs;
 - exact source-row/source-record lineage, differences and generated exceptions;
 - idempotent run replay, mismatched request rejection and cross-client input rejection.
