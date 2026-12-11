@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -215,6 +215,71 @@ def test_reconciliation_rejects_imports_for_different_clients(database_url: str)
                         context=context,
                     )
                 assert rejected.value.status_code == 422
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_concurrent_first_reconciliation_requests_create_one_run(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        suffix = uuid4().hex[:12]
+        idempotency_key = f"run-concurrent-{suffix}"
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="imports.create",
+            ) as context:
+                gstr = await persist_csv_import(
+                    csv_bytes([("INV-CONCURRENT", "100.00")]),
+                    client_id=UUID(CLIENT), source_type="gstr2b",
+                    idempotency_key=f"run-concurrent-gstr-{suffix}", context=context,
+                )
+                purchase = await persist_csv_import(
+                    csv_bytes([("INV-CONCURRENT", "100.00")]),
+                    client_id=UUID(CLIENT), source_type="purchase_register",
+                    idempotency_key=f"run-concurrent-purchase-{suffix}", context=context,
+                )
+
+            payload = ReconciliationRunCreate(
+                client_id=UUID(CLIENT),
+                gstr2b_import_job_id=UUID(gstr["id"]),
+                purchase_register_import_job_id=UUID(purchase["id"]),
+            )
+
+            async def submit():
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=VerifiedIdentity(SUBJECT, ISSUER),
+                    organization_id=ORG,
+                    required_permission="reconciliation.run",
+                ) as context:
+                    return await create_persistent_reconciliation_run(
+                        payload, idempotency_key=idempotency_key, context=context
+                    )
+
+            first, second = await asyncio.gather(submit(), submit())
+            assert first["id"] == second["id"]
+            assert sorted([first["idempotent_replay"], second["idempotent_replay"]]) == [False, True]
+
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="reconciliation.read",
+            ) as context:
+                cursor = await context.connection.execute(
+                    """
+                    SELECT count(*)
+                    FROM finance_helper_poc.reconciliation_runs
+                    WHERE organization_id = %s AND idempotency_key = %s
+                    """,
+                    (ORG, idempotency_key),
+                )
+                assert (await cursor.fetchone())[0] == 1
         finally:
             await pool.close()
 
