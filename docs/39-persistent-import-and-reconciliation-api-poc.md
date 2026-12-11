@@ -54,3 +54,8 @@ These endpoints return 503 outside explicit `FINANCE_HELPER_ENV=development` and
 ## CSV parser correctness hardening (2026-12-10)
 
 The shared parser tracks the physical starting line of each logical CSV record, including records whose quoted fields span multiple physical lines. Malformed quoted headers and malformed record structure are converted to controlled HTTP 422 responses. Unit tests cover encoding, null bytes, header shape, extra values, invalid amounts and the maximum record count. These tests verify parser boundaries, not tax-rule correctness or production security certification.
+
+
+## HTTP upload boundary regression coverage (2026-12-11)
+
+The route-level boundary tests in `tests/test_import_upload_endpoint_guards.py` cover media-type rejection before body consumption, CSV media-type parameters, declared and chunked-body size enforcement, early stream termination, empty-body rejection, idempotency-key syntax rejection before database access, and delegation of accepted bytes to the persistence service. This is API-function boundary coverage only; it does not prove production proxy limits, malware scanning, storage security or authorization configuration.
