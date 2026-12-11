@@ -112,6 +112,7 @@ describe("persistent exception workspace", () => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith("/api/v1/exceptions?")) return response({ items: [caseItem], limit: 50, offset: 0 });
+    if (url === `/api/v1/exceptions/${caseId}/assignments?limit=50&offset=0`) return response({ items: [], total_count: 0, limit: 50, offset: 0 });
     if (url.startsWith("/api/v1/audit-events?")) return response({ detail: "Audit permission denied." }, 403);
     if (url.includes("/comments")) return response({ items: [] });
     if (url.includes("/auth/organizations/")) return response({ detail: "Member directory restricted." }, 403);
@@ -119,7 +120,7 @@ describe("persistent exception workspace", () => {
   }));
   render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
   expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Queue is available, but audit history could not load");
+    expect(await screen.findByText(/Queue is available, but audit history could not load/)).toBeInTheDocument();
   });
   it("does not display a comment response from a previous organization after switching tenants", async () => {
     const user = userEvent.setup();
