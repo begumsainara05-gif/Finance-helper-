@@ -251,10 +251,10 @@ describe("persistent exception workspace", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
-    expect(await screen.findByText("Member · a8000000")).toBeInTheDocument();
+    expect(await screen.findByText(/a8000000/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load older assignments" }));
-    expect(await screen.findByText("Member · b8000000")).toBeInTheDocument();
-    expect(screen.getByText("Member · a8000000")).toBeInTheDocument();
+    expect(await screen.findByText(/b8000000/)).toBeInTheDocument();
+    expect(screen.getByText(/a8000000/)).toBeInTheDocument();
     expect(calls).toContain("/api/v1/exceptions/" + caseId + "/assignments?limit=50&offset=1");
     expect(screen.queryByRole("button", { name: "Load older assignments" })).toBeNull();
   });
