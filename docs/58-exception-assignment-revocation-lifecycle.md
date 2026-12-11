@@ -8,7 +8,7 @@
 
 ## Behavior
 
-- Lists assignment history in stable, paginated order with a total count, including active and revoked records. The query is scoped to the authorized exception case and tenant transaction.
+- Lists assignment history in stable, paginated order with a total count, including active and revoked records. The query is scoped to the authorized exception case and tenant transaction. The frontend loads the first page and exposes a Load older assignments control while more records remain; loaded pages are retained and deduplicated by assignment ID.
 
 - Requires the caller to have active membership and the exception-review permission in the requested organization.
 - Confirms the exception case is visible within the authorized tenant transaction.
@@ -20,7 +20,7 @@
 
 ## Regression coverage
 
-`tests/test_exception_assignment_api.py` checks the scoped update predicate, audit event, idempotent replay, non-disclosure of an assignment from another case, paginated history, route permissions and development-only guards. The route authorization inventory asserts that the new endpoint remains protected by the fixed `exceptions.review` permission.
+`tests/test_exception_assignment_api.py` checks the scoped update predicate, audit event, idempotent replay, non-disclosure of an assignment from another case, paginated history, route permissions and development-only guards. Frontend tests verify that loading the next page preserves the first page. The route authorization inventory asserts that the new endpoint remains protected by the fixed `exceptions.review` permission.
 
 ## Limitations
 
