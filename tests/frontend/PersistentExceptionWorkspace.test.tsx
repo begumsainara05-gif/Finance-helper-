@@ -217,5 +217,46 @@ describe("persistent exception workspace", () => {
     expect(screen.queryByText("Active assignment")).toBeNull();
     expect(screen.getByRole("heading", { name: "SYN-200" })).toBeInTheDocument();
   });
+  it("loads older assignment history pages without replacing the first page", async () => {
+    const user = userEvent.setup();
+    const first = {
+      id: "a9000000-0000-4000-8000-000000000001",
+      assigned_user_id: "a8000000-0000-4000-8000-000000000001",
+      assigned_by_user_id: "a7000000-0000-4000-8000-000000000001",
+      status: "revoked" as const,
+      assigned_at: "2026-12-10T08:00:00Z",
+      revoked_at: "2026-12-10T08:05:00Z"
+    };
+    const second = {
+      ...first,
+      id: "a9000000-0000-4000-8000-000000000002",
+      assigned_user_id: "b8000000-0000-4000-8000-000000000002"
+    };
+    const calls: string[] = [];
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith("/api/v1/exceptions?")) return Promise.resolve(response({ items: [caseItem], limit: 50, offset: 0 }));
+      if (url.startsWith("/api/v1/auth/organizations/")) return Promise.resolve(response({ detail: "Member directory restricted." }, 403));
+      if (url === "/api/v1/exceptions/" + caseId + "/comments") return Promise.resolve(response({ items: [] }));
+      if (url === "/api/v1/exceptions/" + caseId + "/assignments?limit=50&offset=0") {
+        return Promise.resolve(response({ items: [first], total_count: 2, limit: 50, offset: 0 }));
+      }
+      if (url === "/api/v1/exceptions/" + caseId + "/assignments?limit=50&offset=1") {
+        return Promise.resolve(response({ items: [second], total_count: 2, limit: 50, offset: 1 }));
+      }
+      if (url.startsWith("/api/v1/audit-events?")) return Promise.resolve(response({ items: [] }));
+      return Promise.resolve(response({ detail: "Unexpected request." }, 404));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
+    expect(await screen.findByText(/a8000000/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load older assignments" }));
+    expect(await screen.findByText(/b8000000/)).toBeInTheDocument();
+    expect(screen.getByText(/a8000000/)).toBeInTheDocument();
+    expect(calls).toContain("/api/v1/exceptions/" + caseId + "/assignments?limit=50&offset=1");
+    expect(screen.queryByRole("button", { name: "Load older assignments" })).toBeNull();
+  });
 
 });

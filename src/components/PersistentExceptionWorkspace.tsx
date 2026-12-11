@@ -29,6 +29,8 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   const [draft, setDraft] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
   const [assignments, setAssignments] = useState<ApiExceptionAssignment[]>([]);
+  const [assignmentTotalCount, setAssignmentTotalCount] = useState(0);
+  const [assignmentOffset, setAssignmentOffset] = useState(0);
   const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [members, setMembers] = useState<ApiOrganizationMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
@@ -113,8 +115,19 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   useEffect(() => {
     detailRequestSequence.current += 1;
     setSaving(false);
-    if (!selected) { setComments([]); setAssignments([]); return; }
+    if (!selected) {
+      setComments([]);
+      setAssignments([]);
+      setAssignmentTotalCount(0);
+      setAssignmentOffset(0);
+      setAssignmentLoading(false);
+      return;
+    }
     let active = true;
+    setComments([]);
+    setAssignments([]);
+    setAssignmentTotalCount(0);
+    setAssignmentOffset(0);
     setDetailLoading(true);
     setAssignmentLoading(true);
     financeApi.listExceptionComments(session, selected.id)
@@ -122,7 +135,12 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
       .catch(caught => { if (active) setError(caught instanceof Error ? caught.message : "Could not load comments."); })
       .finally(() => { if (active) setDetailLoading(false); });
     financeApi.listExceptionAssignments(session, selected.id)
-      .then(result => { if (active) setAssignments(result.items); })
+      .then(result => {
+        if (!active) return;
+        setAssignments(result.items);
+        setAssignmentTotalCount(result.total_count);
+        setAssignmentOffset(result.items.length);
+      })
       .catch(caught => { if (active) setError(caught instanceof Error ? caught.message : "Assignment history is unavailable."); })
       .finally(() => { if (active) setAssignmentLoading(false); });
     return () => { active = false; };
@@ -184,7 +202,8 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
       ]);
       if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setAssignments(history.items);
-      if (requestId !== requestSequence.current) return;
+      setAssignmentTotalCount(history.total_count);
+      setAssignmentOffset(history.items.length);
       setAudit(events.items);
       setAssigneeId("");
       setNotice("Assignment saved. The target must be an active member of this organization.");
@@ -210,12 +229,36 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
       ]);
       if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
       setAssignments(history.items);
+      setAssignmentTotalCount(history.total_count);
+      setAssignmentOffset(history.items.length);
       setAudit(events.items);
       setNotice("Assignment revoked and recorded in the audit history.");
     } catch (caught) {
       if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setError(caught instanceof Error ? caught.message : "Assignment could not be revoked.");
     } finally {
       if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setSaving(false);
+    }
+  };
+
+  const loadMoreAssignments = async () => {
+    if (!selected || assignmentLoading || assignments.length >= assignmentTotalCount) return;
+    const requestId = requestSequence.current;
+    const detailRequestId = detailRequestSequence.current;
+    const selectedCaseId = selected.id;
+    const nextOffset = assignmentOffset;
+    setAssignmentLoading(true);
+    try {
+      const history = await financeApi.listExceptionAssignments(session, selectedCaseId, { limit: 50, offset: nextOffset });
+      if (requestId !== requestSequence.current || detailRequestId !== detailRequestSequence.current) return;
+      setAssignments(current => [...current, ...history.items.filter(item => !current.some(existing => existing.id === item.id))]);
+      setAssignmentTotalCount(history.total_count);
+      setAssignmentOffset(nextOffset + history.items.length);
+    } catch (caught) {
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) {
+        setError(caught instanceof Error ? caught.message : "Older assignment history could not be loaded.");
+      }
+    } finally {
+      if (requestId === requestSequence.current && detailRequestId === detailRequestSequence.current) setAssignmentLoading(false);
     }
   };
 
@@ -275,6 +318,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
             </div>
             {assignment.status === "active" && <button className="text-action" type="button" onClick={() => void revokeAssignment(assignment.id)} disabled={saving}>Revoke</button>}
           </div>)}
+          {assignments.length < assignmentTotalCount && <button className="button button-secondary add-note-button" type="button" onClick={() => void loadMoreAssignments()} disabled={assignmentLoading}>{assignmentLoading ? "Loading older assignments…" : "Load older assignments"}</button>}
           {!membersLoading && !memberDirectoryError && members.length === 0 && <p className="settings-preview-note">No active members are available for assignment.</p>}
           <p className="settings-preview-note">The directory is restricted to organization owners/admins. Member names and email addresses are not present in the current account schema, so this picker uses verified role labels and shortened internal IDs. The server rechecks active membership when saving.</p>
         </div>}
