@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { financeApi, type ApiSession, type ApiOrganizationMember } from "../api/financeApi";
+import { financeApi, type ApiSession, type ApiOrganizationMember, type ApiExceptionAssignment } from "../api/financeApi";
 import { AlertCircle, CheckCircle2, Clock3, LoaderCircle, RefreshCw, Send, ShieldAlert } from "lucide-react";
 
 type CaseItem = {
@@ -28,6 +28,8 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   const [selectedId, setSelectedId] = useState("");
   const [draft, setDraft] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
+  const [assignments, setAssignments] = useState<ApiExceptionAssignment[]>([]);
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [members, setMembers] = useState<ApiOrganizationMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [memberDirectoryError, setMemberDirectoryError] = useState("");
@@ -84,7 +86,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   };
 
   useEffect(() => {
-    setItems([]); setComments([]); setAudit([]); setSelectedId(""); setOffset(0); setHasMore(false);
+    setItems([]); setComments([]); setAudit([]); setAssignments([]); setSelectedId(""); setOffset(0); setHasMore(false);
     setSaving(false); setNotice(""); setError(""); setDraft(""); setAssigneeId(""); setDetailLoading(false);
     void load(0, false);
     return () => { requestSequence.current += 1; };
@@ -108,13 +110,18 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
 
 
   useEffect(() => {
-    if (!selected) { setComments([]); return; }
+    if (!selected) { setComments([]); setAssignments([]); return; }
     let active = true;
     setDetailLoading(true);
+    setAssignmentLoading(true);
     financeApi.listExceptionComments(session, selected.id)
       .then(result => { if (active) setComments(result.items); })
       .catch(caught => { if (active) setError(caught instanceof Error ? caught.message : "Could not load comments."); })
       .finally(() => { if (active) setDetailLoading(false); });
+    financeApi.listExceptionAssignments(session, selected.id)
+      .then(result => { if (active) setAssignments(result.items); })
+      .catch(caught => { if (active) setError(caught instanceof Error ? caught.message : "Assignment history is unavailable."); })
+      .finally(() => { if (active) setAssignmentLoading(false); });
     return () => { active = false; };
   }, [selected?.id, session.accessToken, session.organizationId]);
 
@@ -162,13 +169,40 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
     try {
       await financeApi.assignException(session, selected.id, assigneeId.trim());
       if (requestId !== requestSequence.current) return;
-      const events = await financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 });
+      const [history, events] = await Promise.all([
+        financeApi.listExceptionAssignments(session, selected.id),
+        financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 })
+      ]);
+      if (requestId !== requestSequence.current) return;
+      setAssignments(history.items);
       if (requestId !== requestSequence.current) return;
       setAudit(events.items);
       setAssigneeId("");
       setNotice("Assignment saved. The target must be an active member of this organization.");
     } catch (caught) {
       if (requestId === requestSequence.current) setError(caught instanceof Error ? caught.message : "Assignment failed.");
+    } finally {
+      if (requestId === requestSequence.current) setSaving(false);
+    }
+  };
+
+  const revokeAssignment = async (assignmentId: string) => {
+    if (!selected) return;
+    const requestId = requestSequence.current;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await financeApi.revokeExceptionAssignment(session, selected.id, assignmentId);
+      if (requestId !== requestSequence.current) return;
+      const [history, events] = await Promise.all([
+        financeApi.listExceptionAssignments(session, selected.id),
+        financeApi.listAuditEvents(session, { entityType: "exception_case", limit: 30 })
+      ]);
+      if (requestId !== requestSequence.current) return;
+      setAssignments(history.items);
+      setAudit(events.items);
+      setNotice("Assignment revoked and recorded in the audit history.");
+    } catch (caught) {
+      if (requestId === requestSequence.current) setError(caught instanceof Error ? caught.message : "Assignment could not be revoked.");
     } finally {
       if (requestId === requestSequence.current) setSaving(false);
     }
@@ -221,6 +255,15 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
             </select>
             <button className="button button-secondary add-note-button" type="button" onClick={() => void assign()} disabled={saving || !assigneeId}>Save assignment</button>
           </>}
+          <div className="notes-heading">Assignment history <span>{assignments.length}</span></div>
+          {assignmentLoading && <p className="settings-preview-note">Loading assignment history…</p>}
+          {!assignmentLoading && assignments.length === 0 && <p className="settings-preview-note">No assignments have been recorded for this case.</p>}
+          {assignments.map(assignment => <div className="review-note assignment-history-row" key={assignment.id}>
+            <div><strong>{assignment.status === "active" ? "Active assignment" : "Revoked assignment"}</strong><small>Member · {assignment.assigned_user_id.slice(0, 8)} · Assigned {new Date(assignment.assigned_at).toLocaleString("en-IN")}</small>
+              {assignment.revoked_at && <small>Revoked {new Date(assignment.revoked_at).toLocaleString("en-IN")}</small>}
+            </div>
+            {assignment.status === "active" && <button className="text-action" type="button" onClick={() => void revokeAssignment(assignment.id)} disabled={saving}>Revoke</button>}
+          </div>)}
           {!membersLoading && !memberDirectoryError && members.length === 0 && <p className="settings-preview-note">No active members are available for assignment.</p>}
           <p className="settings-preview-note">The directory is restricted to organization owners/admins. Member names and email addresses are not present in the current account schema, so this picker uses verified role labels and shortened internal IDs. The server rechecks active membership when saving.</p>
         </div>}

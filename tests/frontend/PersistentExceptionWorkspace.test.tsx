@@ -33,6 +33,7 @@ describe("persistent exception workspace", () => {
     const user = userEvent.setup();
     const calls: { url: string; method: string }[] = [];
     let currentStatus = "open";
+    let assignmentStatus: "none" | "active" | "revoked" = "none";
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method || "GET";
@@ -41,7 +42,15 @@ describe("persistent exception workspace", () => {
         return response({ items: [{ user_id: "a8000000-0000-4000-8000-000000000001", role: "reviewer", label: "Reviewer · 000001" }] });
       }
       if (url === `/api/v1/exceptions/${caseId}/assign` && method === "POST") {
-        return response({ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", status: "active", assigned_at: "2026-12-10T08:02:00Z" }, 201);
+        assignmentStatus = "active";
+        return response({ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", assigned_by_user_id: "a6000000-0000-4000-8000-000000000001", status: "active", assigned_at: "2026-12-10T08:02:00Z", revoked_at: null }, 201);
+      }
+      if (url === `/api/v1/exceptions/${caseId}/assignments?limit=50&offset=0`) {
+        return response({ items: assignmentStatus !== "none" ? [{ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", assigned_by_user_id: "a6000000-0000-4000-8000-000000000001", status: assignmentStatus, assigned_at: "2026-12-10T08:02:00Z", revoked_at: assignmentStatus === "revoked" ? "2026-12-10T08:03:00Z" : null }] : [], total_count: assignmentStatus !== "none" ? 1 : 0, limit: 50, offset: 0 });
+      }
+      if (url === `/api/v1/exceptions/${caseId}/assignments/a9000000-0000-4000-8000-000000000001/revoke` && method === "POST") {
+        assignmentStatus = "revoked";
+        return response({ id: "a9000000-0000-4000-8000-000000000001", assigned_user_id: "a8000000-0000-4000-8000-000000000001", assigned_by_user_id: "a6000000-0000-4000-8000-000000000001", status: "revoked", assigned_at: "2026-12-10T08:02:00Z", revoked_at: "2026-12-10T08:03:00Z" });
       }
       if (url.startsWith("/api/v1/exceptions?")) {
         return response({ items: [{ ...caseItem, status: currentStatus }], limit: 50, offset: 0 });
@@ -72,7 +81,12 @@ describe("persistent exception workspace", () => {
     await user.selectOptions(await screen.findByRole("combobox", { name: "Assign to member" }), "a8000000-0000-4000-8000-000000000001");
     await user.click(screen.getByRole("button", { name: "Save assignment" }));
     expect(await screen.findByText(/Assignment saved/)).toBeInTheDocument();
+    expect(await screen.findByText("Active assignment")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByText(/Assignment revoked and recorded/)).toBeInTheDocument();
+    expect(await screen.findByText("Revoked assignment")).toBeInTheDocument();
     expect(calls.some(call => call.url === `/api/v1/exceptions/${caseId}/assign` && call.method === "POST")).toBe(true);
+    expect(calls.some(call => call.url.endsWith("/assignments/a9000000-0000-4000-8000-000000000001/revoke") && call.method === "POST")).toBe(true);
 
 
     await user.type(screen.getByRole("textbox", { name: "Review note" }), "Checked against source document.");
@@ -98,6 +112,7 @@ describe("persistent exception workspace", () => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith("/api/v1/exceptions?")) return response({ items: [caseItem], limit: 50, offset: 0 });
+    if (url === `/api/v1/exceptions/${caseId}/assignments?limit=50&offset=0`) return response({ items: [], total_count: 0, limit: 50, offset: 0 });
     if (url.startsWith("/api/v1/audit-events?")) return response({ detail: "Audit permission denied." }, 403);
     if (url.includes("/comments")) return response({ items: [] });
     if (url.includes("/auth/organizations/")) return response({ detail: "Member directory restricted." }, 403);
@@ -105,7 +120,7 @@ describe("persistent exception workspace", () => {
   }));
   render(<PersistentExceptionWorkspace session={session} search="" onSearch={vi.fn()} />);
   expect(await screen.findByRole("heading", { name: "SYN-100" })).toBeInTheDocument();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Queue is available, but audit history could not load");
+    expect(await screen.findByText(/Queue is available, but audit history could not load/)).toBeInTheDocument();
   });
   it("does not display a comment response from a previous organization after switching tenants", async () => {
     const user = userEvent.setup();

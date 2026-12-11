@@ -2,6 +2,10 @@ export type ApiSession = { accessToken: string; organizationId: string };
 export type ApiClient = { id: string; display_name: string; status: "active" | "archived"; created_at: string };
 export type ApiOrganization = { id: string; name: string; role: "owner" | "admin" | "reviewer" | "preparer" | "viewer" };
 export type ApiOrganizationMember = { user_id: string; role: ApiOrganization["role"]; label: string };
+export type ApiExceptionAssignment = {
+  id: string; assigned_user_id: string; assigned_by_user_id: string;
+  status: "active" | "revoked"; assigned_at: string; revoked_at: string | null;
+};
 export type ApiAuditEvent = {
   id: string; actor_user_id: string; event_type: string; entity_type: string;
   entity_id: string; event_data: Record<string, unknown>; occurred_at: string;
@@ -166,6 +170,15 @@ export const financeApi = {
     request<{ id: string; assigned_user_id: string; status: string; assigned_at: string }>(
       session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assign`,
       { method: "POST", body: JSON.stringify({ assigned_user_id: assignedUserId }) }
+    ),
+  listExceptionAssignments: (session: ApiSession, caseId: string) =>
+    request<{ items: ApiExceptionAssignment[]; total_count: number; limit: number; offset: number }>(
+      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assignments?limit=50&offset=0`
+    ),
+  revokeExceptionAssignment: (session: ApiSession, caseId: string, assignmentId: string) =>
+    request<ApiExceptionAssignment>(
+      session, `/api/v1/exceptions/${encodeURIComponent(caseId)}/assignments/${encodeURIComponent(assignmentId)}/revoke`,
+      { method: "POST" }
     ),
   updateExceptionStatus: (session: ApiSession, caseId: string, status: "open" | "in_review" | "resolved" | "dismissed") =>
     request<{ id: string; status: "open" | "in_review" | "resolved" | "dismissed" }>(

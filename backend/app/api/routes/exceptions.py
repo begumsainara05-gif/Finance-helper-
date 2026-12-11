@@ -289,3 +289,116 @@ async def update_exception_status(
         raise HTTPException(status_code=404, detail="Exception case was not found.")
     # Idempotent repeat: no duplicate audit event.
     return {"id": existing[0], "status": existing[1]}
+
+
+@router.get(
+    "/{case_id}/assignments",
+    summary="List assignment history for an exception",
+)
+async def list_exception_assignments(
+    case_id: UUID,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=10_000),
+    context: AuthorizedTenantContext = Depends(require_authorized_tenant("exceptions.read")),
+) -> dict:
+    _require_development_poc()
+    await _case_client_id(context, case_id)
+    count_cursor = await context.connection.execute(
+        """
+        SELECT count(*)
+        FROM finance_helper_poc.exception_assignments
+        WHERE exception_case_id = %s
+        """,
+        (str(case_id),),
+    )
+    total_count = (await count_cursor.fetchone())[0]
+    cursor = await context.connection.execute(
+        """
+        SELECT id::text, assigned_user_id::text, assigned_by_user_id::text,
+               status, assigned_at, revoked_at
+        FROM finance_helper_poc.exception_assignments
+        WHERE exception_case_id = %s
+        ORDER BY assigned_at DESC, id DESC
+        LIMIT %s OFFSET %s
+        """,
+        (str(case_id), limit, offset),
+    )
+    return {
+        "items": [
+            {
+                "id": row[0],
+                "assigned_user_id": row[1],
+                "assigned_by_user_id": row[2],
+                "status": row[3],
+                "assigned_at": row[4],
+                "revoked_at": row[5],
+            }
+            for row in await cursor.fetchall()
+        ],
+        "total_count": total_count,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.post(
+    "/{case_id}/assignments/{assignment_id}/revoke",
+    summary="Revoke the active assignment for an exception",
+)
+async def revoke_exception_assignment(
+    case_id: UUID,
+    assignment_id: UUID,
+    context: AuthorizedTenantContext = Depends(require_authorized_tenant("exceptions.review")),
+) -> dict:
+    _require_development_poc()
+    await _case_client_id(context, case_id)
+    cursor = await context.connection.execute(
+        """
+        UPDATE finance_helper_poc.exception_assignments
+        SET status = 'revoked', revoked_at = now()
+        WHERE id = %s
+          AND exception_case_id = %s
+          AND status = 'active'
+        RETURNING id::text, assigned_user_id::text, assigned_by_user_id::text,
+                  status, assigned_at, revoked_at
+        """,
+        (str(assignment_id), str(case_id)),
+    )
+    changed = await cursor.fetchone()
+    if changed is not None:
+        await _audit(
+            context,
+            event_type="exception.assignment_revoked",
+            entity_id=str(case_id),
+            event_data={"assignment_id": changed[0], "assigned_user_id": changed[1]},
+        )
+        return {
+            "id": changed[0],
+            "assigned_user_id": changed[1],
+            "assigned_by_user_id": changed[2],
+            "status": changed[3],
+            "assigned_at": changed[4],
+            "revoked_at": changed[5],
+        }
+
+    cursor = await context.connection.execute(
+        """
+        SELECT id::text, assigned_user_id::text, assigned_by_user_id::text,
+               status, assigned_at, revoked_at
+        FROM finance_helper_poc.exception_assignments
+        WHERE id = %s AND exception_case_id = %s
+        """,
+        (str(assignment_id), str(case_id)),
+    )
+    existing = await cursor.fetchone()
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Active assignment was not found.")
+    # Repeated revocation is idempotent and does not create duplicate audit events.
+    return {
+        "id": existing[0],
+        "assigned_user_id": existing[1],
+        "assigned_by_user_id": existing[2],
+        "status": existing[3],
+        "assigned_at": existing[4],
+        "revoked_at": existing[5],
+    }

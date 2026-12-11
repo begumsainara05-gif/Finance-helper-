@@ -154,4 +154,40 @@ describe("authenticated Finance Helper API client", () => {
     });
     expect(() => new FinanceApiError("denied", 403)).not.toThrow();
   });
+
+  it("loads tenant-scoped assignment history and revokes a specific assignment", async () => {
+    const assignment = {
+      id: "a9000000-0000-4000-8000-000000000001",
+      assigned_user_id: "a8000000-0000-4000-8000-000000000001",
+      assigned_by_user_id: "a7000000-0000-4000-8000-000000000001",
+      status: "revoked",
+      assigned_at: "2026-12-10T08:00:00Z",
+      revoked_at: "2026-12-10T08:05:00Z"
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ items: [assignment], total_count: 1, limit: 50, offset: 0 }))
+      .mockResolvedValueOnce(response(assignment));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const history = await financeApi.listExceptionAssignments(session, "a2000000-0000-4000-8000-000000000001");
+    const revoked = await financeApi.revokeExceptionAssignment(
+      session,
+      "a2000000-0000-4000-8000-000000000001",
+      assignment.id
+    );
+
+    expect(history.total_count).toBe(1);
+    expect(history.items[0].status).toBe("revoked");
+    expect(revoked.revoked_at).toBe(assignment.revoked_at);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/exceptions/a2000000-0000-4000-8000-000000000001/assignments?limit=50&offset=0");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/exceptions/a2000000-0000-4000-8000-000000000001/assignments/a9000000-0000-4000-8000-000000000001/revoke");
+    expect(fetchMock.mock.calls[1][1]?.method).toBe("POST");
+    for (const [, init] of fetchMock.mock.calls) {
+      const headers = new Headers((init as RequestInit).headers);
+      expect(headers.get("Authorization")).toBe("Bearer synthetic-access-token");
+      expect(headers.get("X-Organization-ID")).toBe(session.organizationId);
+      expect((init as RequestInit).cache).toBe("no-store");
+    }
+  });
+
 });
