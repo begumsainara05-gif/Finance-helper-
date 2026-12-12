@@ -185,6 +185,18 @@ def test_reconciliation_persists_results_exceptions_and_idempotent_replay(databa
                 assert len(detail["matches"]) == 2
                 assert all(item["difference_summary"]["gstr2b_source_record_ids"] for item in detail["matches"])
 
+                with pytest.raises(HTTPException) as conflict:
+                    await create_persistent_reconciliation_run(
+                        ReconciliationRunCreate(
+                            client_id=UUID("b3000000-0000-4000-8000-000000000099"),
+                            gstr2b_import_job_id=UUID(gstr["id"]),
+                            purchase_register_import_job_id=UUID(purchase["id"]),
+                        ),
+                        idempotency_key="persistent-run-once",
+                        context=context,
+                    )
+                assert conflict.value.status_code == 409
+
             # A separate active tenant must not see the run in any page or by UUID.
             async with authorized_tenant_transaction(
                 pool,
@@ -205,18 +217,6 @@ def test_reconciliation_persists_results_exceptions_and_idempotent_replay(databa
                         UUID(first["id"]), limit=100, offset=0, context=other_context
                     )
                 assert hidden_run.value.status_code == 404
-
-                with pytest.raises(HTTPException) as conflict:
-                    await create_persistent_reconciliation_run(
-                        ReconciliationRunCreate(
-                            client_id=UUID("b3000000-0000-4000-8000-000000000099"),
-                            gstr2b_import_job_id=UUID(gstr["id"]),
-                            purchase_register_import_job_id=UUID(purchase["id"]),
-                        ),
-                        idempotency_key="persistent-run-once",
-                        context=context,
-                    )
-                assert conflict.value.status_code == 409
         finally:
             await pool.close()
 
