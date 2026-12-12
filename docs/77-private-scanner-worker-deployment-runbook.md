@@ -106,7 +106,7 @@ Before deployment, provide:
 
 ## 8. Go-live prohibition
 
-The current code is not a deployment. No provider account, bucket, KMS key, IAM roles, database logins, ClamAV daemon, worker compute, monitoring or backups have been configured. The new quarantine endpoint is development-only and is not authorized for real financial files. The clean-file parser/normalization worker and orphan reconciler are not implemented; do not interpret a clean scan as completed import processing. Keep all fixtures synthetic and do not expose the app to real financial data.
+The current code is not a deployment. No provider account, bucket, KMS key, IAM roles, database logins, ClamAV daemon, worker compute, monitoring or backups have been configured. The new quarantine endpoint is development-only and is not authorized for real financial files. A separate orphan reconciler and clean-file parser/normalization worker are now implemented as code and covered by synthetic CI, but neither is deployed. A clean scan only permits the separate parser queue to consider that immutable version; it does not mean the import has completed. Keep all fixtures synthetic and do not expose the app to real financial data.
 
 
 ## 9. Quarantine orphan reconciler
