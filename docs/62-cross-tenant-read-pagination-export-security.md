@@ -17,7 +17,7 @@
 | Reconciliation | List a foreign run, request a later page, and read its known UUID | Foreign run absent; detail returns 404 |
 | Exception cases | Read comments/assignment history and attempt comment, assignment and status writes by foreign case UUID | Foreign case hidden with 404; no foreign side effects |
 
-The integration tests also retain existing checks for tenant membership selection, role permissions, source-row isolation, idempotency and RLS-backed transaction context.
+The integration tests also retain existing checks for tenant membership selection, role permissions, source-row isolation, idempotency and RLS-backed transaction context. A new regression also proves that revoking an active membership blocks the next client API authorization transaction; the route inventory verifies that each protected business operation has exactly one fixed permission dependency.
 
 ## CSV export boundary
 
