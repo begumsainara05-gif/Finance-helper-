@@ -13,7 +13,7 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
-from jwt.exceptions import InvalidTokenError, PyJWKClientError
+from jwt.exceptions import InvalidTokenError, PyJWKClientConnectionError, PyJWKClientError
 
 from backend.app.auth.models import VerifiedIdentity
 
@@ -103,6 +103,13 @@ def verify_access_token(token: str) -> VerifiedIdentity:
         if not isinstance(subject, str) or not subject.strip() or len(subject) > 255:
             raise InvalidTokenError("Invalid subject.")
         return VerifiedIdentity(subject=subject, issuer=issuer)
+    except PyJWKClientConnectionError as exc:
+        # A provider/JWKS transport outage is an availability failure, not proof
+        # that the caller supplied an invalid credential. Keep details private.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication provider is temporarily unavailable.",
+        ) from exc
     except (InvalidTokenError, PyJWKClientError, ValueError, TypeError) as exc:
         # Do not leak token, claims, key IDs or provider response details.
         raise HTTPException(
