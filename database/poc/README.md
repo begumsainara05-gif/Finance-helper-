@@ -82,3 +82,10 @@ The 017 migration adds one narrowly scoped resolver policy. An active owner/admi
 ## Source-file metadata is not a quarantine implementation
 
 The `source_files` table introduced in the durable-workflow schema POC is metadata-only. Its `scan_state` column does not prove a scan occurred and there is no object-storage adapter, scanner worker, immutable scan evidence, or authorized raw-file retrieval path. See [`docs/64-secure-file-ingestion-design.md`](../../docs/64-secure-file-ingestion-design.md) for the required design and release gates. Keep all imports synthetic-only; never mark a file clean manually or expose the metadata state as a security claim.
+
+## Immutable scan-evidence ledger experiment
+
+Migration `019_immutable_file_scan_evidence.sql` adds a synthetic-only append-only record shape for future scanner attempts. It binds the object version and SHA-256 expected by the file metadata to the exact version and digest reported by the scanner, records scanner/signature versions and timing, and rejects a `clean` verdict when either immutable identity differs. The table has forced RLS, no application-facing policies, no grants to `finance_helper_app`, and an UPDATE/DELETE rejection trigger. CI verifies these privilege and policy boundaries.
+
+This is deliberately not a scanner integration: there is no worker role, provider adapter, queue, or scanner credential. No runtime principal can write a verdict, and the ledger does not authorize changing `source_files.scan_state`. Keep the existing quarantine-only guard. A future scanner principal requires a separately reviewed, least-privilege design tied to the selected provider and deployment.
+
