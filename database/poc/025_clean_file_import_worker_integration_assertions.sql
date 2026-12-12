@@ -181,4 +181,30 @@ BEGIN
 END;
 $$;
 
+-- Application cannot spoof the recorded uploader identity.
+SET LOCAL ROLE finance_helper_app;
+SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000004', true);
+SELECT set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
+DO $
+BEGIN
+    BEGIN
+        INSERT INTO finance_helper_poc.source_files (
+            id, organization_id, client_id, uploaded_by_user_id, storage_key,
+            content_sha256, byte_size, detected_content_type
+        ) VALUES (
+            '16000000-0000-4000-8000-000000000028',
+            '11000000-0000-4000-8000-000000000001',
+            '13000000-0000-4000-8000-000000000001',
+            '12000000-0000-4000-8000-000000000006',
+            'quarantine/16000000-0000-4000-8000-000000000028/spoofed-uploader',
+            repeat('9', 64), 128, 'application/octet-stream'
+        );
+        RAISE EXCEPTION 'application role spoofed the source-file uploader';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+END;
+$;
+RESET ROLE;
+
 ROLLBACK;
