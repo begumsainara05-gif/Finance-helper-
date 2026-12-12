@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFinanceAuth } from "../auth/FinanceAuthProvider";
 import { financeApi, type ApiClient, type ApiImport } from "../api/financeApi";
-import { downloadCsvFile } from "../utils/downloadCsv";
+import { downloadCsvFile, escapeCsvCell } from "../utils/downloadCsv";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload, Download, Play, ShieldAlert } from "lucide-react";
 
 type SourceType = "gstr2b" | "purchase_register";
@@ -102,11 +102,7 @@ function downloadReconciliationCsv(result: ReconciliationResult, gstrPreview: Im
     ["Category", "Count"],
     ...Object.entries(result.category_counts)
   ];
-  const csv = [...metadata,headers,...rows].map(row=>row.map(value=>{
-    const raw = String(value ?? "");
-    const safe = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
-    return "\"" + safe.replace(/"/g,'""') + "\"";
-  }).join(",")).join("\r\n");
+  const csv = [...metadata,headers,...rows].map(row=>row.map(escapeCsvCell).join(",")).join("\r\n");
   downloadCsvFile(["\uFEFF", csv], "finance-helper-reconciliation-preview.csv");
 }
 
