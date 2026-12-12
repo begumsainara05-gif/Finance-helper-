@@ -58,3 +58,14 @@ Passing these assertions is a synthetic POC regression signal, not independent s
 ## Worker adapter status
 
 The optional S3, ClamAV and one-job orchestration code is in `backend/app/storage/` and `backend/app/workers/file_scan_worker.py`. The worker commits a lease before network calls, verifies exact object version and digest, and persists the result through the lease-fenced database function. Migration 022 moves jobs to terminal `dead_letter` after five claimed attempts. These components are covered by synthetic unit tests; no cloud or daemon is live.
+
+
+## Durable orphan deletion journal (migration 026)
+
+Migration `026_durable_orphan_deletion_journal.sql` adds a separate RLS-protected journal for aged, unregistered quarantine object versions. Candidate identity is unique by exact object key and immutable version. The worker records candidates before deletion, and the database requires a 24-hour first-seen grace period before claims. Exact registration is checked again when claiming and completing work.
+
+Only SECURITY DEFINER functions owned by the NOLOGIN lifecycle-owner role can access the journal. The orphan worker can record, claim, complete and fail jobs through narrow function grants, but has no direct table privileges. Claims use bounded `SKIP LOCKED` selection and lease tokens; retries are capped at five; expired leases are recoverable; completion stores a SHA-256 digest of the exact-version provider receipt.
+
+The provider adapter remains external. A database journal entry marked deleted means a worker supplied a matching provider receipt digest; it is not an independent verification of provider durability, and this POC has no deployed provider worker or monitoring.
+
+CI applies migration 026 and runs its PostgreSQL assertions with synthetic fixtures. This is not production approval or a complete data-erasure system.
