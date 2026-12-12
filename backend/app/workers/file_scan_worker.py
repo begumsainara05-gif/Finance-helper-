@@ -7,6 +7,7 @@ NOLOGIN scanner-worker role, workload identity for S3, and private ClamAV access
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import re
 from uuid import UUID, uuid4
 
 from backend.app.security.file_scan_policy import (
@@ -139,14 +140,32 @@ def run_one_scan_job(
         )
         return True
 
-    if (
-        evidence.source_file_id != identity.source_file_id
-        or evidence.object_version != identity.object_version
-        or evidence.scanned_object_version != identity.object_version
-        or evidence.object_sha256 != identity.sha256
-        or evidence.scanned_sha256 != identity.sha256
-        or evidence.correlation_id != correlation_id
-    ):
+    try:
+        evidence_mismatch = (
+            evidence.source_file_id != identity.source_file_id
+            or evidence.object_version != identity.object_version
+            or evidence.scanned_object_version != identity.object_version
+            or evidence.object_sha256 != identity.sha256
+            or evidence.scanned_sha256 != identity.sha256
+            or evidence.correlation_id != correlation_id
+            or not isinstance(evidence.scanner_product, str)
+            or not evidence.scanner_product.strip()
+            or not isinstance(evidence.scanner_version, str)
+            or not evidence.scanner_version.strip()
+            or not isinstance(evidence.signature_database_version, str)
+            or not evidence.signature_database_version.strip()
+            or (
+                evidence.verdict == "rejected"
+                and (
+                    not isinstance(evidence.failure_code, str)
+                    or not re.fullmatch(r"[a-z0-9_]{1,64}", evidence.failure_code)
+                )
+            )
+        )
+    except Exception:
+        evidence_mismatch = True
+
+    if evidence_mismatch:
         _fail_claim(
             connection,
             organization_id=organization_id,
@@ -163,7 +182,7 @@ def run_one_scan_job(
             organization_id=organization_id,
             job_id=job_id,
             lease_token=lease_token,
-            failure_code=evidence.failure_code or "scanner_error",
+            failure_code="scanner_reported_error",
             retry_after=retry_after,
         )
         return True
