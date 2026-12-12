@@ -15,7 +15,7 @@ The ledger stores signature-database update time. Evidence remains append-only a
 
 Migration `database/poc/021_leased_scanner_work_queue.sql` adds a tenant-linked scan outbox and a separate NOLOGIN intake-worker role. The intake role can enqueue quarantined files only when an immutable object version exists. Enqueueing atomically changes the file to `pending_scan` under the lifecycle owner.
 
-The scanner worker claims jobs with `SKIP LOCKED` and a bounded lease. Its claim response contains only the exact opaque storage key, immutable object version, expected SHA-256, byte size and detected content type needed to retrieve and inspect the object. The worker cannot query or mutate source-file or scan-job tables directly. Result submission requires the active job ID and lease token; stale, expired or mismatched leases are rejected. A successful result writes evidence, changes the file state and completes the job atomically. Scanner errors remain pending and are scheduled for retry; rejected files remain non-processable.
+The scanner worker claims jobs with `SKIP LOCKED` and a bounded lease. Its claim response contains only the exact opaque storage key, immutable object version, expected SHA-256, byte size and detected content type needed to retrieve and inspect the object. The worker cannot query or mutate source-file or scan-job tables directly. Result submission requires the active job ID and lease token; stale, expired or mismatched leases are rejected. A successful result writes evidence, changes the file state and completes the job atomically. Scanner errors remain pending and are scheduled for retry; after five claimed attempts the job enters terminal `dead_letter`; rejected files remain non-processable.
 
 This is a database queue/contract, not a deployed queue or scanner. The worker still needs a real, approved private-storage adapter, scanner engine, workload identity and runtime.
 
@@ -44,7 +44,7 @@ The database does not delete object bytes. A real storage adapter must execute t
 
 ## CI evidence
 
-The PostgreSQL 16 CI pipeline applies migrations 020 and 021 after migrations 001–019 and runs assertions for:
+The PostgreSQL 16 CI pipeline applies migrations 020–022 after migrations 001–019 and runs assertions for:
 - Atomic exact-object scan evidence and clean-state transition.
 - Rejection of digest mismatch and direct scanner-worker state updates.
 - Expired-file enqueue, lease claims, receipt verification and deletion tombstone.
