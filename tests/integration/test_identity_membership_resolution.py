@@ -241,7 +241,7 @@ def test_member_directory_requires_current_owner_or_admin_membership(
             owner_members = await list_active_organization_members(
                 pool, internal_user_id=USER_A, organization_id=ORG_A
             )
-            assert {member.user_id for member in owner_members} == {USER_A, USER_REVOKED}
+            assert {member.user_id for member in owner_members} == {USER_A}
 
             # USER_A is a reviewer in ORG_B, so must not enumerate its members.
             reviewer_members = await list_active_organization_members(
