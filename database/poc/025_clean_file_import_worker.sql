@@ -330,6 +330,136 @@ BEGIN
         row_number := (row_item->>'source_row')::INTEGER;
     END LOOP;
 
+    -- Treat parser output as untrusted at this privileged persistence boundary.
+    -- Every diagnostic must have the exact shape and a bounded message length.
+    FOR row_item IN SELECT value FROM jsonb_array_elements(p_errors)
+    LOOP
+        IF jsonb_typeof(row_item) <> 'object'
+           OR (SELECT count(*) FROM jsonb_object_keys(row_item)) <> 2
+           OR NOT (row_item ?& ARRAY['row', 'message'])
+           OR COALESCE(row_item->>'row', '') !~ '^[1-9][0-9]{0,8}
+      FROM (
+          SELECT value, ordinality
+            FROM jsonb_array_elements(p_errors) WITH ORDINALITY
+           ORDER BY ordinality
+           LIMIT 50
+      ) e;
+
+    final_status := CASE WHEN valid_count > 0 THEN 'completed' ELSE 'failed' END;
+    failure_code := CASE WHEN valid_count > 0 THEN NULL ELSE 'no_valid_records' END;
+
+    INSERT INTO finance_helper_poc.import_jobs (
+        organization_id, client_id, idempotency_key, status, source_type,
+        source_sha256, request_sha256, source_byte_size, validation_summary,
+        source_file_id, valid_record_count, invalid_record_count,
+        started_at, completed_at, failure_code
+    ) VALUES (
+        p_organization_id, file_row.client_id, file_row.idempotency_key,
+        final_status, file_row.source_type, file_row.content_sha256,
+        file_row.request_sha256, file_row.byte_size,
+        jsonb_build_object(
+            'parser_version', p_parser_version,
+            'errors', summary_errors,
+            'errors_truncated', error_count > 50
+        ),
+        file_row.id, valid_count, error_count, clock_timestamp(),
+        CASE WHEN final_status = 'completed' THEN clock_timestamp() ELSE NULL END,
+        failure_code
+    ) RETURNING id INTO import_id;
+
+    FOR row_item IN SELECT value FROM jsonb_array_elements(p_valid_rows)
+    LOOP
+        row_number := (row_item->>'source_row')::INTEGER;
+        INSERT INTO finance_helper_poc.source_records (
+            organization_id, client_id, import_job_id, source_row_number, record_data
+        ) VALUES (
+            p_organization_id, file_row.client_id, import_id, row_number, row_item
+        );
+    END LOOP;
+
+    INSERT INTO finance_helper_poc.audit_events (
+        organization_id, actor_user_id, event_type, entity_type, entity_id, event_data
+    ) VALUES (
+        p_organization_id, file_row.uploaded_by_user_id,
+        'source_file.import_processed', 'import_job', import_id::text,
+        jsonb_build_object(
+            'source_file_id', file_row.id,
+            'source_type', file_row.source_type,
+            'valid_record_count', valid_count,
+            'invalid_record_count', error_count,
+            'parser_version', p_parser_version,
+            'source_sha256', file_row.content_sha256
+        )
+    );
+
+    UPDATE finance_helper_poc.source_file_import_jobs
+       SET status = 'completed', lease_token = NULL, lease_expires_at = NULL,
+           completed_at = clock_timestamp(), failure_code = NULL
+     WHERE organization_id = p_organization_id AND id = p_job_id;
+    RETURN import_id;
+END;
+$$;
+ALTER FUNCTION finance_helper_poc.complete_source_file_import_job(
+    UUID, UUID, UUID, UUID, TEXT, TEXT, TEXT, JSONB, JSONB
+) OWNER TO finance_helper_file_lifecycle_owner;
+REVOKE ALL ON FUNCTION finance_helper_poc.complete_source_file_import_job(
+    UUID, UUID, UUID, UUID, TEXT, TEXT, TEXT, JSONB, JSONB
+) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION finance_helper_poc.complete_source_file_import_job(
+    UUID, UUID, UUID, UUID, TEXT, TEXT, TEXT, JSONB, JSONB
+) TO finance_helper_parser_worker;
+
+CREATE FUNCTION finance_helper_poc.fail_source_file_import_job(
+    p_organization_id UUID,
+    p_job_id UUID,
+    p_lease_token UUID,
+    p_failure_code TEXT,
+    p_retry_after INTERVAL DEFAULT interval '5 minutes'
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, finance_helper_poc
+AS $$
+BEGIN
+    IF p_organization_id IS NULL OR p_job_id IS NULL OR p_lease_token IS NULL
+       OR p_failure_code IS NULL OR p_failure_code !~ '^[a-z0-9_]{1,64}$'
+       OR p_retry_after IS NULL OR p_retry_after < interval '0'
+       OR p_retry_after > interval '1 day' THEN
+        RAISE EXCEPTION 'import retry metadata is invalid' USING ERRCODE = '22023';
+    END IF;
+    PERFORM set_config('app.current_organization_id', p_organization_id::text, true);
+    UPDATE finance_helper_poc.source_file_import_jobs
+       SET status = CASE WHEN attempt_count >= 5 THEN 'dead_letter' ELSE 'failed' END,
+           failure_code = p_failure_code,
+           next_attempt_at = clock_timestamp() + p_retry_after,
+           lease_token = NULL,
+           lease_expires_at = NULL,
+           completed_at = NULL
+     WHERE organization_id = p_organization_id
+       AND id = p_job_id
+       AND status = 'processing'
+       AND lease_token = p_lease_token
+       AND lease_expires_at > clock_timestamp();
+    RETURN FOUND;
+END;
+$$;
+ALTER FUNCTION finance_helper_poc.fail_source_file_import_job(UUID, UUID, UUID, TEXT, INTERVAL)
+    OWNER TO finance_helper_file_lifecycle_owner;
+REVOKE ALL ON FUNCTION finance_helper_poc.fail_source_file_import_job(UUID, UUID, UUID, TEXT, INTERVAL)
+    FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION finance_helper_poc.fail_source_file_import_job(UUID, UUID, UUID, TEXT, INTERVAL)
+    TO finance_helper_parser_worker;
+
+COMMENT ON TABLE finance_helper_poc.source_file_import_jobs IS
+    'Leased post-scan parser queue. Only the parser worker role may enqueue, claim and submit results through narrow routines.';
+
+           OR jsonb_typeof(row_item->'message') <> 'string'
+           OR char_length(row_item->>'message') > 300 THEN
+            RAISE EXCEPTION 'parser validation error structure is invalid' USING ERRCODE = '22023';
+        END IF;
+    END LOOP;
+
     SELECT COALESCE(jsonb_agg(value ORDER BY ordinality), '[]'::jsonb)
       INTO summary_errors
       FROM (
