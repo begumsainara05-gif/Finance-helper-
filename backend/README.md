@@ -48,3 +48,6 @@ These are code integrations covered by synthetic tests, not provisioned infrastr
 
 
 The development-only API also exposes `POST /api/v1/imports/quarantine` when the private S3 adapter is explicitly configured. It writes immutable quarantined object metadata and an audit event without parsing. The legacy in-process parser endpoint is disabled while quarantine storage is active. A separate dispatcher runs with `python -m backend.app.workers.run_file_intake_dispatcher`; it has only the intake database role and no storage/scanner credentials. See `docs/77-private-scanner-worker-deployment-runbook.md`.
+
+
+A separate clean-file import worker can be run with `python -m backend.app.workers.run_clean_file_imports`. It only claims database records in `clean` scan state, reads the exact immutable object version through the private storage adapter, re-verifies digest/size, parses using the deterministic standard CSV parser and submits a lease-fenced result. It uses a distinct database role and has no direct table grants or object-delete permission. See `docs/77-private-scanner-worker-deployment-runbook.md`.
