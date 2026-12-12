@@ -91,3 +91,18 @@ The POC now includes a source-file retention outbox with:
 This does **not** delete original object bytes by itself. It is an outbox/state machine awaiting an approved storage adapter. It also does not erase normalized rows, reconciliation results, audit records, exports, logs, caches or backups. Those data classes need a separately approved retention schedule and complete deletion implementation.
 
 The database tests prove the state machine using synthetic fixtures only. They do not prove a real provider's deletion semantics or legal-hold validity. See [Atomic File Lifecycle and Retention](76-atomic-file-lifecycle-and-retention.md).
+
+
+## 8. Durable quarantine-orphan deletion evidence (migration 026)
+
+The synthetic POC now records every aged quarantine inventory candidate in `quarantine_orphan_deletion_journal` before any provider deletion. The journal is inaccessible directly to the orphan worker; the worker uses narrow SECURITY DEFINER functions to record candidates, claim work, persist success receipts and record retryable failures.
+
+Controls include:
+- Exact immutable object-key/version uniqueness and a minimum 24-hour first-seen observation grace.
+- Registration checks during inventory and again at claim/completion to reduce inventory-to-delete races.
+- Bounded batches, `SKIP LOCKED` claims, five-attempt dead-lettering and lease-token fencing.
+- Expired-lease recovery and sanitized failure codes.
+- Exact-version provider receipt digest persisted before a journal entry is marked deleted.
+- A dedicated NOLOGIN lifecycle-owner function boundary; the orphan worker receives no direct journal-table access.
+
+This journal covers orphaned quarantine object versions only. It does not implement full customer-data erasure, backup expiry, normalized-row deletion, exports/log/cache deletion or a legal retention schedule. Provider calls remain external and no worker is deployed. The migration and PostgreSQL assertions run in CI using synthetic data only.
