@@ -224,6 +224,51 @@ class S3QuarantineStorage:
             raise StorageIntegrityError("Stored object bytes do not match recorded size and SHA-256.")
         return b"".join(chunks)
 
+    def list_quarantine_object_versions(
+        self,
+        *,
+        older_than: Any,
+        max_items: int = 500,
+    ) -> list[dict[str, Any]]:
+        """List bounded, old, non-delete-marker versions in the quarantine prefix."""
+        self._require_bucket_validated()
+        if not hasattr(older_than, "tzinfo") or older_than.tzinfo is None:
+            raise ValueError("An aware UTC cutoff is required.")
+        if not isinstance(max_items, int) or isinstance(max_items, bool) or not 1 <= max_items <= 500:
+            raise ValueError("Orphan inventory limit must be between 1 and 500.")
+
+        paginator = self._client.get_paginator("list_object_versions")
+        results: list[dict[str, Any]] = []
+        pages = paginator.paginate(
+            Bucket=self.settings.bucket,
+            Prefix="quarantine/",
+            PaginationConfig={"PageSize": 1000},
+        )
+        for page in pages:
+            for item in page.get("Versions", []):
+                key = item.get("Key")
+                version_id = item.get("VersionId")
+                modified = item.get("LastModified")
+                if (
+                    not isinstance(key, str)
+                    or not key.startswith("quarantine/")
+                    or not isinstance(version_id, str)
+                    or not version_id
+                    or version_id == "null"
+                    or not hasattr(modified, "tzinfo")
+                    or modified.tzinfo is None
+                ):
+                    raise StorageIntegrityError("Provider returned invalid quarantine version metadata.")
+                if modified < older_than:
+                    results.append({
+                        "object_key": key,
+                        "version_id": version_id,
+                        "last_modified": modified,
+                    })
+                    if len(results) >= max_items:
+                        return results
+        return results
+
     def delete_exact_version(self, *, object_key: str, version_id: str) -> dict[str, Any]:
         """Delete one immutable version; caller must persist and verify the receipt."""
         self._require_bucket_validated()
