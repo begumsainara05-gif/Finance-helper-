@@ -134,6 +134,15 @@ BEGIN
        AND finance_helper_poc.is_registered_source_file_object(j.object_key, j.object_version);
 
     UPDATE finance_helper_poc.quarantine_orphan_deletion_journal
+       SET state = 'failed', lease_token = NULL, lease_expires_at = NULL,
+           failure_code = 'lease_expired',
+           next_attempt_at = clock_timestamp(),
+           updated_at = clock_timestamp()
+     WHERE state = 'deleting'
+       AND lease_expires_at < clock_timestamp()
+       AND attempt_count < 5;
+
+    UPDATE finance_helper_poc.quarantine_orphan_deletion_journal
        SET state = 'dead_letter', lease_token = NULL, lease_expires_at = NULL,
            failure_code = 'retry_exhausted', updated_at = clock_timestamp()
      WHERE state IN ('failed', 'deleting')
