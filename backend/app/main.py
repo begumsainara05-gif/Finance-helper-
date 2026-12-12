@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import os
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -60,19 +61,53 @@ app = FastAPI(
 
 # Local browser origins are a development convenience only. Production is
 # fail-closed and requires an explicit deployment-specific allowlist.
+def _parse_cors_origins(raw_origins: str, *, development: bool) -> list[str]:
+    """Validate exact browser origins; production origins must use HTTPS."""
+    origins: list[str] = []
+    for raw_origin in raw_origins.split(","):
+        origin = raw_origin.strip()
+        if not origin:
+            continue
+        if "*" in origin:
+            raise RuntimeError("Wildcard CORS origins are not allowed.")
+        try:
+            parsed = urlparse(origin)
+            hostname = parsed.hostname
+            # Access .port to reject malformed or out-of-range ports.
+            parsed.port
+        except ValueError:
+            raise RuntimeError("CORS origins must be valid exact origins.") from None
+        local_development = (
+            development and hostname in {"localhost", "127.0.0.1", "::1"}
+            and parsed.scheme == "http"
+        )
+        if (
+            parsed.scheme not in {"https", "http"}
+            or not hostname
+            or parsed.username
+            or parsed.password
+            or parsed.path not in {"", "/"}
+            or parsed.params
+            or parsed.query
+            or parsed.fragment
+            or (parsed.scheme != "https" and not local_development)
+        ):
+            raise RuntimeError(
+                "CORS origins must be exact HTTPS origins; HTTP is allowed only for local development."
+            )
+        normalized = f"{parsed.scheme}://{parsed.netloc}"
+        if normalized not in origins:
+            origins.append(normalized)
+    return origins
+
+
 default_cors_origins = (
     "http://localhost:5173,http://127.0.0.1:5173" if is_development else ""
 )
-cors_origins = [
-    origin.strip()
-    for origin in os.getenv(
-        "FINANCE_HELPER_CORS_ORIGINS",
-        default_cors_origins,
-    ).split(",")
-    if origin.strip()
-]
-if "*" in cors_origins:
-    raise RuntimeError("Wildcard CORS origins are not allowed.")
+cors_origins = _parse_cors_origins(
+    os.getenv("FINANCE_HELPER_CORS_ORIGINS", default_cors_origins),
+    development=is_development,
+)
 
 app.add_middleware(
     CORSMiddleware,
