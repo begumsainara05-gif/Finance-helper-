@@ -212,3 +212,12 @@ Migration 022 enforces a maximum of five claimed attempts before terminal `dead_
 
 
 The process entrypoint is `python -m backend.app.workers.run_file_scanner`. It assumes the dedicated NOLOGIN scanner role and verifies the effective database role has neither superuser nor BYPASSRLS. The worker startup requires successful S3 bucket-security checks and ClamAV VERSION health check. Remote scanner connections require mutual TLS; loopback sidecar connections are permitted without TLS. Deployment requirements are detailed in `docs/77-private-scanner-worker-deployment-runbook.md`.
+
+
+## 12. Intake API and separate dispatcher
+
+The development-only `POST /api/v1/imports/quarantine` endpoint validates the same tenant/client permission as imports, enforces the 4 MiB body cap and organization-scoped idempotency, writes bytes to private S3 quarantine, records exact version/digest metadata and appends a sanitized audit event. It never parses. When quarantine storage is configured, the old in-process import parser endpoint is disabled.
+
+A separate process `python -m backend.app.workers.run_file_intake_dispatcher` assumes only `finance_helper_intake_worker` and enqueues eligible records. It has no S3 or scanner credentials. The scanner process has a different login principal/role and reads exact versions. This preserves separation between intake dispatch and scanning.
+
+Best-effort deletion compensation does not guarantee cleanup if the request transaction fails at final commit or provider deletion fails. An orphan inventory reconciler is still required. A clean verdict currently changes the file state only; no parser worker consumes clean objects yet.
