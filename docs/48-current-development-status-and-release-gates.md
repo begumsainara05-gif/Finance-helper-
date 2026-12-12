@@ -128,6 +128,8 @@ The following draft PRs add regression evidence on top of the security POC branc
 - PR #82: streamed upload byte-limit and access-token logout/revocation lifecycle tests; all four required CI jobs passed on its recorded head.
 - PR #83 (`test/tenant-revocation-and-release-operations`): adds real PostgreSQL integration tests for membership revocation on the next protected transaction, role demotion, and prevention of cross-organization role escalation. All four required CI jobs passed on commit `4fabf12f2fc4c1550b6e56fa17659f780a51b103`; the PostgreSQL integration job reported 49 passing tests. This validates the synthetic test suite only.
 
+PR #83 also adds a static regression guard requiring every SECURITY DEFINER function in the POC SQL migrations to pin the trusted search_path and revoke PUBLIC execution. The guard passed in backend CI. Its SQL inventory is not a substitute for reviewing function ownership, grants, call graphs and runtime roles.
+
 These are draft test/documentation changes. They have not been merged or deployed. Passing CI does not establish production readiness or independent security assurance.
 
 ### New operational review documents
