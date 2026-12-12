@@ -3,6 +3,8 @@ import os
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.routes.auth import router as auth_router
@@ -130,6 +132,18 @@ app.include_router(audit_router, prefix="/api/v1")
 app.include_router(clients_router, prefix="/api/v1")
 app.include_router(exceptions_router, prefix="/api/v1")
 app.include_router(reconciliation_router, prefix="/api/v1")
+
+
+@app.exception_handler(RequestValidationError)
+async def redact_request_validation_details(
+    request: Request,
+    exc: RequestValidationError,
+) -> JSONResponse:
+    """Do not echo rejected request values or validator context to API clients."""
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Request validation failed."},
+    )
 
 
 @app.middleware("http")
