@@ -279,14 +279,6 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/023_source_file_intake_idempotency_assertions.sql
-      - name: Apply source-file intake idempotency metadata
-        env:
-          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/023_source_file_intake_idempotency.sql
-      - name: Assert source-file intake idempotency and authorization
-        env:
-          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/023_source_file_intake_idempotency_assertions.sql
       - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
