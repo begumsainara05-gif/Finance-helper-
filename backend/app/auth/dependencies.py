@@ -8,6 +8,7 @@ requested target and is always checked against current database membership.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+import os
 from typing import Callable
 
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -44,6 +45,14 @@ def require_authorized_tenant(
         organization_id: str = Header(..., alias="X-Organization-ID"),
         identity: VerifiedIdentity = Depends(require_verified_identity),
     ) -> AsyncIterator[AuthorizedTenantContext]:
+        # Every tenant-scoped persistence route is part of the synthetic POC.
+        # Reject non-development deployments before inspecting or opening a DB pool.
+        if os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() != "development":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Tenant persistence is disabled outside the development POC.",
+            )
+
         pool = getattr(request.app.state, "postgres_pool", None)
         if not isinstance(pool, AsyncConnectionPool):
             raise HTTPException(
