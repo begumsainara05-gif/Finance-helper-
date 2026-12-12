@@ -321,7 +321,7 @@ def test_clamav_refuses_bytes_that_do_not_match_authoritative_identity():
     )
     identity = scanner_identity(content)
     with pytest.raises(ValueError, match="digest"):
-        scanner.scan(identity, b"different bytes", correlation_id=uuid4())
+        scanner.scan(identity, b"synthetic scanner fixturE", correlation_id=uuid4())
 
 
 def test_clamav_signature_change_during_scan_requires_retry():
