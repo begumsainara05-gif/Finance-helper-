@@ -78,7 +78,11 @@ def test_valid_signed_access_token_returns_only_verified_issuer_and_subject(
 
     result = identity.verify_access_token(token)
 
-    assert result == identity.VerifiedIdentity(subject=SUBJECT, issuer=ISSUER)
+    assert result.subject == SUBJECT
+    assert result.issuer == ISSUER
+    assert len(result.token_fingerprint) == 64
+    assert result.token_fingerprint != token
+    assert result.expires_at > int(time.time())
 
 
 @pytest.mark.parametrize(
