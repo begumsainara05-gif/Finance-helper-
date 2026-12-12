@@ -1,0 +1,84 @@
+# Private Scanner Worker Deployment Runbook
+
+- Status: **deployment specification only; no worker, bucket, scanner daemon, IAM role or database service principal has been provisioned**
+- Scope: dedicated scanner process for the synthetic Finance Helper POC.
+- Data policy: do not use customer, GST, invoice, bank or taxpayer data.
+
+## 1. Worker entrypoint
+
+The worker can be started with:
+
+```bash
+python -m backend.app.workers.run_file_scanner
+```
+
+It performs startup checks before polling:
+1. loads an explicitly configured PostgreSQL connection with TLS;
+2. assumes `finance_helper_scanner_worker` using `SET ROLE` and verifies that the effective role is neither superuser nor `BYPASSRLS`;
+3. creates the optional AWS S3 adapter using an approved workload identity;
+4. verifies bucket versioning, all four public-access-block settings, BucketOwnerEnforced ownership and the dedicated SSE-KMS key;
+5. creates the ClamAV client and verifies its engine/signature metadata.
+
+It processes one leased job at a time. When the queue is empty it sleeps; transient PostgreSQL connection loss triggers a bounded reconnect loop. SIGTERM/SIGINT request graceful shutdown.
+
+## 2. Required environment
+
+Set values in the deployment platform's secret/configuration manager, never in GitHub files or image layers.
+
+| Variable | Requirement |
+|---|---|
+| `FINANCE_HELPER_ENV` | `production` |
+| `FINANCE_HELPER_DATABASE_URL` | Dedicated PostgreSQL login URL; remote connections must use TLS. Prefer `sslmode=verify-full` with trusted CA. |
+| `FINANCE_HELPER_STORAGE_PROVIDER` | Explicitly `aws_s3`; no default provider |
+| `FINANCE_HELPER_S3_BUCKET` | Dedicated private quarantine bucket |
+| `AWS_REGION` | Approved AWS region |
+| `FINANCE_HELPER_S3_KMS_KEY_ID` | Dedicated customer-file encryption key identifier |
+| AWS workload identity | ECS task role, EC2 instance role or web-identity role; static keys and shared profiles are rejected |
+| `FINANCE_HELPER_CLAMAV_HOST` | Loopback sidecar host, or remote scanner endpoint with mutual TLS |
+| `FINANCE_HELPER_CLAMAV_PORT` | Optional; defaults to 3310 |
+| `FINANCE_HELPER_CLAMAV_TIMEOUT_SECONDS` | Optional; defaults to 15 seconds |
+| `FINANCE_HELPER_CLAMAV_TLS_CA_FILE` | Required for remote scanner endpoints |
+| `FINANCE_HELPER_CLAMAV_TLS_CERT_FILE` / `...TLS_KEY_FILE` | Required as a pair for remote scanner endpoints |
+| `FINANCE_HELPER_SCANNER_POLL_SECONDS` | Optional 1–60 seconds; defaults to 3 |
+| `FINANCE_HELPER_SCANNER_RECONNECT_SECONDS` | Optional 2–300 seconds; defaults to 10 |
+
+The ClamAV daemon must use UTC timezone because its VERSION protocol does not include an explicit timezone. For a loopback sidecar, the worker and scanner must share the same isolated task/pod network namespace. A remote daemon requires mutual TLS and a private network route.
+
+## 3. Database service principal
+
+Create a dedicated LOGIN principal through the approved database administration process and grant it membership in the existing NOLOGIN `finance_helper_scanner_worker` role. Do not grant superuser, `BYPASSRLS`, schema ownership, broad table privileges or membership in API/retention/compliance roles. The worker immediately executes `SET ROLE finance_helper_scanner_worker` and exits if the effective role does not match.
+
+Do not reuse the API database credential. Store the login credential in the deployment secret manager and rotate it under an approved schedule.
+
+## 4. AWS bucket and IAM
+
+- Dedicated bucket; block all public access at account and bucket levels.
+- Enable versioning and BucketOwnerEnforced ownership.
+- Enforce SSE-KMS with a dedicated key and deny unencrypted writes.
+- Restrict IAM to the exact bucket/prefix and required object-version operations. Do not grant bucket administration, public-policy changes, arbitrary KMS administration or account-wide access.
+- Separate API intake identity, scanner worker identity and retention worker identity. This worker should read exact versions and delete nothing.
+- Enable CloudTrail data events or the selected provider's equivalent object-level audit trail.
+- Configure lifecycle only after retention/legal-hold policy and backup deletion semantics are approved; do not use automatic bucket expiry as a substitute for the database legal-hold workflow.
+
+## 5. ClamAV service
+
+- Run a supported, patched ClamAV release in an isolated service/sidecar with a bounded memory/CPU limit and a controlled signature update process.
+- The worker accepts only parseable VERSION metadata and a strict INSTREAM verdict. Unknown output is not clean.
+- Keep the scanner network endpoint inaccessible from browsers and ordinary API workloads.
+- Alert on scanner unavailability, stale signatures, malformed responses and dead-letter jobs.
+- Define a human-approved replay procedure for dead-letter jobs. Do not automatically reset them.
+
+## 6. Runtime hardening and observability still required
+
+Before deployment, provide:
+- non-root container, read-only root filesystem, no shell/package manager in runtime image, resource limits and patched base image;
+- outbound network allowlist to PostgreSQL, S3/KMS and ClamAV only; no inbound listener;
+- worker replica/concurrency limits and lease-duration review against real scan duration;
+- sanitized metrics for queue age, attempts, clean/rejected/error counts, dead-letter count, storage failures and scanner latency;
+- alert ownership, on-call runbook, credential rotation and emergency stop procedure;
+- private storage backup/restore and deletion/retention verification;
+- independent security review and legal/privacy approval.
+
+## 7. Go-live prohibition
+
+The current code is not a deployment. No provider account, bucket, KMS key, IAM role, database login, ClamAV daemon, worker compute, monitoring or backups have been configured. The import API remains a development-only in-process parser and is not connected to quarantine storage. Keep all fixtures synthetic and do not expose the app to real financial data.
