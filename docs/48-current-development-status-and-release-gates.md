@@ -1,6 +1,6 @@
 # Current Development Status and Production Release Gates
 
-- Review date: 2026-12-12
+- Review date: 2026-12-13
 - Reviewed development line: stacked implementation through import upload guards and serialized reconciliation-run idempotency (draft PR #53)
 - Status: **development-only proof of concept; not production-ready**
 - Data policy: **synthetic fixtures only**
@@ -159,3 +159,24 @@ This is a policy primitive only. It does not connect to object storage, run malw
 A production infrastructure control-plane document now specifies environment separation, least-privilege identities, private storage and worker boundaries, immutable artifact promotion, secrets handling, database migration controls, budget/scale limits, monitoring and measurable release acceptance evidence. No cloud provider, region, paid resource, production secret or customer-data path has been selected or provisioned.
 
 The implementation and its limitations are documented in `docs/74-file-scan-evidence-policy.md` and `docs/75-production-infrastructure-control-plane.md`. Production remains **no-go** until real provider adapters, scanner and queue workers, atomic state transition, legal/privacy approval, restore drill, independent security review and owner sign-offs exist.
+
+
+## 8. Atomic file lifecycle and retention integration (2026-12-13)
+
+A new synthetic-only PostgreSQL migration and assertion suite now implement the database-side lifecycle boundary:
+
+- A dedicated NOLOGIN lifecycle-owner role owns the SECURITY DEFINER routines and has no BYPASSRLS capability.
+- A scanner-worker role can execute only the scan-result routine; it cannot directly read or update source-file rows or the scan ledger.
+- The scan-result routine locks the tenant-owned source file, verifies the exact immutable object version and digest, validates scanner identity/signature freshness/timestamps, appends evidence and changes the scan state in one transaction.
+- New source-file rows must always start quarantined. State changes are rejected unless executed under the dedicated lifecycle function owner.
+- A retention deletion outbox supports expiry enqueueing, bounded SKIP LOCKED leases, retries, lease-token fencing, provider receipt digests and all-version deletion confirmation.
+- A separate compliance role places/releases legal holds; active holds block claim and completion.
+- The API role receives no privileges on the scan ledger, legal-hold table or deletion queue and cannot execute privileged lifecycle routines.
+
+Migration: `database/poc/020_atomic_file_lifecycle_and_retention.sql`.
+Assertions: `database/poc/020_atomic_file_lifecycle_and_retention_assertions.sql`.
+Design and limitations: `docs/76-atomic-file-lifecycle-and-retention.md`.
+
+These routines are database integration, not an end-to-end provider integration. The scanner and retention roles are NOLOGIN; no provider worker has been provisioned. No object storage, malware scanner, external queue, KMS, secrets, deployment or backups have been configured. The retention completion routine consumes a provider receipt but does not itself delete bytes. It tombstones source-file metadata only; normalized records, reconciliation outputs, audit data, backups and other data classes are not erased by this POC.
+
+The CI workflow now applies migration 020 after migrations 001–019 and runs the new PostgreSQL assertions. Production remains **no-go** until real private storage and scanner adapters, a separately authorized clean-object parser path, external deletion worker, complete data-class deletion, approved retention schedule, provider/region and cost decisions, restore drill, independent security review, privacy/legal approval and accountable release sign-off are completed.
