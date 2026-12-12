@@ -36,3 +36,12 @@ CORS defaults to local development origins only when `FINANCE_HELPER_ENV=develop
 See [the preview API contract](../docs/16-import-and-reconciliation-preview.md), [secure file-ingestion design](../docs/64-secure-file-ingestion-design.md), [current development status and release gates](../docs/48-current-development-status-and-release-gates.md), and [the production-readiness gap audit](../docs/63-production-readiness-gap-audit.md) for scope, limitations and release blockers.
 
 Optional adapter code now exists in `backend/app/storage/aws_s3.py` and `backend/app/storage/clamav.py`; it is disabled unless explicitly configured and is not wired into the import route. It does not imply a deployed bucket, scanner or worker. See `docs/64-secure-file-ingestion-design.md` and `docs/65-scanner-worker-contract.md`.
+
+
+## Optional quarantine adapters (not enabled by default)
+
+- `backend/app/storage/aws_s3.py`: opt-in private S3 adapter requiring workload identity, versioning, public-access blocks, BucketOwnerEnforced ownership and SSE-KMS.
+- `backend/app/storage/clamav.py`: bounded ClamAV INSTREAM scanner client with strict response and signature metadata validation.
+- `backend/app/workers/file_scan_worker.py`: one-job orchestration joining the PostgreSQL lease, exact-version object read, scan and lease-fenced result persistence.
+
+These are code integrations covered by synthetic tests, not provisioned infrastructure. The import route is still the development-only direct parser and is not connected to object storage. Never use real customer/taxpayer files.
