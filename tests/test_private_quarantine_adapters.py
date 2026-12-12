@@ -268,13 +268,14 @@ def run_scan(verdict):
         ClamAVSettings(host="scanner.internal"),
         connect=lambda *args, **kwargs: sockets.pop(0),
     )
-    return scanner, scanner.scan(
-        scanner_identity(content), content, correlation_id=uuid4()
+    identity = scanner_identity(content)
+    return scanner, identity, scanner.scan(
+        identity, content, correlation_id=uuid4()
     )
 
 
 def test_clamav_clean_result_binds_exact_bytes_and_signature_metadata():
-    scanner, evidence = run_scan("stream: OK")
+    scanner, identity, evidence = run_scan("stream: OK")
     assert evidence.verdict == "clean"
     assert evidence.scanner_product == "ClamAV"
     assert evidence.scanner_version == "1.4.2"
@@ -282,7 +283,7 @@ def test_clamav_clean_result_binds_exact_bytes_and_signature_metadata():
     assert evidence.object_version == evidence.scanned_object_version == "v-17"
     assert evidence.object_sha256 == evidence.scanned_sha256
     validate_clean_scan_evidence(
-        scanner_identity(b"synthetic scanner fixture"),
+        identity,
         evidence,
         now=evidence.completed_at + timedelta(seconds=1),
         max_signature_age=timedelta(days=1),
@@ -290,7 +291,7 @@ def test_clamav_clean_result_binds_exact_bytes_and_signature_metadata():
 
 
 def test_clamav_malware_verdict_is_rejected_not_clean():
-    _, evidence = run_scan("stream: Eicar-Test-Signature FOUND")
+    _, _, evidence = run_scan("stream: Eicar-Test-Signature FOUND")
     assert evidence.verdict == "rejected"
     assert evidence.failure_code == "malware_detected"
 
