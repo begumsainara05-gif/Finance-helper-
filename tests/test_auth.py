@@ -125,3 +125,73 @@ def test_identity_configuration_rejects_plain_http_in_production(monkeypatch):
         identity.verify_access_token("not-a-jwt")
 
     assert getattr(raised.value, "status_code", None) == 503
+
+
+
+@pytest.mark.parametrize(
+    "claim_override",
+    [
+        pytest.param(
+            {"nbf": datetime.now(timezone.utc) + timedelta(minutes=2)},
+            id="not-before-in-future",
+        ),
+        pytest.param({"sub": "s" * 256}, id="subject-too-long"),
+    ],
+)
+def test_tokens_with_invalid_temporal_or_subject_bounds_are_rejected(
+    rsa_keys, claim_override
+):
+    token = make_token(rsa_keys, **claim_override)
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
+
+
+def test_token_missing_required_expiration_is_rejected(rsa_keys):
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": "provider-subject-123",
+            "iss": "https://identity.example/",
+            "aud": "finance-helper-api",
+            "iat": now,
+        },
+        rsa_keys,
+        algorithm="RS256",
+        headers={"kid": "test-key"},
+    )
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
+
+
+def test_token_without_key_id_is_rejected(rsa_keys):
+    token = jwt.encode(
+        {
+            "sub": "provider-subject-123",
+            "iss": "https://identity.example/",
+            "aud": "finance-helper-api",
+            "iat": datetime.now(timezone.utc),
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        rsa_keys,
+        algorithm="RS256",
+    )
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
