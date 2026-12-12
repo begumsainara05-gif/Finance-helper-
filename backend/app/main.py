@@ -67,6 +67,8 @@ async def lifespan(application: FastAPI):
         try:
             application.state.postgres_pool = await open_postgres_pool()
         except Exception:
+            if redis_client is not None:
+                await redis_client.aclose()
             # Driver exceptions may contain connection details; never echo them.
             raise RuntimeError(
                 "Database pool initialization failed; application startup aborted."
