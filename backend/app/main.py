@@ -116,6 +116,7 @@ app = FastAPI(
     redoc_url=None,
     lifespan=lifespan,
 )
+app.state.quarantine_storage = None
 app.state.rate_limiter = (
     InMemorySlidingWindowRateLimiter() if is_development else None
 )
