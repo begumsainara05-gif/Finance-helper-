@@ -223,3 +223,17 @@ The code now includes `backend/app/storage/aws_s3.py` and `backend/app/storage/c
 These modules are adapters, not a complete upload-to-processing pipeline. The existing `POST /api/v1/imports` endpoint still parses and persists normalized rows directly in the explicitly enabled development POC and retains no original bytes. Do not connect it to real data. A separately reviewed worker must join database claims, exact-version reads, scanning, lease-fenced evidence persistence and parser authorization before any real file processing is permitted.
 
 The synthetic adapter tests are in `tests/test_private_quarantine_adapters.py`; CI runs them as part of the backend suite.
+
+
+## 9. Worker orchestration code (not deployed)
+
+`backend/app/workers/file_scan_worker.py` now implements a one-job worker step that:
+1. claims one PostgreSQL job and commits the lease before network I/O;
+2. reads only the exact S3 object version and verifies size/SHA-256;
+3. scans the verified bytes with the ClamAV client;
+4. checks scanner evidence against the authoritative object identity and validates clean evidence freshness/timing;
+5. submits clean/rejected evidence through the lease-fenced database function, or releases a failed claim through the retry function.
+
+Storage/scanner/provider exceptions are mapped to fixed bounded failure codes; raw provider messages and scanner output are not returned. Database failures during evidence persistence leave the lease to expire for safe retry. Migration 022 dead-letters jobs after five claimed attempts. Unit tests use synthetic fixtures and fake provider/daemon/database ports.
+
+The worker function is not a runnable deployed service. It still needs a reviewed workload entrypoint, a least-privilege database login granted membership in the NOLOGIN scanner role, AWS task/instance/web-identity role, private network access to ClamAV, secret-free deployment configuration, alerting and an approved replay process for dead-letter jobs.
