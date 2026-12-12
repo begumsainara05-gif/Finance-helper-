@@ -1,6 +1,6 @@
 # Atomic File Lifecycle and Retention Integration (Synthetic POC)
 
-Status: **database lifecycle routines and PostgreSQL assertions implemented; no external storage/scanner adapter enabled**.
+Status: **database lifecycle routines, leased scanner outbox and PostgreSQL assertions implemented; no external storage/scanner adapter enabled**.
 Scope: synthetic test fixtures only. This is not a production migration.
 
 ## Scan-result transition
@@ -10,6 +10,14 @@ Migration `database/poc/020_atomic_file_lifecycle_and_retention.sql` adds a dedi
 The SECURITY DEFINER routine, owned by the non-login lifecycle role, locks the tenant-owned source-file row, rechecks quarantine state and exact immutable object version/SHA-256, validates scanner identity, signature freshness and scan timestamps, appends a scan attempt, and updates the state in the same transaction. `clean` promotes to clean; `rejected` marks rejected; `error` remains pending_scan. The original quarantine trigger now allows state changes only when the database current role is the dedicated function owner. New file inserts must still start quarantined.
 
 The ledger stores signature-database update time. Evidence remains append-only and inaccessible to the API role. The Python evidence validator remains an additional pure policy guard, not the source of authorization.
+
+## Scanner work queue and lease-fenced result path
+
+Migration `database/poc/021_leased_scanner_work_queue.sql` adds a tenant-linked scan outbox and a separate NOLOGIN intake-worker role. The intake role can enqueue quarantined files only when an immutable object version exists. Enqueueing atomically changes the file to `pending_scan` under the lifecycle owner.
+
+The scanner worker claims jobs with `SKIP LOCKED` and a bounded lease. Its claim response contains only the exact opaque storage key, immutable object version, expected SHA-256, byte size and detected content type needed to retrieve and inspect the object. The worker cannot query or mutate source-file or scan-job tables directly. Result submission requires the active job ID and lease token; stale, expired or mismatched leases are rejected. A successful result writes evidence, changes the file state and completes the job atomically. Scanner errors remain pending and are scheduled for retry; rejected files remain non-processable.
+
+This is a database queue/contract, not a deployed queue or scanner. The worker still needs a real, approved private-storage adapter, scanner engine, workload identity and runtime.
 
 ## Retention and deletion outbox
 
@@ -36,11 +44,12 @@ The database does not delete object bytes. A real storage adapter must execute t
 
 ## CI evidence
 
-The PostgreSQL 16 CI pipeline applies migration 020 after migrations 001–019 and runs assertions for:
+The PostgreSQL 16 CI pipeline applies migrations 020 and 021 after migrations 001–019 and runs assertions for:
 - Atomic exact-object scan evidence and clean-state transition.
 - Rejection of digest mismatch and direct scanner-worker state updates.
 - Expired-file enqueue, lease claims, receipt verification and deletion tombstone.
 - Legal hold blocking, release/requeue, retry state and stale-lease fencing.
 - API-role denial from privileged scan and retention entry points.
+- Intake-only enqueue, scanner-only claim/result submission, exact object metadata, lease fencing and scanner retry state.
 
 Passing these assertions is a synthetic POC regression signal, not independent security review or production approval.
