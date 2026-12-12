@@ -118,3 +118,36 @@ def test_orphan_reconciler_propagates_provider_receipt_or_delete_failure():
             older_than=NOW - timedelta(days=2),
             max_items=10,
         )
+
+
+def test_orphan_reconciler_aborts_when_database_reference_result_is_not_boolean():
+    class InvalidConnection(FakeConnection):
+        def execute(self, _query, _params):
+            return Cursor("false")
+
+    storage = FakeStorage()
+    with pytest.raises(RuntimeError, match="invalid result"):
+        reconcile_orphan_versions_once(
+            InvalidConnection(), storage, older_than=NOW - timedelta(days=2), max_items=10
+        )
+    assert storage.delete_calls == []
+
+
+def test_orphan_reconciler_rejects_receipt_for_a_different_object_version():
+    class WrongReceiptStorage(FakeStorage):
+        def delete_exact_version(self, **kwargs):
+            self.delete_calls.append(kwargs)
+            return {"version_id": "different-version"}
+
+    storage = WrongReceiptStorage(items=[ITEMS[1]])
+    with pytest.raises(RuntimeError, match="exact-version deletion"):
+        reconcile_orphan_versions_once(
+            FakeConnection(registered=(False,)),
+            storage,
+            older_than=NOW - timedelta(days=2),
+            max_items=10,
+        )
+    assert storage.delete_calls == [{
+        "object_key": ITEMS[1]["object_key"],
+        "version_id": ITEMS[1]["version_id"],
+    }]
