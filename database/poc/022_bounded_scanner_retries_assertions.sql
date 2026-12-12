@@ -37,11 +37,6 @@ BEGIN
         END IF;
     END LOOP;
 
-    IF (SELECT status FROM finance_helper_poc.source_file_scan_jobs
-         WHERE source_file_id = '16000000-0000-4000-8000-000000000005') <> 'dead_letter' THEN
-        RAISE EXCEPTION 'FAIL: scanner job did not dead-letter after five attempts';
-    END IF;
-
     SELECT * INTO claimed
       FROM finance_helper_poc.claim_source_file_scan_jobs(1, interval '5 minutes');
     IF claimed.job_id IS NOT NULL THEN
@@ -50,5 +45,14 @@ BEGIN
 END;
 $bounded_retries$;
 RESET ROLE;
+
+DO $dead_letter_state$
+BEGIN
+    IF (SELECT status FROM finance_helper_poc.source_file_scan_jobs
+         WHERE source_file_id = '16000000-0000-4000-8000-000000000005') <> 'dead_letter' THEN
+        RAISE EXCEPTION 'FAIL: scanner job did not dead-letter after five attempts';
+    END IF;
+END;
+$dead_letter_state$;
 
 ROLLBACK;
