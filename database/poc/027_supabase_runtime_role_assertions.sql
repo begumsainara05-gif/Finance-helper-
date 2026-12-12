@@ -44,7 +44,7 @@ $$;
 BEGIN;
 SET LOCAL ROLE finance_helper_api;
 
-DO $
+DO $$
 DECLARE
     clients_oid OID;
     identities_oid OID;
