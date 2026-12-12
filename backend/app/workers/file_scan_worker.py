@@ -43,7 +43,7 @@ def run_one_scan_job(
     *,
     max_signature_age: timedelta = timedelta(hours=24),
     max_scan_duration: timedelta = timedelta(minutes=10),
-    lease_duration: timedelta = timedelta(minutes=5),
+    lease_duration: timedelta = timedelta(minutes=15),
     retry_after: timedelta = timedelta(minutes=5),
 ) -> bool:
     """Claim and process at most one scan job; return False when the queue is empty.
