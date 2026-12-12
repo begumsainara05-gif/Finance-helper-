@@ -311,7 +311,7 @@ def test_audit_events_are_actor_attributed_and_append_only(database_url: str) ->
     with pytest.raises(psycopg.Error) as update_error:
         with psycopg.connect(database_url) as connection:
             connection.execute(
-                "UPDATE finance_helper_poc.audit_events SET event_data = '{\\"tampered\\":true}'::jsonb WHERE id = %s",
+                "UPDATE finance_helper_poc.audit_events SET event_data = jsonb_build_object('tampered', true) WHERE id = %s",
                 (event_id,),
             )
     assert update_error.value.sqlstate == "55000"
