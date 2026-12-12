@@ -126,9 +126,11 @@ def _parse_csv(content: bytes) -> tuple[list[dict], list[dict]]:
     missing = [column for column in REQUIRED_COLUMNS if column not in headers]
     extra = [column for column in headers if column not in REQUIRED_COLUMNS]
     if missing or extra:
+        # Do not echo caller-controlled header strings: they can contain
+        # sensitive identifiers and are not needed to explain the failure.
         raise HTTPException(
             status_code=422,
-            detail={"message": "CSV columns do not match the supported template.", "missing": missing, "unexpected": extra},
+            detail="CSV columns do not match the supported template.",
         )
 
     valid_rows: list[dict] = []
