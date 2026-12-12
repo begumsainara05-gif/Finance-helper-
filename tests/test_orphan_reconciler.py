@@ -75,7 +75,7 @@ class FakeConnection:
             self.complete_calls.append(params)
             return Cursor(self.complete_result)
         if "fail_quarantine_orphan_deletion" in query:
-            self.fail_calls.append(params)
+            self.fail_calls.append((query, params))
             return Cursor(self.fail_result)
         raise AssertionError("Unexpected database operation.")
 
@@ -177,7 +177,7 @@ def test_orphan_reconciler_persists_provider_receipt_mismatch_as_failure():
     assert result["failed"] == 1
     assert connection.complete_calls == []
     assert len(connection.fail_calls) == 1
-    assert connection.fail_calls[0][2] == "provider_delete_failed"
+    assert "provider_delete_failed" in connection.fail_calls[0][0]
 
 
 def test_orphan_reconciler_persists_provider_exception_as_retryable_failure():
@@ -188,7 +188,7 @@ def test_orphan_reconciler_persists_provider_exception_as_retryable_failure():
         connection, storage, older_than=NOW - timedelta(days=2), max_items=10
     )
     assert result["failed"] == 1
-    assert connection.fail_calls[0][2] == "provider_delete_failed"
+    assert "provider_delete_failed" in connection.fail_calls[0][0]
 
 
 def test_orphan_reconciler_fails_closed_if_completion_is_not_accepted():
