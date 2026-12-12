@@ -192,6 +192,9 @@ async def add_baseline_security_headers(request: Request, call_next):
     response = None
     if is_auth_request or is_api_write:
         limiter = getattr(request.app.state, "rate_limiter", None)
+        if limiter is None and _is_development_poc():
+            limiter = InMemorySlidingWindowRateLimiter()
+            request.app.state.rate_limiter = limiter
         if limiter is None or (
             isinstance(limiter, InMemorySlidingWindowRateLimiter)
             and not _is_development_poc()
