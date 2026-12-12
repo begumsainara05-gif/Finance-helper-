@@ -9,7 +9,7 @@ From the repository root:
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r backend/requirements.txt
+pip install -r requirements.txt
 FINANCE_HELPER_ENV=development uvicorn backend.app.main:app --reload
 ```
 
