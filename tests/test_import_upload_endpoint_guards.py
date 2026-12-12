@@ -164,7 +164,7 @@ def test_import_persistence_operations_are_disabled_outside_development(
                 )
             )
         elif operation == "list":
-            asyncio.run(imports.list_imports(context=None))
+            asyncio.run(imports.list_imports(client_id=None, limit=50, offset=0, context=None))
         else:
             asyncio.run(
                 imports.get_import(
