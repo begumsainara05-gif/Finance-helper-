@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION finance_helper_poc.is_active_org_member(target_user_i
 RETURNS BOOLEAN
 LANGUAGE plpgsql
 VOLATILE
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path = pg_catalog, finance_helper_poc
 AS $$
 DECLARE
@@ -17,13 +17,18 @@ BEGIN
     IF current_org IS NULL OR target_user_id IS NULL THEN
         RETURN FALSE;
     END IF;
+    -- Assignment callers must hold the server-selected exception-review permission.
+    IF NOT finance_helper_poc.has_permission('exceptions.review') THEN
+        RETURN FALSE;
+    END IF;
 
     SELECT TRUE
       INTO member_found
       FROM finance_helper_poc.memberships
      WHERE organization_id = current_org
        AND user_id = target_user_id
-       AND status = 'active';
+       AND status = 'active'
+     FOR KEY SHARE;
 
     RETURN COALESCE(member_found, FALSE);
 END;
