@@ -77,3 +77,8 @@ It does **not** prove a live provider integration, email verification semantics,
 ## Restricted organization member directory experiment
 
 The 017 migration adds one narrowly scoped resolver policy. An active owner/admin can see active member IDs and roles within the selected organization; reviewers, preparers and viewers retain self-only membership visibility. The policy does not expose email addresses or provider identity subjects. The corresponding assertion script checks owner visibility, revoked-member exclusion and reviewer self-only visibility. The application route additionally resolves the verified issuer+subject and checks the requested organization's active owner/admin role before returning member identifiers.
+
+
+## Source-file metadata is not a quarantine implementation
+
+The `source_files` table introduced in the durable-workflow schema POC is metadata-only. Its `scan_state` column does not prove a scan occurred and there is no object-storage adapter, scanner worker, immutable scan evidence, or authorized raw-file retrieval path. See [`docs/64-secure-file-ingestion-design.md`](../../docs/64-secure-file-ingestion-design.md) for the required design and release gates. Keep all imports synthetic-only; never mark a file clean manually or expose the metadata state as a security claim.

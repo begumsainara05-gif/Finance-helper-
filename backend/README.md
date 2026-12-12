@@ -33,4 +33,4 @@ This backend is **not approved for real customer, GST or taxpayer data**. The de
 
 CORS defaults to local development origins only when `FINANCE_HELPER_ENV=development`; otherwise the default allowlist is empty. Wildcard origins are rejected and browser credentials are disabled. Configure exact origins per environment. Responses include baseline no-store and browser security headers. API docs/OpenAPI are disabled unless explicit development mode is set.
 
-See [the preview API contract](../docs/16-import-and-reconciliation-preview.md), [current development status and release gates](../docs/48-current-development-status-and-release-gates.md), and [the production-readiness gap audit](../docs/63-production-readiness-gap-audit.md) for scope, limitations and release blockers.
+See [the preview API contract](../docs/16-import-and-reconciliation-preview.md), [secure file-ingestion design](../docs/64-secure-file-ingestion-design.md), [current development status and release gates](../docs/48-current-development-status-and-release-gates.md), and [the production-readiness gap audit](../docs/63-production-readiness-gap-audit.md) for scope, limitations and release blockers.
