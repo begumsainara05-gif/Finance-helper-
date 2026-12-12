@@ -118,3 +118,26 @@ Use these descriptions consistently:
 - **Production-ready:** may be used only after every applicable release gate is independently verified and explicitly approved.
 
 At this review point, Finance Helper is a substantial development prototype with multiple integrated, tested workflows. It is not production-ready and must remain synthetic-data-only.
+
+## 8. Additional release-gate work (2026-12-13)
+
+The following draft PRs add regression evidence on top of the security POC branch:
+
+- PR #80: protected-read pagination and malformed-filter HTTP boundary tests; all four required CI jobs passed on its recorded head.
+- PR #81: shared Redis rate-limiter contract tests; all four required CI jobs passed on its recorded head.
+- PR #82: streamed upload byte-limit and access-token logout/revocation lifecycle tests; all four required CI jobs passed on its recorded head.
+- Follow-on branch `test/tenant-revocation-and-release-operations`: adds real PostgreSQL integration tests for membership revocation on the next protected transaction, role demotion, and prevention of cross-organization role escalation. CI verification is pending until the PR workflow completes.
+
+These are draft test/documentation changes. They have not been merged or deployed. Passing CI does not establish production readiness or independent security assurance.
+
+### New operational review documents
+
+- [Data lifecycle, retention and deletion runbook](69-data-lifecycle-retention-and-deletion-runbook.md): defines the data inventory, owner-approved retention schedule, deletion workflow, and required idempotency/tenant tests. It is a design specification, not an implemented deletion service.
+- [Independent security review evidence matrix](70-independent-security-review-evidence-matrix.md): records the manual review scope, adversarial checks, finding severity and sign-off evidence required from an independent reviewer.
+- [Incident response, backup and restore drills](71-incident-response-backup-and-restore-drills.md): provides synthetic-environment tabletop and restore-drill procedures. No production backup or restore has been performed.
+
+### Current release decision
+
+**No-go for production data or customer onboarding.** The remaining blockers include provider-side account recovery and logout, production database/runtime-role review, private object storage and malware scanning, completed deletion/retention controls, provider-backed backups and a successful restore drill, qualified privacy/legal review, CA review of supported tax formats, accessibility/device testing, and independent security review.
+
+Keep synthetic-only mode, development guards and draft PR status until the release owner has verified the exact deployment and all required sign-offs.
