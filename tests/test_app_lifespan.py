@@ -12,6 +12,7 @@ class FakePool:
 
 
 def test_app_starts_without_database_configuration_and_keeps_pool_unavailable(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
     monkeypatch.delenv("FINANCE_HELPER_DATABASE_URL", raising=False)
     opener = AsyncMock(side_effect=AssertionError("pool must not open without an explicit DSN"))
     monkeypatch.setattr(main, "open_postgres_pool", opener)
@@ -23,7 +24,8 @@ def test_app_starts_without_database_configuration_and_keeps_pool_unavailable(mo
     assert main.app.state.postgres_pool is None
 
 
-def test_app_opens_explicit_pool_and_closes_it_on_shutdown(monkeypatch):
+def test_development_app_opens_explicit_pool_and_closes_it_on_shutdown(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
     monkeypatch.setenv(
         "FINANCE_HELPER_DATABASE_URL",
         "postgresql://synthetic:synthetic@db.example.test/finance?sslmode=require",
@@ -40,7 +42,29 @@ def test_app_opens_explicit_pool_and_closes_it_on_shutdown(monkeypatch):
     assert main.app.state.postgres_pool is None
 
 
-def test_app_aborts_startup_without_leaking_database_driver_error(monkeypatch):
+@pytest.mark.parametrize("environment", ["production", "staging", "test", ""])
+def test_non_development_app_never_opens_poc_database_even_if_dsn_is_present(
+    monkeypatch, environment
+):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", environment)
+    monkeypatch.setenv(
+        "FINANCE_HELPER_DATABASE_URL",
+        "postgresql://synthetic:synthetic@db.example.test/finance?sslmode=require",
+    )
+    opener = AsyncMock(
+        side_effect=AssertionError("the development POC database must never open outside development")
+    )
+    monkeypatch.setattr(main, "open_postgres_pool", opener)
+
+    with TestClient(main.app):
+        assert main.app.state.postgres_pool is None
+
+    opener.assert_not_awaited()
+    assert main.app.state.postgres_pool is None
+
+
+def test_app_aborts_development_startup_without_leaking_database_driver_error(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
     monkeypatch.setenv(
         "FINANCE_HELPER_DATABASE_URL",
         "postgresql://synthetic:synthetic@db.example.test/finance?sslmode=require",
