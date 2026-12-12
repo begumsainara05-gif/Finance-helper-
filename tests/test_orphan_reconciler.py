@@ -110,7 +110,7 @@ def test_orphan_reconciler_rejects_naive_cutoff_and_unbounded_batch():
 
 
 def test_orphan_reconciler_propagates_provider_receipt_or_delete_failure():
-    storage = FakeStorage(fail_delete=True)
+    storage = FakeStorage(items=[ITEMS[0]], fail_delete=True)
     with pytest.raises(RuntimeError):
         reconcile_orphan_versions_once(
             FakeConnection(registered=(False,)),
