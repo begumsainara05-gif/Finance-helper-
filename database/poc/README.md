@@ -91,10 +91,13 @@ Migration 020 adds the database-side atomic scan-result and retention lifecycle 
 
 This is still not an external scanner/provider integration. No storage adapter, malware engine, cloud queue, worker compute, workload identity, credentials or clean-object parser/download path has been provisioned. The scanner queue is a PostgreSQL outbox and its metadata response is not a signed provider attestation. Keep all data synthetic-only.
 
-Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migrations 019–022 are synthetic schema experiments and must not be applied to production.
+Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migrations 019–023 are synthetic schema experiments and must not be applied to production.
 
 
 Optional Python adapter code is under `backend/app/storage/`; one-job orchestration is under `backend/app/workers/file_scan_worker.py`. It is not wired into the API or deployed. The AWS S3 adapter is explicitly opt-in, requires workload identity and validates bucket privacy/versioning/KMS controls. ClamAV scan results are committed only through the lease-fenced database function. Migration 022 dead-letters jobs after five claimed attempts.
 
 
 The dedicated scanner process entrypoint is `python -m backend.app.workers.run_file_scanner`. It must connect with a dedicated LOGIN service principal that can SET ROLE to the NOLOGIN scanner worker role; it verifies the effective role is not superuser/BYPASSRLS. See `../../docs/77-private-scanner-worker-deployment-runbook.md` for deployment gates. No service principal has been provisioned.
+
+
+Migration 023 adds organization-scoped idempotency/source-type metadata to `source_files`. The development-only quarantine API inserts only `quarantined` records under the existing app-role RLS/permission policy. The separate intake dispatcher uses `finance_helper_intake_worker` to enqueue eligible files; it has no object-store or scanner credentials. CI applies migration 023 and asserts duplicate-key rejection and reviewer denial.
