@@ -32,6 +32,7 @@ PROTECTED_PERMISSIONS = {
     ("/api/v1/clients", "POST"): "clients.manage",
     ("/api/v1/clients/{client_id}/archive", "POST"): "clients.manage",
     ("/api/v1/imports", "POST"): "imports.create",
+    ("/api/v1/imports/quarantine", "POST"): "imports.create",
     ("/api/v1/imports", "GET"): "reconciliation.read",
     ("/api/v1/imports/{job_id}", "GET"): "reconciliation.read",
     ("/api/v1/reconciliation/runs", "POST"): "reconciliation.run",
