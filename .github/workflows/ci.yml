@@ -307,6 +307,14 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/025_clean_file_import_worker_integration_assertions.sql
+      - name: Apply Supabase-compatible runtime login role POC
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/027_supabase_runtime_role.sql
+      - name: Assert Supabase runtime role attributes and privilege separation
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/027_supabase_runtime_role_assertions.sql
       - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
