@@ -205,3 +205,75 @@ def test_unsupported_issuer_schemes_are_rejected_in_every_environment(
 
     assert raised.value.status_code == 503
     assert raised.value.detail == "Authentication configuration is invalid."
+
+
+def test_supabase_project_url_derives_exact_issuer_and_asymmetric_jwks(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.setenv("FINANCE_HELPER_SUPABASE_URL", "https://synthetic-project.supabase.co")
+    monkeypatch.delenv("FINANCE_HELPER_SUPABASE_AUDIENCE", raising=False)
+    for key in (
+        "FINANCE_HELPER_AUTH_JWKS_URL",
+        "FINANCE_HELPER_AUTH_ISSUER",
+        "FINANCE_HELPER_AUTH_AUDIENCE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    assert identity._auth_configuration() == (
+        "https://synthetic-project.supabase.co/auth/v1/.well-known/jwks.json",
+        "https://synthetic-project.supabase.co/auth/v1",
+        "authenticated",
+    )
+
+
+def test_explicit_supabase_audience_is_respected(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.setenv("FINANCE_HELPER_SUPABASE_URL", "https://synthetic-project.supabase.co")
+    monkeypatch.setenv("FINANCE_HELPER_SUPABASE_AUDIENCE", "finance-helper-api")
+    for key in (
+        "FINANCE_HELPER_AUTH_JWKS_URL",
+        "FINANCE_HELPER_AUTH_ISSUER",
+        "FINANCE_HELPER_AUTH_AUDIENCE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    assert identity._auth_configuration()[2] == "finance-helper-api"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://synthetic-project.supabase.co",
+        "https://user:pass@synthetic-project.supabase.co",
+        "https://synthetic-project.supabase.co/extra-path",
+        "https://synthetic-project.supabase.co?redirect=attacker",
+        "https://synthetic-project.supabase.co#fragment",
+    ],
+)
+def test_supabase_project_url_rejects_unsafe_or_ambiguous_origins(monkeypatch, url):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.setenv("FINANCE_HELPER_SUPABASE_URL", url)
+    for key in (
+        "FINANCE_HELPER_AUTH_JWKS_URL",
+        "FINANCE_HELPER_AUTH_ISSUER",
+        "FINANCE_HELPER_AUTH_AUDIENCE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    with pytest.raises(HTTPException) as raised:
+        identity._auth_configuration()
+    assert raised.value.status_code == 503
+    assert raised.value.detail == "Authentication configuration is invalid."
+
+
+def test_partial_generic_oidc_configuration_does_not_fall_back_to_supabase(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.setenv("FINANCE_HELPER_SUPABASE_URL", "https://synthetic-project.supabase.co")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_ISSUER", "https://wrong-issuer.example.test/")
+
+    monkeypatch.delenv("FINANCE_HELPER_AUTH_JWKS_URL", raising=False)
+    monkeypatch.delenv("FINANCE_HELPER_AUTH_AUDIENCE", raising=False)
+
+    with pytest.raises(HTTPException) as raised:
+        identity._auth_configuration()
+    assert raised.value.status_code == 503
+    assert raised.value.detail == "Authentication is not configured."
