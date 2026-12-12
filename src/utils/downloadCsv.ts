@@ -1,3 +1,11 @@
+export function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? "");
+  // Spreadsheet applications may interpret cells beginning with formula
+  // markers as executable formulas. Prefix an apostrophe before CSV quoting.
+  const safe = /^\\s*[=+@-]/.test(raw) ? "'" + raw : raw;
+  return '"' + safe.replace(/"/g, '""') + '"';
+}
+
 export function downloadCsvFile(content: BlobPart[], filename: string) {
   const blob = new Blob(content, { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
