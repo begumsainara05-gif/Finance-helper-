@@ -122,3 +122,18 @@ It requires a distinct LOGIN principal granted only the NOLOGIN `finance_helper_
 Defaults are deliberately conservative: a 48-hour minimum grace period (configurable only from 24 to 720 hours), maximum 500 versions per batch, and a one-hour polling interval. The worker first checks every candidate against PostgreSQL; any database lookup failure aborts the batch before deletion. It deletes only unregistered, old, non-delete-marker immutable versions, and verifies each provider deletion receipt. It logs aggregate counts only, never keys or tenant data.
 
 The provider identity needs narrowly scoped `s3:ListBucketVersions` on the dedicated bucket prefix and `s3:DeleteObjectVersion` on quarantine objects. It must not have bucket-policy, KMS administration, or general bucket write permissions. This is still a POC: an independent review must approve the orphan policy, operational alerting, and durable deletion evidence before production.
+
+
+## 10. Clean-file parser/normalization worker
+
+The post-scan import worker runs separately:
+
+```bash
+python -m backend.app.workers.run_clean_file_imports
+```
+
+It assumes only the NOLOGIN `finance_helper_parser_worker` role, uses the same private S3 adapter to read exact immutable object versions, and does not have ClamAV or object-delete permissions. The database only enqueues source files whose scan state is `clean`, whose uploader identity and idempotency metadata exist, and which have no active deletion workflow. The worker independently verifies object version, byte size and SHA-256 before calling the existing deterministic CSV parser.
+
+Normalized rows, validation summary, import history, source-record rows and the uploader-attributed audit event are committed in one lease-fenced database transaction. Malformed CSV receives a safe generic validation error; storage or internal worker failures use bounded retries and dead-letter after five claims. The parser worker has no direct table grants and submits work only through narrow SECURITY DEFINER routines.
+
+The parser worker environment also accepts `FINANCE_HELPER_IMPORT_PARSER_POLL_SECONDS` (1–60, default 3) and `FINANCE_HELPER_IMPORT_PARSER_RECONNECT_SECONDS` (2–300, default 10). Its database principal must be separate from the API, scanner, intake and orphan-reconciler principals. Its storage identity should have only exact-version object read access for the quarantine prefix; it must not delete or write objects.
