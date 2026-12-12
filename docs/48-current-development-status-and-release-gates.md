@@ -193,3 +193,6 @@ The development-only quarantine intake endpoint is now wired to the optional S3 
 
 
 Migration 024 adds a dedicated non-superuser/non-BYPASSRLS orphan-reconciler role and a narrow exact key/version registration predicate. A separate worker inventories old quarantine object versions, checks all candidates against PostgreSQL before deletion, uses a minimum 24-hour grace period and bounded batches, and verifies exact-version provider receipts. CI asserts that the worker cannot read `source_files` directly and can only call the reference-check function. This is not yet a production-grade durable orphan deletion journal; independent review and operational evidence remain required.
+
+
+Migration 025 adds uploader identity, a leased clean-file import queue, a dedicated parser-worker role, bounded claims/retries and an atomic result routine. The separate parser process only reads exact immutable object versions after the database confirms a clean scan; it rechecks byte size and SHA-256, reuses the deterministic CSV parser, and atomically persists import history, normalized records, validation summary and uploader-attributed audit event. Parser queue tables and business tables are inaccessible directly to the parser role. This remains a synthetic POC; no external parser service, cloud identity or worker runtime has been deployed.
