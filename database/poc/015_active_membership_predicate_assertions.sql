@@ -5,13 +5,17 @@ VALUES ('81000000-0000-4000-8000-000000000001', 'Active Member Function Org')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO finance_helper_poc.users (id)
 VALUES ('82000000-0000-4000-8000-000000000001'),
-       ('82000000-0000-4000-8000-000000000002')
+       ('82000000-0000-4000-8000-000000000002'),
+       ('82000000-0000-4000-8000-000000000003'),
+       ('82000000-0000-4000-8000-000000000004')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status)
 VALUES ('81000000-0000-4000-8000-000000000001',
         '82000000-0000-4000-8000-000000000001', 'owner', 'active'),
        ('81000000-0000-4000-8000-000000000001',
-        '82000000-0000-4000-8000-000000000002', 'reviewer', 'revoked')
+        '82000000-0000-4000-8000-000000000002', 'reviewer', 'revoked'),
+       ('81000000-0000-4000-8000-000000000001',
+        '82000000-0000-4000-8000-000000000003', 'reviewer', 'active')
 ON CONFLICT (organization_id, user_id)
 DO UPDATE SET status = EXCLUDED.status, role = EXCLUDED.role;
 
@@ -24,8 +28,11 @@ BEGIN
     IF NOT finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000001') THEN
         RAISE EXCEPTION 'active self membership should be visible to the predicate';
     END IF;
-    IF finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000003') THEN
+    IF finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000004') THEN
         RAISE EXCEPTION 'unmapped user must not be considered an active member';
+    END IF;
+    IF finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000003') THEN
+        RAISE EXCEPTION 'self-only RLS must not expose another active member through the predicate';
     END IF;
     IF finance_helper_poc.is_active_org_member('82000000-0000-4000-8000-000000000002') THEN
         RAISE EXCEPTION 'revoked membership must not be considered active';
