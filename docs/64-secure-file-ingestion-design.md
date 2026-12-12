@@ -3,7 +3,7 @@
 - Status: **design baseline; implementation not yet approved**
 - Scope: CSV import intake for the development POC and the future controlled customer environment.
 - Data policy: synthetic fixtures only until every release gate is approved.
-- Related: `docs/63-production-readiness-gap-audit.md`, `docs/16-import-and-reconciliation-preview.md`, `database/poc/013_durable_workflow_schema.sql`, `database/poc/016_persistent_import_reconciliation.sql`.
+- Related: `docs/63-production-readiness-gap-audit.md`, `docs/65-scanner-worker-contract.md`, `docs/16-import-and-reconciliation-preview.md`, `database/poc/013_durable_workflow_schema.sql`, `database/poc/016_persistent_import_reconciliation.sql`.
 
 ## 1. Current verified state
 
