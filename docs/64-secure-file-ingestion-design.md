@@ -3,7 +3,7 @@
 - Status: **design baseline; implementation not yet approved**
 - Scope: CSV import intake for the development POC and the future controlled customer environment.
 - Data policy: synthetic fixtures only until every release gate is approved.
-- Related: `docs/63-production-readiness-gap-audit.md`, `docs/16-import-and-reconciliation-preview.md`, `database/poc/013_durable_workflow_schema.sql`, `database/poc/016_persistent_import_reconciliation.sql`.
+- Related: `docs/63-production-readiness-gap-audit.md`, `docs/65-scanner-worker-contract.md`, `docs/16-import-and-reconciliation-preview.md`, `database/poc/013_durable_workflow_schema.sql`, `database/poc/016_persistent_import_reconciliation.sql`.
 
 ## 1. Current verified state
 
@@ -194,3 +194,16 @@ Do not select a paid provider, create accounts, provision resources or enable bi
 ## 9. Current release decision
 
 **NO-GO for real customer/taxpayer data.** This document is a design baseline, not an implementation or security certification. Keep the current development-only guard and synthetic fixtures. Do not claim malware scanning, quarantine, secure retention or production readiness until the actual provider-backed controls and evidence above exist.
+
+## 10. Synthetic scan-evidence schema experiment (migration 019)
+
+Migration `019_immutable_file_scan_evidence.sql` adds a metadata-only append-only ledger for future scan attempts. Each attempt is tenant/client/file-bound and records:
+- expected immutable object version and server-computed SHA-256;
+- scanner-reported object version and SHA-256;
+- scanner product/version and signature-database version;
+- a bounded verdict (`clean`, `rejected`, or `error`), failure code, timestamps and correlation ID.
+
+The POC adds `source_files.storage_object_version` as the future intake identity field. A before-insert trigger rejects evidence unless its expected object version and SHA-256 match that authoritative source-file metadata; after evidence exists, a second trigger prevents rewriting the source object identity. The database also rejects a `clean` evidence row unless the scanner-reported version and digest exactly match the expected values. Attempts are unique by source file and attempt number. UPDATE/DELETE are rejected by a trigger. The table has forced RLS, no application-facing policies, and no privileges for `finance_helper_app`; PostgreSQL CI checks these boundaries.
+
+**This does not implement scanning and does not permit a clean-state transition.** No worker or scanner principal is authorized to write the ledger. The quarantine-only guard in migration 018 remains authoritative. The evidence table is a schema contract to be reviewed against the eventual provider's immutable version semantics; it must not be treated as production evidence or a substitute for provider-backed integration. Any future scanner role and narrowly scoped transition operation require independent security review and their own negative tests.
+

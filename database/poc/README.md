@@ -82,3 +82,11 @@ The 017 migration adds one narrowly scoped resolver policy. An active owner/admi
 ## Source-file metadata is not a quarantine implementation
 
 The `source_files` table introduced in the durable-workflow schema POC is metadata-only. Its `scan_state` column does not prove a scan occurred and there is no object-storage adapter, scanner worker, immutable scan evidence, or authorized raw-file retrieval path. See [`docs/64-secure-file-ingestion-design.md`](../../docs/64-secure-file-ingestion-design.md) for the required design and release gates. Keep all imports synthetic-only; never mark a file clean manually or expose the metadata state as a security claim.
+
+## Immutable scan-evidence ledger experiment
+
+Migration `019_immutable_file_scan_evidence.sql` adds a synthetic-only append-only record shape for future scanner attempts. It adds `source_files.storage_object_version`, requires each attempt's expected version and SHA-256 to match authoritative source-file metadata, and prevents changing that object identity after evidence exists. It also requires the scanner-reported version and digest to match the expected identity for a `clean` verdict, records scanner/signature versions and timing, and rejects evidence UPDATE/DELETE. The table has forced RLS, no application-facing policies and no grants to `finance_helper_app`. PostgreSQL CI exercises these invariants.
+
+This is deliberately not a scanner integration: there is no worker role, provider adapter, queue, or scanner credential. No runtime principal can write a verdict, and the ledger does not authorize changing `source_files.scan_state`. Keep the existing quarantine-only guard. A future scanner principal requires a separately reviewed, least-privilege design tied to the selected provider and deployment.
+
+Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migration 019 is a synthetic schema experiment only; no scanner worker, provider integration or clean-state transition exists.
