@@ -4,7 +4,7 @@ on:
   # Validate proposed changes once through the PR event. Running the same
   # feature-branch commit again on push wastes Actions minutes.
   pull_request:
-    branches: [main, "feat/**", "test/**"]
+    branches: [main, "feat/**", "test/**", "docs/**", "security/**"]
   # Keep post-merge/default-branch validation.
   push:
     branches: [main]
