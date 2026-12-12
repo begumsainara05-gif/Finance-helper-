@@ -5,7 +5,7 @@ BEGIN;
 INSERT INTO finance_helper_poc.source_files (
     id, organization_id, client_id, storage_key, content_sha256,
     byte_size, detected_content_type, scan_state, storage_object_version,
-    source_type, idempotency_key, request_sha256, uploaded_by_user_id
+    source_type, idempotency_key, request_sha256, uploaded_by_user_id, created_at
 ) VALUES
 (
     '16000000-0000-4000-8000-000000000025',
@@ -14,7 +14,7 @@ INSERT INTO finance_helper_poc.source_files (
     'quarantine/16000000-0000-4000-8000-000000000025/synthetic-version-a',
     repeat('a', 64), 128, 'application/octet-stream', 'quarantined',
     'synthetic-version-a', 'gstr2b', 'parser-fixture-a', repeat('b', 64),
-    '12000000-0000-4000-8000-000000000006'
+    '12000000-0000-4000-8000-000000000006', now() - interval '3 minutes'
 ),
 (
     '16000000-0000-4000-8000-000000000026',
@@ -23,7 +23,7 @@ INSERT INTO finance_helper_poc.source_files (
     'quarantine/16000000-0000-4000-8000-000000000026/synthetic-version-b',
     repeat('c', 64), 128, 'application/octet-stream', 'quarantined',
     'synthetic-version-b', 'purchase_register', 'parser-fixture-b', repeat('d', 64),
-    '12000000-0000-4000-8000-000000000006'
+    '12000000-0000-4000-8000-000000000006', now() - interval '2 minutes'
 ),
 (
     '16000000-0000-4000-8000-000000000027',
@@ -32,7 +32,7 @@ INSERT INTO finance_helper_poc.source_files (
     'quarantine/16000000-0000-4000-8000-000000000027/synthetic-version-c',
     repeat('e', 64), 128, 'application/octet-stream', 'quarantined',
     'synthetic-version-c', 'gstr2b', 'parser-fixture-c', repeat('f', 64),
-    '12000000-0000-4000-8000-000000000006'
+    '12000000-0000-4000-8000-000000000006', now() - interval '1 minute'
 );
 
 SET LOCAL ROLE finance_helper_file_lifecycle_owner;
