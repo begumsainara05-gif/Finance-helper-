@@ -6,7 +6,7 @@ or transition files. No result from this module can itself make a file processab
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import re
 from uuid import UUID
 import hmac
@@ -70,7 +70,6 @@ def validate_clean_scan_evidence(
     transactional state transition. This function is not an authorization check.
     """
     _require_aware(now, "now")
-    _require_aware(identity_time := now, "now")
     _require_aware(evidence.signature_updated_at, "signature_updated_at")
     _require_aware(evidence.started_at, "started_at")
     _require_aware(evidence.completed_at, "completed_at")
