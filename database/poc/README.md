@@ -85,7 +85,7 @@ The `source_files` table introduced in the durable-workflow schema POC is metada
 
 ## Immutable scan-evidence ledger experiment
 
-Migration `019_immutable_file_scan_evidence.sql` adds a synthetic-only append-only record shape for future scanner attempts. It binds the object version and SHA-256 expected by the file metadata to the exact version and digest reported by the scanner, records scanner/signature versions and timing, and rejects a `clean` verdict when either immutable identity differs. The table has forced RLS, no application-facing policies, no grants to `finance_helper_app`, and an UPDATE/DELETE rejection trigger. CI verifies these privilege and policy boundaries.
+Migration `019_immutable_file_scan_evidence.sql` adds a synthetic-only append-only record shape for future scanner attempts. It adds `source_files.storage_object_version`, requires each attempt's expected version and SHA-256 to match authoritative source-file metadata, and prevents changing that object identity after evidence exists. It also requires the scanner-reported version and digest to match the expected identity for a `clean` verdict, records scanner/signature versions and timing, and rejects evidence UPDATE/DELETE. The table has forced RLS, no application-facing policies and no grants to `finance_helper_app`. PostgreSQL CI exercises these invariants.
 
 This is deliberately not a scanner integration: there is no worker role, provider adapter, queue, or scanner credential. No runtime principal can write a verdict, and the ledger does not authorize changing `source_files.scan_state`. Keep the existing quarantine-only guard. A future scanner principal requires a separately reviewed, least-privilege design tied to the selected provider and deployment.
 
