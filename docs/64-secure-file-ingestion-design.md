@@ -1,6 +1,6 @@
 # Secure File Ingestion and Quarantine Design
 
-- Status: **design baseline; implementation not yet approved**
+- Status: **database queue plus optional AWS S3/ClamAV adapter code implemented and unit-tested; not deployed or wired into upload intake**
 - Scope: CSV import intake for the development POC and the future controlled customer environment.
 - Data policy: synthetic fixtures only until every release gate is approved.
 - Related: `docs/63-production-readiness-gap-audit.md`, `docs/65-scanner-worker-contract.md`, `docs/16-import-and-reconciliation-preview.md`, `database/poc/013_durable_workflow_schema.sql`, `database/poc/016_persistent_import_reconciliation.sql`.
@@ -9,9 +9,9 @@
 
 The current persistent import endpoint is `POST /api/v1/imports`. It requires an authorized tenant context, a client ID, a source type, an idempotency key and `text/csv`. The request body is capped at 4 MiB even when Content-Length is absent or inaccurate. The parser accepts the exact Finance Helper CSV template, limits rows to 5,000, validates UTF-8/CSV structure and stores normalized rows plus import metadata in the synthetic PostgreSQL POC. Original file bytes are not retained. The endpoint is explicitly disabled outside `FINANCE_HELPER_ENV=development`.
 
-The database POC already contains a `source_files` metadata table with a `scan_state` field. Migration `018_source_file_quarantine_guard.sql` now enforces a fail-closed rule: every row must remain `quarantined`; inserts or updates that attempt another state are rejected, and CI asserts that the application role cannot promote a file to `clean` or `pending_scan`. This is a defensive guard, not a scanner. No object-storage adapter, upload-to-quarantine flow, scanner worker, immutable scan evidence, or authorized file retrieval service is implemented. A status column is not proof that a file was scanned.
+The database POC already contains a `source_files` metadata table with a `scan_state` field. Migration `018_source_file_quarantine_guard.sql` now enforces a fail-closed rule: every row must remain `quarantined`; inserts or updates that attempt another state are rejected, and CI asserts that the application role cannot promote a file to `clean` or `pending_scan`. This is a defensive guard, not a scanner. The optional AWS S3 adapter and ClamAV daemon client now exist behind explicit configuration and have synthetic unit coverage. They are not wired into the existing CSV upload route, no cloud bucket or scanner daemon has been provisioned, and no worker process has been deployed. The database scan queue and immutable evidence routines remain a synthetic POC. A status column is not proof that a file was scanned.
 
-**No malware scanner, private object-storage provider, encryption configuration, retention service or production deployment has been selected or verified.** Do not mark an upload clean based on a client claim, MIME header, file extension, successful CSV parse, test double or manually edited database row.
+**No live malware scanner, private object-storage provider, encryption configuration, retention service or production deployment has been selected or verified.** The code currently supports an explicitly selected AWS S3 adapter with strict startup validation and a ClamAV daemon protocol client; neither is enabled by default. Do not mark an upload clean based on a client claim, MIME header, file extension, successful CSV parse, test double or manually edited database row.
 
 ## 2. Security objectives
 
@@ -207,3 +207,19 @@ The POC adds `source_files.storage_object_version` as the future intake identity
 
 **This does not implement scanning and does not permit a clean-state transition.** No worker or scanner principal is authorized to write the ledger. The quarantine-only guard in migration 018 remains authoritative. The evidence table is a schema contract to be reviewed against the eventual provider's immutable version semantics; it must not be treated as production evidence or a substitute for provider-backed integration. Any future scanner role and narrowly scoped transition operation require independent security review and their own negative tests.
 
+
+
+## 8. Optional adapter implementation (not deployed)
+
+The code now includes `backend/app/storage/aws_s3.py` and `backend/app/storage/clamav.py`.
+
+- AWS S3 configuration is disabled unless `FINANCE_HELPER_STORAGE_PROVIDER=aws_s3` is explicitly set. It rejects long-lived static AWS access keys and expects workload identity.
+- The bucket validation method requires versioning, all four S3 public-access-block settings, BucketOwnerEnforced ownership, and SSE-KMS using the configured dedicated key.
+- Uploads use random quarantine keys, opaque binary content type, KMS encryption, server-side SHA-256 and a returned non-null version ID. No ACL or presigned-URL method exists.
+- Reads request the exact version and independently verify byte count and SHA-256. Deletion requests the exact version and rejects a mismatched provider receipt.
+- The ClamAV client uses bounded INSTREAM chunks, a bounded socket timeout, verifies the input against authoritative size/digest metadata, checks scanner/signature metadata before and after scanning, and accepts only the exact `stream: OK` response as clean. Malware findings are rejected; malformed/unknown responses and unavailable scanners fail closed.
+- Scanner signature dates are interpreted as UTC; the deployed ClamAV container/host must run with UTC timezone. This adapter does not create a database transition or persist evidence.
+
+These modules are adapters, not a complete upload-to-processing pipeline. The existing `POST /api/v1/imports` endpoint still parses and persists normalized rows directly in the explicitly enabled development POC and retains no original bytes. Do not connect it to real data. A separately reviewed worker must join database claims, exact-version reads, scanning, lease-fenced evidence persistence and parser authorization before any real file processing is permitted.
+
+The synthetic adapter tests are in `tests/test_private_quarantine_adapters.py`; CI runs them as part of the backend suite.
