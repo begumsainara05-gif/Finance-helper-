@@ -14,7 +14,7 @@ WHERE id = '16000000-0000-4000-8000-000000000001';
 UPDATE finance_helper_poc.source_files
 SET storage_object_version = NULL
 WHERE id = '16000000-0000-4000-8000-000000000001';
-DO $
+DO $assert$
 BEGIN
     BEGIN
         INSERT INTO finance_helper_poc.source_file_scan_attempts (
@@ -35,7 +35,7 @@ BEGIN
     EXCEPTION WHEN check_violation THEN
         RAISE NOTICE 'PASS: scan evidence requires an authoritative intake object version';
     END;
-END $;
+END $assert$;
 UPDATE finance_helper_poc.source_files
 SET storage_object_version = 'synthetic-version-1'
 WHERE id = '16000000-0000-4000-8000-000000000001';
@@ -173,7 +173,7 @@ BEGIN
 END $$;
 
 -- Once evidence exists, authoritative object identity cannot be rewritten.
-DO $
+DO $assert$
 BEGIN
     BEGIN
         UPDATE finance_helper_poc.source_files
@@ -183,7 +183,7 @@ BEGIN
     EXCEPTION WHEN SQLSTATE '55000' THEN
         RAISE NOTICE 'PASS: source-file object identity is immutable after scan evidence';
     END;
-END $;
+END $assert$;
 
 -- Normal app role must not even read or insert scanner evidence.
 SET LOCAL ROLE finance_helper_app;
