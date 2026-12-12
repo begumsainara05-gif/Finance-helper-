@@ -136,6 +136,12 @@ These are draft test/documentation changes. They have not been merged or deploye
 - [Independent security review evidence matrix](70-independent-security-review-evidence-matrix.md): records the manual review scope, adversarial checks, finding severity and sign-off evidence required from an independent reviewer.
 - [Incident response, backup and restore drills](71-incident-response-backup-and-restore-drills.md): provides synthetic-environment tabletop and restore-drill procedures. No production backup or restore has been performed.
 
+### Additional review preparation documents
+
+
+- [Accessibility, browser and device verification matrix](72-accessibility-browser-and-device-verification-matrix.md): defines manual Android, browser, keyboard and assistive-technology acceptance evidence. No manual device sign-off is implied.
+- [Privacy notice and terms approval worksheet](73-privacy-notice-and-terms-approval-worksheet.md): captures product/legal facts and approvals required before publishing customer-facing legal documents; it is not itself a privacy notice or terms of service.
+
 ### Current release decision
 
 **No-go for production data or customer onboarding.** The remaining blockers include provider-side account recovery and logout, production database/runtime-role review, private object storage and malware scanning, completed deletion/retention controls, provider-backed backups and a successful restore drill, qualified privacy/legal review, CA review of supported tax formats, accessibility/device testing, and independent security review.
