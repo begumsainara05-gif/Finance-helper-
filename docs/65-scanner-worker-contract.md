@@ -183,3 +183,15 @@ The current synthetic POC now provides:
 This implements the database queue and trust boundary, not the external worker. The actual storage adapter must fetch the exact provider version, stream bounded bytes, calculate SHA-256 independently, pass those bytes to an isolated scanner, validate its documented response, and submit the result with the current lease. No provider or scanner has been selected, provisioned or credentialed. The parser/download path remains disabled even after a synthetic clean transition.
 
 PostgreSQL assertions live in `database/poc/021_leased_scanner_work_queue_assertions.sql`; the CI workflow runs them after migration 021. All tests use synthetic fixtures only.
+
+
+## 9. Adapter code currently available (not deployed)
+
+Two optional adapters now implement the first concrete provider/scanner boundary:
+
+- `backend/app/storage/aws_s3.py`: private S3 bucket validation, random quarantine object writes, immutable version IDs, exact-version reads with independent SHA-256/size checks, and exact-version deletion receipts. Static IAM access keys are rejected; configure workload identity.
+- `backend/app/storage/clamav.py`: bounded ClamAV INSTREAM protocol, exact input digest/size check, before/after scanner signature metadata check, strict verdict parsing and sanitized failure outcomes.
+
+The adapters are not enabled by default and are not called by the import API. No bucket, KMS key, IAM role, scanner daemon, network policy, worker deployment or credentials exist yet. The ClamAV signature database date is interpreted as UTC; the deployment must explicitly set the daemon runtime timezone to UTC. An adapter unit test is not proof that a live cloud bucket or malware scanner is configured securely.
+
+CI covers adapter behavior using synthetic fixtures and mocked provider/daemon responses. The next integration layer must be a separately deployed worker that claims the PostgreSQL lease, reads the exact object version, scans it, validates the evidence, and calls the lease-fenced database function before acknowledging the job. The ordinary API process must not receive scanner or bucket credentials.
