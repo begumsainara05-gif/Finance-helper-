@@ -178,12 +178,7 @@ def test_paginated_read_routes_reject_out_of_range_query_values(
 ) -> None:
     """Reject invalid pagination before any tenant data query is executed."""
     monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
-    route = next(
-        item
-        for item in app.routes
-        if getattr(item, "path", None) == route_path
-        and "GET" in (getattr(item, "methods", None) or set())
-    )
+    route = _api_routes()[ (route_path, "GET") ]
     dependencies = list(_dependency_calls(route))
     tenant_dependency = next(
         call
@@ -222,12 +217,7 @@ def test_protected_read_routes_reject_malformed_filters(
 ) -> None:
     """Malformed filter values are rejected at the HTTP boundary."""
     monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
-    route = next(
-        item
-        for item in app.routes
-        if getattr(item, "path", None) == path
-        and "GET" in (getattr(item, "methods", None) or set())
-    )
+    route = _api_routes()[ (path, "GET") ]
     tenant_dependency = next(
         call
         for call in _dependency_calls(route)
