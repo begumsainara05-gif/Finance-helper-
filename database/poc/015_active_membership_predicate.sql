@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION finance_helper_poc.is_active_org_member(target_user_i
 RETURNS BOOLEAN
 LANGUAGE plpgsql
 VOLATILE
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = pg_catalog, finance_helper_poc
 AS $$
 DECLARE
@@ -24,7 +24,7 @@ BEGIN
      WHERE organization_id = current_org
        AND user_id = target_user_id
        AND status = 'active'
-     FOR KEY SHARE;
+;
 
     RETURN COALESCE(member_found, FALSE);
 END;
