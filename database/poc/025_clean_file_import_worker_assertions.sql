@@ -29,8 +29,16 @@ BEGIN
     END IF;
     IF has_function_privilege('finance_helper_app',
         'finance_helper_poc.complete_source_file_import_job(uuid,uuid,uuid,uuid,text,text,text,jsonb,jsonb)', 'EXECUTE')
-       OR has_function_privilege('public',
-        'finance_helper_poc.complete_source_file_import_job(uuid,uuid,uuid,uuid,text,text,text,jsonb,jsonb)', 'EXECUTE') THEN
+       OR EXISTS (
+           SELECT 1
+             FROM pg_proc p
+             CROSS JOIN LATERAL aclexplode(
+                 COALESCE(p.proacl, acldefault('f', p.proowner))
+             ) acl
+            WHERE p.oid = 'finance_helper_poc.complete_source_file_import_job(uuid,uuid,uuid,uuid,text,text,text,jsonb,jsonb)'::regprocedure
+              AND acl.grantee = 0
+              AND acl.privilege_type = 'EXECUTE'
+       ) THEN
         RAISE EXCEPTION 'parser completion routine must not be callable by app or PUBLIC';
     END IF;
     IF NOT EXISTS (
