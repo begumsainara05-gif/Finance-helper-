@@ -52,8 +52,8 @@ BEGIN
     SELECT prosecdef INTO function_is_security_definer
     FROM pg_proc
     WHERE oid = 'finance_helper_poc.lock_active_client(uuid)'::regprocedure;
-    IF function_is_security_definer THEN
-        RAISE EXCEPTION 'lock_active_client must execute under caller RLS policies';
+    IF NOT function_is_security_definer THEN
+        RAISE EXCEPTION 'lock_active_client must retain its narrow lock capability';
     END IF;
 END $lock_helper_assertion$;
 
