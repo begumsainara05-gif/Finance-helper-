@@ -35,9 +35,10 @@
 - Required: provider-specific threat model, redirect allowlists, key-rotation drills, token/refresh policy, logout and revocation behavior, abuse controls, and independent review.
 
 ### P0 — Data protection and file handling
-- Import persistence currently parses CSV content in the API request path and writes normalized rows; there is no private object-storage quarantine or malware-scanning pipeline.
-- Original file bytes are not retained, which limits forensic reprocessing and may not satisfy customer retention requirements; retention must be designed explicitly, not assumed.
-- Required: private storage, quarantine, content/signature validation, malware scanning, isolated parser execution, encrypted short-lived downloads, access audit, retention/deletion and orphan cleanup.
+- The legacy direct-import path parses CSV in the API request process and writes normalized rows; it remains development-only and is disabled whenever the optional quarantine adapter is configured.
+- Optional code now exists for private S3 quarantine, immutable object versions, ClamAV scanning, a separate intake dispatcher, a leased scanner worker, clean-file parsing and a durable exact-version orphan-deletion journal. These components have synthetic integration coverage but are not deployed or provisioned; no bucket, KMS key, scanner daemon, worker identity or production runtime has been verified.
+- Original bytes and normalized records have different retention/deletion paths. The orphan journal covers quarantine object versions only; it does not erase normalized rows, reconciliation results, audit events, exports, logs, caches or backups.
+- Required: provision and independently verify private storage, KMS, scanner, isolated workers, production IAM/database roles, encrypted downloads, access audit, full data-class retention/deletion and orphan cleanup before any real-data use.
 - Ensure taxpayer data is excluded from logs, analytics, URLs, crash reporting and support tooling.
 
 ### P0 — Production infrastructure and recovery
@@ -77,3 +78,12 @@
 ## No-go instruction
 
 Keep the application in development/staging with synthetic fixtures only. Do not onboard customers, accept real GST/taxpayer data, enable production persistence or advertise production readiness until every P0 gate and the full release checklist are signed off. Do not remove existing fail-closed guards as a shortcut.
+
+
+## 2026-12-13 implementation delta
+
+Draft PR #90 added durable orphan-deletion evidence and lease-fenced exact-version cleanup. Draft PR #91 added membership-revocation, role-downgrade, cross-tenant import/source-file isolation, application-role privilege and append-only actor-attributed audit regressions. Its exact-head CI run 49031366000 passed all four required jobs: backend 305 passed / 55 skipped, PostgreSQL integration 55 passed, frontend 77 tests plus TypeScript/build and four Chromium checks, and full-history secret scan. npm audit reported zero vulnerabilities.
+
+Draft PR #92 adds API-write throttling and untrusted forwarded-header regression coverage; its exact-head CI is pending at the time of this update.
+
+The audit remains NO-GO for real customer or taxpayer data. CI and POC tests do not provision external identity, production Redis, a managed database, private storage/scanner, backup systems, monitoring, legal review, CA validation or independent security assessment. Preserve the development-only guards.
