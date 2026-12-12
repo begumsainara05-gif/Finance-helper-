@@ -194,3 +194,16 @@ Do not select a paid provider, create accounts, provision resources or enable bi
 ## 9. Current release decision
 
 **NO-GO for real customer/taxpayer data.** This document is a design baseline, not an implementation or security certification. Keep the current development-only guard and synthetic fixtures. Do not claim malware scanning, quarantine, secure retention or production readiness until the actual provider-backed controls and evidence above exist.
+
+## 10. Synthetic scan-evidence schema experiment (migration 019)
+
+Migration `019_immutable_file_scan_evidence.sql` adds a metadata-only append-only ledger for future scan attempts. Each attempt is tenant/client/file-bound and records:
+- expected immutable object version and server-computed SHA-256;
+- scanner-reported object version and SHA-256;
+- scanner product/version and signature-database version;
+- a bounded verdict (`clean`, `rejected`, or `error`), failure code, timestamps and correlation ID.
+
+The database rejects a `clean` evidence row unless both the scanned object version and digest exactly match the expected values. Attempts are unique by source file and attempt number. UPDATE/DELETE are rejected by a trigger. The table has forced RLS, no application-facing policies, and no privileges for `finance_helper_app`; PostgreSQL CI checks those boundaries.
+
+**This does not implement scanning and does not permit a clean-state transition.** No worker or scanner principal is authorized to write the ledger. The quarantine-only guard in migration 018 remains authoritative. The evidence table is a schema contract to be reviewed against the eventual provider's immutable version semantics; it must not be treated as production evidence or a substitute for provider-backed integration. Any future scanner role and narrowly scoped transition operation require independent security review and their own negative tests.
+
