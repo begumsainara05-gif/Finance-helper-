@@ -29,10 +29,66 @@ MAX_AUDIENCE_LENGTH = 255
 MAX_KEY_ID_LENGTH = 256
 
 
+def _supabase_auth_defaults() -> tuple[str, str, str] | None:
+    """Derive public OIDC endpoints from an explicitly configured project URL.
+
+    Supabase Auth's asymmetric-key JWKS endpoint and standard audience are
+    documented provider values. This only constructs public URLs; it never
+    accepts or handles a publishable, secret, service-role or database key.
+    """
+    raw_url = os.getenv("FINANCE_HELPER_SUPABASE_URL", "").strip()
+    if not raw_url:
+        return None
+    try:
+        parsed = urlparse(raw_url)
+        parsed.port  # Force validation of malformed ports.
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication configuration is invalid.",
+        ) from None
+
+    environment = os.getenv("FINANCE_HELPER_ENV", "production").strip().lower()
+    is_local_development = (
+        environment == "development"
+        and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        and parsed.scheme == "http"
+    )
+    if (
+        parsed.scheme not in {"https", "http"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.path not in {"", "/"}
+        or parsed.params
+        or parsed.query
+        or parsed.fragment
+        or (parsed.scheme != "https" and not is_local_development)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication configuration is invalid.",
+        )
+
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    issuer = f"{origin}/auth/v1"
+    jwks_url = f"{issuer}/.well-known/jwks.json"
+    audience = os.getenv("FINANCE_HELPER_SUPABASE_AUDIENCE", "authenticated").strip()
+    return jwks_url, issuer, audience
+
+
 def _auth_configuration() -> tuple[str, str, str]:
     jwks_url = os.getenv("FINANCE_HELPER_AUTH_JWKS_URL", "").strip()
     issuer = os.getenv("FINANCE_HELPER_AUTH_ISSUER", "").strip()
     audience = os.getenv("FINANCE_HELPER_AUTH_AUDIENCE", "").strip()
+
+    # Explicit generic OIDC settings always win. If any are partially supplied,
+    # fail closed rather than silently mixing them with provider-derived values.
+    if not any((jwks_url, issuer, audience)):
+        supabase_defaults = _supabase_auth_defaults()
+        if supabase_defaults is not None:
+            jwks_url, issuer, audience = supabase_defaults
+
     if not jwks_url or not issuer or not audience:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -51,7 +107,6 @@ def _auth_configuration() -> tuple[str, str, str]:
     try:
         parsed = urlparse(jwks_url)
         issuer_url = urlparse(issuer)
-        # Accessing hostname/port validates malformed IPv6 literals and ports.
         jwks_hostname = parsed.hostname
         issuer_hostname = issuer_url.hostname
         parsed.port
@@ -64,11 +119,11 @@ def _auth_configuration() -> tuple[str, str, str]:
 
     is_local_development = (
         os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
-        and jwks_hostname in {"localhost", "127.0.0.1"}
+        and jwks_hostname in {"localhost", "127.0.0.1", "::1"}
     )
     issuer_is_local_development = (
         os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
-        and issuer_hostname in {"localhost", "127.0.0.1"}
+        and issuer_hostname in {"localhost", "127.0.0.1", "::1"}
     )
     if (
         parsed.scheme not in {"https", "http"}
