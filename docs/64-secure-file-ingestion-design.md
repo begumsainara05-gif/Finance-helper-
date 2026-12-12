@@ -240,3 +240,10 @@ The worker library now has a dedicated process entrypoint at `backend/app/worker
 
 
 See `docs/77-private-scanner-worker-deployment-runbook.md` for the exact configuration and remaining infrastructure gates. Remote ClamAV endpoints require TLS CA validation and mutual TLS; a loopback sidecar is the only non-TLS mode.
+
+
+## 10. Development quarantine intake integration
+
+The optional `POST /api/v1/imports/quarantine` route now provides a complete development-only intake boundary: verified tenant authorization, active-client check, 4 MiB streamed request cap, organization-scoped idempotency, private S3 upload, immutable object-version metadata insert and sanitized audit event. It never parses the uploaded bytes. The old direct parser endpoint is disabled whenever quarantine storage is configured. A separate least-privilege intake dispatcher enqueues quarantined metadata; a distinct scanner worker claims and scans it.
+
+The upload/metadata sequence uses best-effort exact-version compensation if the database insert/audit step fails. This does not eliminate orphan risk if the outer authorization transaction fails during final commit or compensation fails. A provider inventory-to-database orphan reconciler remains mandatory before production. A clean scan still does not automatically invoke the parser; a separately isolated parser/normalization worker remains outstanding.
