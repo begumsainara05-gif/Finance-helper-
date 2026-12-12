@@ -23,6 +23,10 @@ from backend.app.security.rate_limit import (
     rate_limit_hmac_key,
     validate_redis_url,
 )
+from backend.app.security.token_revocation import (
+    InMemoryTokenRevocationStore,
+    RedisTokenRevocationStore,
+)
 
 
 def _is_development_poc() -> bool:
@@ -41,6 +45,9 @@ async def lifespan(application: FastAPI):
     application.state.rate_limiter = (
         InMemorySlidingWindowRateLimiter() if _is_development_poc() else None
     )
+    application.state.token_revocation_store = (
+        InMemoryTokenRevocationStore() if _is_development_poc() else None
+    )
     redis_client = None
     rate_limit_url = os.getenv("FINANCE_HELPER_REDIS_URL", "").strip()
     if rate_limit_url:
@@ -56,6 +63,7 @@ async def lifespan(application: FastAPI):
             )
             await redis_client.ping()
             application.state.rate_limiter = RedisSlidingWindowRateLimiter(redis_client, secret)
+            application.state.token_revocation_store = RedisTokenRevocationStore(redis_client)
         except Exception:
             if redis_client is not None:
                 await redis_client.aclose()
@@ -97,6 +105,9 @@ app = FastAPI(
 )
 app.state.rate_limiter = (
     InMemorySlidingWindowRateLimiter() if is_development else None
+)
+app.state.token_revocation_store = (
+    InMemoryTokenRevocationStore() if is_development else None
 )
 
 # Local browser origins are a development convenience only. Production is
