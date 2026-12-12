@@ -21,7 +21,7 @@ def sample():
         provider="approved-provider",
         region="approved-region",
         bucket="private-quarantine",
-        object_key="opaque/9f5c4e",
+        object_key="synthetic-test-object",
         object_version="generation-17",
         sha256=DIGEST,
         byte_size=4096,
