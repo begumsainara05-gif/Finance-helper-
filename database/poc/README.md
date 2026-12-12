@@ -107,3 +107,16 @@ Migration 024 adds the orphan-reconciler NOLOGIN role and a SECURITY DEFINER pre
 
 
 Migration 025 adds the separate parser-worker role and a lease-fenced queue for source files only after a verified clean scan. The worker receives exact object identity via a narrow claim function and submits normalized rows through a SECURITY DEFINER completion routine. Import job, source records and uploader-attributed audit evidence are committed atomically. PostgreSQL CI asserts no direct parser-role table access and restricted function grants.
+
+
+## Supabase-compatible runtime login role experiment
+
+The `027_supabase_runtime_role.sql` and assertion pair model a dedicated API login suitable for a managed Supabase Postgres project:
+
+- `finance_helper_api` is LOGIN but `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`, and `NOBYPASSRLS`.
+- It is a member of only `finance_helper_app` and `finance_helper_identity_resolver`; it is not a member of scanner, parser, lifecycle-owner, retention or compliance worker roles.
+- It receives no direct schema/table/sequence grants. The backend must explicitly use `SET LOCAL ROLE finance_helper_identity_resolver` for the verified identity lookup and `SET LOCAL ROLE finance_helper_app` for tenant operations.
+- The migration intentionally does not set a password. A runtime password must be generated and configured out-of-band; never place it in Git, chat, browser variables or logs.
+- The assertion checks role flags, NOINHERIT behavior, membership, and the resolver/application table privilege boundary.
+
+This is a provider-role compatibility experiment against disposable PostgreSQL, not proof of successful login to the live Supabase project. Supabase documents custom roles and the shared-pooler username format; the exact live endpoint, role password, and network connection still require a separate project-specific check.
