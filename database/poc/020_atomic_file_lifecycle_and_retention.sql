@@ -11,15 +11,12 @@ CREATE ROLE finance_helper_retention_worker
     NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 CREATE ROLE finance_helper_compliance_officer
     NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-CREATE ROLE finance_helper_intake_worker
-    NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 
 GRANT USAGE ON SCHEMA finance_helper_poc
     TO finance_helper_file_lifecycle_owner,
        finance_helper_scanner_worker,
        finance_helper_retention_worker,
-       finance_helper_compliance_officer,
-       finance_helper_intake_worker;
+       finance_helper_compliance_officer;
 
 ALTER TABLE finance_helper_poc.source_file_scan_attempts
     ADD COLUMN signature_database_updated_at TIMESTAMPTZ;
@@ -85,25 +82,10 @@ CREATE TABLE finance_helper_poc.source_file_deletion_jobs (
 CREATE INDEX source_file_deletion_claim_idx
     ON finance_helper_poc.source_file_deletion_jobs (status, next_attempt_at, requested_at);
 
-CREATE TABLE finance_helper_poc.source_file_scan_jobs (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    organization_id UUID NOT NULL,
-    client_id UUID NOT NULL,
-    source_file_id UUID NOT NULL,
-    status TEXT NOT NULL DEFAULT 'queued'
-        CHECK (status IN ('queued', 'processing', 'failed', 'completed')),
-    attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
-    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    lease_token UUID,
-    lease_expires_at TIMESTAMPTZ,
-    failure_code TEXT
-        CHECK (failure_code IS NULL OR failure_code ~ '^[a-z0-9_]{1,64}
 ALTER TABLE finance_helper_poc.source_file_legal_holds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE finance_helper_poc.source_file_legal_holds FORCE ROW LEVEL SECURITY;
 ALTER TABLE finance_helper_poc.source_file_deletion_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE finance_helper_poc.source_file_deletion_jobs FORCE ROW LEVEL SECURITY;
-ALTER TABLE finance_helper_poc.source_file_scan_jobs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE finance_helper_poc.source_file_scan_jobs FORCE ROW LEVEL SECURITY;
 
 -- The owner is NOLOGIN and can be assumed only by the reviewed SECURITY DEFINER
 -- routines below. It has no BYPASSRLS attribute. No application role receives
@@ -124,10 +106,6 @@ CREATE POLICY file_deletion_jobs_lifecycle_owner_all
     ON finance_helper_poc.source_file_deletion_jobs
     FOR ALL TO finance_helper_file_lifecycle_owner
     USING (true) WITH CHECK (true);
-CREATE POLICY file_scan_jobs_lifecycle_owner_all
-    ON finance_helper_poc.source_file_scan_jobs
-    FOR ALL TO finance_helper_file_lifecycle_owner
-    USING (true) WITH CHECK (true);
 
 GRANT SELECT, UPDATE (scan_state)
     ON finance_helper_poc.source_files TO finance_helper_file_lifecycle_owner;
@@ -137,8 +115,6 @@ GRANT SELECT, INSERT, UPDATE
     ON finance_helper_poc.source_file_legal_holds,
        finance_helper_poc.source_file_deletion_jobs
     TO finance_helper_file_lifecycle_owner;
-GRANT SELECT, INSERT, UPDATE
-    ON finance_helper_poc.source_file_scan_jobs TO finance_helper_file_lifecycle_owner;
 
 -- Only the SECURITY DEFINER lifecycle owner may pass the old quarantine-only
 -- trigger. Normal app and worker roles cannot set a GUC to bypass this guard.
@@ -169,126 +145,6 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION finance_helper_poc.enforce_source_file_quarantine_only() FROM PUBLIC;
-
-CREATE FUNCTION finance_helper_poc.enqueue_source_file_scan_jobs(
-    p_limit INTEGER DEFAULT 500
-)
-RETURNS INTEGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, finance_helper_poc
-AS $
-DECLARE
-    inserted_count INTEGER;
-BEGIN
-    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 5000 THEN
-        RAISE EXCEPTION 'scan enqueue bounds are invalid' USING ERRCODE = '22023';
-    END IF;
-    INSERT INTO finance_helper_poc.source_file_scan_jobs
-        (organization_id, client_id, source_file_id, status)
-    SELECT f.organization_id, f.client_id, f.id, 'queued'
-      FROM finance_helper_poc.source_files f
-     WHERE f.scan_state IN ('quarantined', 'pending_scan')
-       AND f.storage_object_version IS NOT NULL
-       AND NOT EXISTS (
-           SELECT 1 FROM finance_helper_poc.source_file_deletion_jobs d
-            WHERE d.organization_id = f.organization_id
-              AND d.source_file_id = f.id
-              AND d.status IN ('queued', 'processing', 'blocked_legal_hold', 'failed')
-       )
-       AND NOT EXISTS (
-           SELECT 1 FROM finance_helper_poc.source_file_scan_jobs j
-            WHERE j.organization_id = f.organization_id
-              AND j.source_file_id = f.id
-       )
-     ORDER BY f.created_at, f.id
-     LIMIT p_limit
-    ON CONFLICT (organization_id, source_file_id) DO NOTHING;
-    GET DIAGNOSTICS inserted_count = ROW_COUNT;
-    RETURN inserted_count;
-END;
-$;
-ALTER FUNCTION finance_helper_poc.enqueue_source_file_scan_jobs(INTEGER)
-    OWNER TO finance_helper_file_lifecycle_owner;
-REVOKE ALL ON FUNCTION finance_helper_poc.enqueue_source_file_scan_jobs(INTEGER) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance_helper_poc.enqueue_source_file_scan_jobs(INTEGER)
-    TO finance_helper_intake_worker;
-
-CREATE FUNCTION finance_helper_poc.claim_source_file_scan_jobs(
-    p_limit INTEGER DEFAULT 20,
-    p_lease_duration INTERVAL DEFAULT interval '5 minutes'
-)
-RETURNS TABLE (
-    job_id UUID,
-    organization_id UUID,
-    client_id UUID,
-    source_file_id UUID,
-    storage_key TEXT,
-    object_version TEXT,
-    object_sha256 TEXT,
-    byte_size BIGINT,
-    detected_content_type TEXT,
-    lease_token UUID,
-    lease_expires_at TIMESTAMPTZ
-)
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, finance_helper_poc
-AS $
-BEGIN
-    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100
-       OR p_lease_duration IS NULL OR p_lease_duration <= interval '0'
-       OR p_lease_duration > interval '30 minutes' THEN
-        RAISE EXCEPTION 'scan claim bounds are invalid' USING ERRCODE = '22023';
-    END IF;
-    RETURN QUERY
-    WITH candidates AS (
-        SELECT j.id
-          FROM finance_helper_poc.source_file_scan_jobs j
-          JOIN finance_helper_poc.source_files f
-            ON f.organization_id = j.organization_id
-           AND f.client_id = j.client_id
-           AND f.id = j.source_file_id
-         WHERE (
-             (j.status IN ('queued', 'failed') AND j.next_attempt_at <= clock_timestamp())
-             OR (j.status = 'processing' AND j.lease_expires_at < clock_timestamp())
-         )
-           AND f.scan_state IN ('quarantined', 'pending_scan')
-           AND NOT EXISTS (
-               SELECT 1 FROM finance_helper_poc.source_file_deletion_jobs d
-                WHERE d.organization_id = j.organization_id
-                  AND d.source_file_id = j.source_file_id
-                  AND d.status IN ('queued', 'processing', 'blocked_legal_hold', 'failed')
-           )
-         ORDER BY j.next_attempt_at, j.requested_at, j.id
-         LIMIT p_limit
-         FOR UPDATE OF j SKIP LOCKED
-    ), claimed AS (
-        UPDATE finance_helper_poc.source_file_scan_jobs j
-           SET status = 'processing',
-               attempt_count = j.attempt_count + 1,
-               lease_token = gen_random_uuid(),
-               lease_expires_at = clock_timestamp() + p_lease_duration,
-               failure_code = NULL
-          FROM candidates c
-         WHERE j.id = c.id
-        RETURNING j.*
-    )
-    SELECT c.id, c.organization_id, c.client_id, c.source_file_id,
-           f.storage_key, f.storage_object_version, f.content_sha256,
-           f.byte_size, f.detected_content_type, c.lease_token, c.lease_expires_at
-      FROM claimed c
-      JOIN finance_helper_poc.source_files f
-        ON f.organization_id = c.organization_id
-       AND f.client_id = c.client_id
-       AND f.id = c.source_file_id;
-END;
-$;
-ALTER FUNCTION finance_helper_poc.claim_source_file_scan_jobs(INTEGER, INTERVAL)
-    OWNER TO finance_helper_file_lifecycle_owner;
-REVOKE ALL ON FUNCTION finance_helper_poc.claim_source_file_scan_jobs(INTEGER, INTERVAL) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance_helper_poc.claim_source_file_scan_jobs(INTEGER, INTERVAL)
-    TO finance_helper_scanner_worker;
 
 CREATE FUNCTION finance_helper_poc.record_source_file_scan_result(
     p_organization_id UUID,
@@ -623,3 +479,146 @@ BEGIN
                failure_code = NULL
           FROM candidates c
          WHERE j.id = c.id
+        RETURNING j.*
+    )
+    SELECT c.id, c.organization_id, c.client_id, c.source_file_id,
+           f.storage_key, f.storage_object_version, f.content_sha256,
+           c.lease_token, c.lease_expires_at
+      FROM claimed c
+      JOIN finance_helper_poc.source_files f
+        ON f.organization_id = c.organization_id
+       AND f.client_id = c.client_id
+       AND f.id = c.source_file_id;
+END;
+$$;
+ALTER FUNCTION finance_helper_poc.claim_source_file_deletion_jobs(INTEGER, INTERVAL)
+    OWNER TO finance_helper_file_lifecycle_owner;
+REVOKE ALL ON FUNCTION finance_helper_poc.claim_source_file_deletion_jobs(INTEGER, INTERVAL) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION finance_helper_poc.claim_source_file_deletion_jobs(INTEGER, INTERVAL)
+    TO finance_helper_retention_worker;
+
+CREATE FUNCTION finance_helper_poc.complete_source_file_deletion(
+    p_organization_id UUID,
+    p_job_id UUID,
+    p_lease_token UUID,
+    p_deleted_object_version TEXT,
+    p_all_versions_deleted BOOLEAN,
+    p_deleted_version_count INTEGER,
+    p_provider_receipt_sha256 TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, finance_helper_poc
+AS $$
+DECLARE
+    job_row finance_helper_poc.source_file_deletion_jobs%ROWTYPE;
+    file_row finance_helper_poc.source_files%ROWTYPE;
+BEGIN
+    PERFORM set_config('app.current_organization_id', p_organization_id::text, true);
+    SELECT * INTO job_row
+      FROM finance_helper_poc.source_file_deletion_jobs
+     WHERE organization_id = p_organization_id AND id = p_job_id
+     FOR UPDATE;
+    IF NOT FOUND OR job_row.status <> 'processing'
+       OR job_row.lease_token IS DISTINCT FROM p_lease_token
+       OR job_row.lease_expires_at <= clock_timestamp() THEN
+        RETURN false;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM finance_helper_poc.source_file_legal_holds
+         WHERE organization_id = p_organization_id
+           AND source_file_id = job_row.source_file_id
+           AND status = 'active'
+    ) THEN
+        UPDATE finance_helper_poc.source_file_deletion_jobs
+           SET status = 'blocked_legal_hold', lease_token = NULL,
+               lease_expires_at = NULL, failure_code = 'legal_hold_active'
+         WHERE id = p_job_id;
+        RETURN false;
+    END IF;
+    SELECT * INTO file_row
+      FROM finance_helper_poc.source_files
+     WHERE organization_id = p_organization_id
+       AND id = job_row.source_file_id
+     FOR UPDATE;
+    IF NOT FOUND OR p_deleted_object_version IS DISTINCT FROM file_row.storage_object_version
+       OR p_all_versions_deleted IS DISTINCT FROM true
+       OR p_deleted_version_count IS NULL OR p_deleted_version_count < 1
+       OR p_provider_receipt_sha256 IS NULL
+       OR p_provider_receipt_sha256 !~ '^[0-9a-f]{64}$' THEN
+        RAISE EXCEPTION 'provider deletion receipt is incomplete or mismatched'
+            USING ERRCODE = '23514';
+    END IF;
+    UPDATE finance_helper_poc.source_files
+       SET scan_state = 'deleted'
+     WHERE organization_id = p_organization_id
+       AND id = job_row.source_file_id;
+    UPDATE finance_helper_poc.source_file_deletion_jobs
+       SET status = 'completed', lease_token = NULL, lease_expires_at = NULL,
+           provider_receipt_sha256 = p_provider_receipt_sha256,
+           deleted_object_version = p_deleted_object_version,
+           deleted_version_count = p_deleted_version_count,
+           completed_at = clock_timestamp(), failure_code = NULL
+     WHERE id = p_job_id;
+    RETURN true;
+END;
+$$;
+ALTER FUNCTION finance_helper_poc.complete_source_file_deletion(
+    UUID, UUID, UUID, TEXT, BOOLEAN, INTEGER, TEXT
+) OWNER TO finance_helper_file_lifecycle_owner;
+REVOKE ALL ON FUNCTION finance_helper_poc.complete_source_file_deletion(
+    UUID, UUID, UUID, TEXT, BOOLEAN, INTEGER, TEXT
+) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION finance_helper_poc.complete_source_file_deletion(
+    UUID, UUID, UUID, TEXT, BOOLEAN, INTEGER, TEXT
+) TO finance_helper_retention_worker;
+
+CREATE FUNCTION finance_helper_poc.fail_source_file_deletion(
+    p_organization_id UUID,
+    p_job_id UUID,
+    p_lease_token UUID,
+    p_failure_code TEXT,
+    p_retry_after INTERVAL DEFAULT interval '5 minutes'
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, finance_helper_poc
+AS $$
+BEGIN
+    IF p_failure_code IS NULL OR p_failure_code !~ '^[a-z0-9_]{1,64}$'
+       OR p_retry_after IS NULL OR p_retry_after < interval '0'
+       OR p_retry_after > interval '1 day' THEN
+    END IF;
+    PERFORM set_config('app.current_organization_id', p_organization_id::text, true);
+    UPDATE finance_helper_poc.source_file_deletion_jobs
+       SET status = 'failed', lease_token = NULL, lease_expires_at = NULL,
+           failure_code = p_failure_code,
+           next_attempt_at = clock_timestamp() + p_retry_after
+     WHERE organization_id = p_organization_id
+       AND id = p_job_id
+       AND status = 'processing'
+       AND lease_token = p_lease_token
+       AND lease_expires_at > clock_timestamp();
+    RETURN FOUND;
+END;
+$$;
+ALTER FUNCTION finance_helper_poc.fail_source_file_deletion(UUID, UUID, UUID, TEXT, INTERVAL)
+    OWNER TO finance_helper_file_lifecycle_owner;
+REVOKE ALL ON FUNCTION finance_helper_poc.fail_source_file_deletion(UUID, UUID, UUID, TEXT, INTERVAL) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION finance_helper_poc.fail_source_file_deletion(UUID, UUID, UUID, TEXT, INTERVAL)
+    TO finance_helper_retention_worker;
+
+COMMENT ON TABLE finance_helper_poc.source_file_deletion_jobs IS
+    'Provider-neutral deletion outbox. Completed means the trusted worker supplied a receipt for all object versions; this database does not delete storage bytes.';
+COMMENT ON TABLE finance_helper_poc.source_file_legal_holds IS
+    'Synthetic POC legal-hold controls. Only a separately authorized compliance routine may place or release holds.';
+
+-- The lifecycle owner is the only role with table access. Worker roles can
+-- invoke only their assigned routines; the API application receives no grants.
+REVOKE ALL ON finance_helper_poc.source_file_legal_holds,
+    finance_helper_poc.source_file_deletion_jobs FROM PUBLIC, finance_helper_app;
+REVOKE ALL ON finance_helper_poc.source_file_scan_attempts FROM finance_helper_scanner_worker,
+    finance_helper_retention_worker, finance_helper_compliance_officer;
+
