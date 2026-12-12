@@ -438,3 +438,66 @@ def test_oversized_key_id_is_rejected(rsa_keys):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired access token."
+
+
+def test_logout_revokes_only_the_token_fingerprint_and_session_rejects_it(rsa_keys, monkeypatch):
+    import hashlib
+
+    class RecordingRevocationStore:
+        def __init__(self):
+            self.revoked = set()
+            self.recorded = None
+
+        async def is_revoked(self, fingerprint):
+            return fingerprint in self.revoked
+
+        async def revoke(self, fingerprint, *, ttl_seconds):
+            self.recorded = (fingerprint, ttl_seconds)
+            self.revoked.add(fingerprint)
+
+    store = RecordingRevocationStore()
+    monkeypatch.setattr(app.state, "token_revocation_store", store, raising=False)
+    token = make_token(rsa_keys)
+    expected_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert store.recorded is not None
+    fingerprint, ttl_seconds = store.recorded
+    assert fingerprint == expected_fingerprint
+    assert fingerprint != token
+    assert 1 <= ttl_seconds <= 300
+    assert token not in repr(store.recorded)
+
+    after_logout = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert after_logout.status_code == 401
+    assert after_logout.json()["detail"] == "Invalid or expired access token."
+
+
+def test_logout_revocation_store_failure_fails_closed_without_leaking_details(rsa_keys, monkeypatch):
+    class UnavailableRevocationStore:
+        async def is_revoked(self, fingerprint):
+            return False
+
+        async def revoke(self, fingerprint, *, ttl_seconds):
+            raise RuntimeError("private redis endpoint and credentials")
+
+    monkeypatch.setattr(
+        app.state, "token_revocation_store", UnavailableRevocationStore(), raising=False
+    )
+    token = make_token(rsa_keys)
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Token revocation is temporarily unavailable."
+    assert "private redis" not in response.text
