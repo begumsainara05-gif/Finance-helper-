@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from backend.app.auth import identity
+from backend.app.api.routes import auth as auth_routes
 from backend.app.main import app
 
 client = TestClient(app)
@@ -265,3 +266,33 @@ def test_unknown_jwks_key_remains_an_unauthorized_token(rsa_keys, monkeypatch):
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired access token."
     assert "unknown signing key" not in response.text
+
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/auth/organizations",
+        "/api/v1/auth/organizations/00000000-0000-4000-8000-000000000001/members",
+    ],
+)
+def test_organization_directory_is_disabled_outside_development_before_pool_access(
+    rsa_keys, monkeypatch, path
+):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    token = make_token(rsa_keys)
+
+    def unexpected_pool_access(request):
+        raise AssertionError("database pool must not be accessed outside the development POC")
+
+    monkeypatch.setattr(auth_routes, "_pool_or_503", unexpected_pool_access)
+
+    response = client.get(
+        path,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "Organization directory is disabled outside the development POC."
+    )
