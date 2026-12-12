@@ -247,6 +247,14 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/019_immutable_file_scan_evidence_assertions.sql
+      - name: Apply atomic file lifecycle and retention controls
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/020_atomic_file_lifecycle_and_retention.sql
+      - name: Assert atomic scan transitions, retention leases and legal holds
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/020_atomic_file_lifecycle_and_retention_assertions.sql
       - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
