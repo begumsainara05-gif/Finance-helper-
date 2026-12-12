@@ -1,6 +1,6 @@
 # Scanner Worker Contract and Integration Blueprint
 
-- Status: **provider-neutral design only; no scanner or worker is implemented**
+- Status: **leased PostgreSQL scanner outbox and result fencing implemented in the synthetic POC; external scanner/storage worker is not deployed**
 - Scope: future malware/content scanning for quarantined source files.
 - Data policy: synthetic fixtures only until every release gate is approved.
 - Prerequisite: `docs/64-secure-file-ingestion-design.md`.
@@ -169,3 +169,17 @@ A qualified security reviewer must approve IAM, worker isolation, state-transiti
 ## 9. Current decision
 
 **NO-GO for real customer/taxpayer data.** This is a design contract only. The current project has no private object-storage adapter, malware scanner, scanner worker, queue, parser gate, retention worker or production transition authority. Keep the quarantine-only database guard and synthetic fixtures. Do not describe migration 019 as proof of scanning or production readiness.
+
+
+## 8. Current database implementation boundary (migrations 020–021)
+
+The current synthetic POC now provides:
+- An intake-only NOLOGIN role that enqueues eligible quarantined files and atomically moves them to `pending_scan`.
+- A scanner-worker NOLOGIN role that claims a bounded lease and receives the exact opaque storage key, immutable version, expected SHA-256, byte size and detected content type through a SECURITY DEFINER routine.
+- Lease-token-fenced result submission. The database re-locks the job and source-file row, rechecks version/digest and scanner metadata, appends evidence and transitions file/job state atomically.
+- Retry state for scanner errors and rejection of stale leases.
+- No direct source-file or scan-ledger table grants to scanner/intake roles.
+
+This implements the database queue and trust boundary, not the external worker. The actual storage adapter must fetch the exact provider version, stream bounded bytes, calculate SHA-256 independently, pass those bytes to an isolated scanner, validate its documented response, and submit the result with the current lease. No provider or scanner has been selected, provisioned or credentialed. The parser/download path remains disabled even after a synthetic clean transition.
+
+PostgreSQL assertions live in `database/poc/021_leased_scanner_work_queue_assertions.sql`; the CI workflow runs them after migration 021. All tests use synthetic fixtures only.
