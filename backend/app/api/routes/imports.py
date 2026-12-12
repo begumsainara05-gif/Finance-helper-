@@ -1,12 +1,13 @@
 """Tenant-authorized CSV import persistence (synthetic PostgreSQL POC only)."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
 import re
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from psycopg.types.json import Jsonb
@@ -14,6 +15,7 @@ from psycopg.types.json import Jsonb
 from backend.app.api.routes.reconciliation import MAX_FILE_BYTES, _parse_csv, _read_bounded_body
 from backend.app.auth.authorization import AuthorizedTenantContext
 from backend.app.auth.dependencies import require_authorized_tenant
+from backend.app.storage.aws_s3 import S3QuarantineStorage
 
 router = APIRouter(prefix="/imports", tags=["imports-poc"])
 IDEMPOTENCY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,160}$")
@@ -203,6 +205,183 @@ async def persist_csv_import(
     return _import_response(row)
 
 
+async def persist_quarantined_file(
+    content: bytes,
+    *,
+    client_id: UUID,
+    source_type: Literal["gstr2b", "purchase_register"],
+    idempotency_key: str,
+    context: AuthorizedTenantContext,
+    storage: S3QuarantineStorage,
+) -> dict:
+    """Store exact bytes privately and persist quarantined immutable metadata."""
+    _require_development_poc()
+    if not IDEMPOTENCY_PATTERN.fullmatch(idempotency_key):
+        raise HTTPException(status_code=422, detail="Idempotency-Key must be 1-160 safe ASCII characters.")
+    if not content or len(content) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="CSV exceeds the 4 MB limit.")
+
+    file_sha256 = hashlib.sha256(content).hexdigest()
+    request_sha256 = hashlib.sha256(
+        f"{client_id}|{source_type}|{len(content)}|{file_sha256}".encode("utf-8")
+    ).hexdigest()
+
+    # The organization-scoped lock serializes retries before any object write.
+    await context.connection.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s || ':' || %s, 0))",
+        (str(context.organization_id), idempotency_key),
+    )
+    existing_cursor = await context.connection.execute(
+        """
+        SELECT id::text, client_id::text, source_type, request_sha256,
+               scan_state, content_sha256, byte_size, created_at
+          FROM finance_helper_poc.source_files
+         WHERE organization_id = %s AND idempotency_key = %s
+         FOR UPDATE
+        """,
+        (context.organization_id, idempotency_key),
+    )
+    existing = await existing_cursor.fetchone()
+    if existing is not None:
+        if (
+            existing[1] != str(client_id)
+            or existing[2] != source_type
+            or existing[3] != request_sha256
+        ):
+            raise HTTPException(status_code=409, detail="Idempotency-Key was already used for different file content or target.")
+        return {
+            "id": existing[0],
+            "client_id": existing[1],
+            "source_type": existing[2],
+            "scan_state": existing[4],
+            "sha256": existing[5],
+            "byte_size": existing[6],
+            "created_at": existing[7],
+            "idempotent_replay": True,
+            "scan_dispatch_pending": existing[4] == "quarantined",
+        }
+
+    client_cursor = await context.connection.execute(
+        "SELECT finance_helper_poc.lock_active_client(%s)",
+        (str(client_id),),
+    )
+    client = await client_cursor.fetchone()
+    if client is None or client[0] is None:
+        raise HTTPException(status_code=404, detail="Client was not found in this organization.")
+    if client[0] != "active":
+        raise HTTPException(status_code=409, detail="Archived clients cannot receive new files.")
+
+    source_file_id = uuid4()
+    try:
+        stored = await asyncio.to_thread(
+            storage.put_quarantined_object,
+            source_file_id=source_file_id,
+            content=content,
+            expected_sha256=file_sha256,
+        )
+    except Exception:
+        # Provider diagnostics may contain bucket names, request IDs or other
+        # infrastructure details; return only a generic failure.
+        raise HTTPException(
+            status_code=503,
+            detail="Private file storage is temporarily unavailable.",
+        ) from None
+
+    try:
+        cursor = await context.connection.execute(
+            """
+            INSERT INTO finance_helper_poc.source_files (
+                id, organization_id, client_id, storage_key, content_sha256,
+                byte_size, detected_content_type, scan_state,
+                storage_object_version, source_type, idempotency_key, request_sha256
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, 'application/octet-stream',
+                'quarantined', %s, %s, %s, %s
+            )
+            RETURNING id::text, created_at
+            """,
+            (
+                str(source_file_id),
+                str(context.organization_id),
+                str(client_id),
+                stored.object_key,
+                stored.sha256,
+                stored.byte_size,
+                stored.version_id,
+                source_type,
+                idempotency_key,
+                request_sha256,
+            ),
+        )
+        row = await cursor.fetchone()
+    except Exception:
+        # Best-effort compensation for an object whose metadata transaction
+        # could not be committed. The periodic orphan reconciler remains a
+        # separate required production control.
+        try:
+            await asyncio.to_thread(
+                storage.delete_exact_version,
+                object_key=stored.object_key,
+                version_id=stored.version_id,
+            )
+        except Exception:
+            pass
+        raise HTTPException(
+            status_code=503,
+            detail="File metadata could not be saved; the upload was not accepted.",
+        ) from None
+
+    return {
+        "id": row[0],
+        "client_id": str(client_id),
+        "source_type": source_type,
+        "scan_state": "quarantined",
+        "sha256": stored.sha256,
+        "byte_size": stored.byte_size,
+        "created_at": row[1],
+        "idempotent_replay": False,
+        "scan_dispatch_pending": True,
+    }
+
+
+@router.post(
+    "/quarantine",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Upload a CSV into private quarantine without parsing it",
+)
+async def create_quarantined_file(
+    request: Request,
+    client_id: UUID = Query(...),
+    source_type: Literal["gstr2b", "purchase_register"] = Query(...),
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    context: AuthorizedTenantContext = Depends(require_authorized_tenant("imports.create")),
+) -> dict:
+    _require_development_poc()
+    storage = getattr(request.app.state, "quarantine_storage", None)
+    if not isinstance(storage, S3QuarantineStorage):
+        raise HTTPException(
+            status_code=503,
+            detail="Private quarantine storage is not configured for this development environment.",
+        )
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type != "text/csv":
+        raise HTTPException(status_code=415, detail="Send the file as text/csv.")
+    declared_length = request.headers.get("content-length")
+    if declared_length and declared_length.isdigit() and int(declared_length) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="CSV exceeds the 4 MB limit.")
+    content = await _read_bounded_body(request, MAX_FILE_BYTES, "CSV exceeds the 4 MB limit.")
+    if not content:
+        raise HTTPException(status_code=422, detail="CSV file is empty.")
+    return await persist_quarantined_file(
+        content,
+        client_id=client_id,
+        source_type=source_type,
+        idempotency_key=idempotency_key,
+        context=context,
+        storage=storage,
+    )
+
+
 @router.post("", status_code=status.HTTP_201_CREATED, summary="Validate and persist a CSV import")
 async def create_import(
     request: Request,
@@ -212,6 +391,11 @@ async def create_import(
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("imports.create")),
 ) -> dict:
     _require_development_poc()
+    if getattr(request.app.state, "quarantine_storage", None) is not None:
+        raise HTTPException(
+            status_code=503,
+            detail="Direct in-process parsing is disabled while private quarantine is configured.",
+        )
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type != "text/csv":
         raise HTTPException(status_code=415, detail="Send the file as text/csv.")
