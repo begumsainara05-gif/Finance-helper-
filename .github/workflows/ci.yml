@@ -39,9 +39,9 @@ jobs:
             git --no-banner --redact=100 --report-format=json --report-path=/report.json --log-opts=--all /repo
           scan_status=$?
           if [ -s "$report_path" ]; then
-            node -e '
+            REPORT_PATH="$report_path" node -e '
               const fs = require("node:fs");
-              const report = JSON.parse(fs.readFileSync("/tmp/gitleaks-report.json", "utf8"));
+              const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, "utf8"));
               console.log("Secret scan finding metadata (secret values are never printed):");
               for (const finding of report) {
                 console.log(JSON.stringify({
