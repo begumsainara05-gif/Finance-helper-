@@ -98,6 +98,7 @@ BEGIN
            AND f.idempotency_key IS NOT NULL
            AND f.request_sha256 IS NOT NULL
            AND f.uploaded_by_user_id IS NOT NULL
+           AND (f.retention_expires_at IS NULL OR f.retention_expires_at > clock_timestamp())
            AND NOT EXISTS (
                SELECT 1 FROM finance_helper_poc.import_jobs i
                 WHERE i.organization_id = f.organization_id
@@ -185,6 +186,7 @@ BEGIN
          )
            AND j.attempt_count < 5
            AND f.scan_state = 'clean'
+           AND (f.retention_expires_at IS NULL OR f.retention_expires_at > clock_timestamp())
            AND NOT EXISTS (
                SELECT 1 FROM finance_helper_poc.source_file_deletion_jobs d
                 WHERE d.organization_id = j.organization_id
@@ -314,9 +316,6 @@ BEGIN
             RAISE EXCEPTION 'normalized row structure is invalid' USING ERRCODE = '22023';
         END IF;
         row_number := (row_item->>'source_row')::INTEGER;
-        IF row_number > 5000 THEN
-            RAISE EXCEPTION 'normalized source row exceeds bounds' USING ERRCODE = '22023';
-        END IF;
     END LOOP;
 
     SELECT COALESCE(jsonb_agg(value ORDER BY ordinality), '[]'::jsonb)
