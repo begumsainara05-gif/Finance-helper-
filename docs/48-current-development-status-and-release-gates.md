@@ -1,7 +1,7 @@
 # Current Development Status and Production Release Gates
 
-- Review date: 2026-12-11
-- Reviewed development line: stacked implementation through concurrent import idempotency and upload-boundary regression tests (draft PR #52)
+- Review date: 2026-12-12
+- Reviewed development line: stacked implementation through import upload guards and serialized reconciliation-run idempotency (draft PR #53)
 - Status: **development-only proof of concept; not production-ready**
 - Data policy: **synthetic fixtures only**
 
@@ -31,7 +31,7 @@ The feature stack is intentionally kept on a development branch with draft pull 
 
 ## 2. Validation evidence
 
-The recent stacked PR descriptions report successful CI runs covering:
+The latest GitHub Actions results for the current development line report successful CI runs covering:
 
 - Backend API and domain tests.
 - Full-history secret scanning.
@@ -40,9 +40,9 @@ The recent stacked PR descriptions report successful CI runs covering:
 - Production-mode frontend build.
 - Chromium browser smoke tests.
 
-The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) passed all four CI jobs. PR #48 (exception assignment revocation and paginated assignment history) passed all four CI jobs in workflow run 48784350650. PR #49 (selected-case async response isolation) passed all four CI jobs in workflow run 48784720604; its latest workflow-configuration update also passed all four jobs in run 48785220135. PR #50 (paginated assignment-history UI) passed all four CI jobs in workflow runs 48785462077 and 48785653352, including backend API tests, PostgreSQL 16 integration, frontend interaction tests/build/browser smoke and full-history secret scanning. PR #51 adds transaction-scoped concurrency protection for organization-scoped CSV import idempotency and integration coverage for concurrent first submissions and cross-tenant import visibility. PR #52 adds HTTP upload-boundary tests for content type, byte limits, empty bodies and idempotency-key syntax; its CI is pending. This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval.
+The recent stacked PRs #35–#46 report successful CI validation. PR #46 (route authorization inventory, workflow run #772) passed all four jobs. PR #47 (role permission matrix) passed all four CI jobs. PR #48 (exception assignment revocation and paginated assignment history) passed all four CI jobs in workflow run 48784350650. PR #49 (selected-case async response isolation) passed all four CI jobs in workflow run 48784720604; its latest workflow-configuration update also passed all four jobs in run 48785220135. PR #50 (paginated assignment-history UI) passed all four CI jobs in workflow runs 48785462077 and 48785653352. PR #51 (organization-scoped CSV import idempotency concurrency) passed workflow run 48787157562. PR #52 (HTTP upload-boundary regression tests) passed workflow run 48788041631. PR #53 (organization-scoped reconciliation-run idempotency concurrency) passed all four jobs in workflow run 48788308756: backend tests, PostgreSQL tenant/identity/async-pool integration, frontend TypeScript/build, and full-history secret scanning.
 
-Re-run the complete checks against the exact release candidate after any material code, dependency, branch or deployment change.
+This evidence validates only the tested code paths and synthetic fixtures. It is not a penetration test, independent code review, legal opinion, tax-rule certification, provider recovery test or production-readiness approval. Re-run the complete checks against the exact release candidate after any material code, dependency, branch or deployment change.
 
 ## 3. Hard production blockers
 
@@ -96,7 +96,7 @@ A development setting that enables persistence is not a production deployment sw
 
 ## 5. Recommended engineering sequence
 
-1. Extend negative API integration tests for every role, tenant boundary, object lookup, pagination, count and export path; verify membership revocation on every protected endpoint. Import upload-boundary tests now cover request shape and bounded body reading, but this is not exhaustive route or proxy coverage.
+1. Extend negative API integration tests for every role, tenant boundary, object lookup, pagination, count and export path; verify membership revocation on every protected endpoint. Import and reconciliation idempotency now have serialized first-request paths, but cross-tenant and negative route coverage remains incomplete.
 2. Complete provider-side session logout/revocation and account lifecycle flows; current browser cleanup is local only.
 3. Harden import processing with content-signature validation, quarantine and malware scanning before any real file retention.
 4. Complete provider comparison using current region, connection, storage, backup/restore, quota and total-cost evidence; do not provision paid infrastructure without an explicit decision.

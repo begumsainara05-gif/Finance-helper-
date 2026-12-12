@@ -116,14 +116,24 @@ async def create_persistent_reconciliation_run(
         raise HTTPException(status_code=422, detail="Idempotency-Key must be 1-160 safe ASCII characters.")
     fingerprint = _request_fingerprint(payload)
 
+    # A missing-row SELECT FOR UPDATE cannot serialize two first requests.
+    # Lock by organization/key before lookup, matching the import lifecycle.
+    await context.connection.execute(
+        """
+        SELECT pg_advisory_xact_lock(
+            hashtextextended(%s || ':' || %s, 0)
+        )
+        """,
+        (str(context.organization_id), idempotency_key),
+    )
     existing_cursor = await context.connection.execute(
         """
         SELECT id::text, request_sha256
         FROM finance_helper_poc.reconciliation_runs
-        WHERE idempotency_key = %s
+        WHERE organization_id = %s AND idempotency_key = %s
         FOR UPDATE
         """,
-        (idempotency_key,),
+        (context.organization_id, idempotency_key),
     )
     existing = await existing_cursor.fetchone()
     if existing is not None:

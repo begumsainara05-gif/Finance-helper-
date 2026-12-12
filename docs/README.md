@@ -65,6 +65,8 @@ This folder is the product and engineering source of truth for Finance Helper.
 
 | [59 Persistent Import Upload Boundary Tests](59-persistent-import-upload-boundary-tests.md) | HTTP content-type, byte-limit, empty-body and idempotency-key boundary regression tests |
 
+| [60 Reconciliation Run Idempotency Concurrency](60-reconciliation-run-idempotency-concurrency.md) | Organization-scoped advisory locking and concurrent first-request regression tests for persistent reconciliation runs |
+
 ## Experimental engineering artifacts
 
 The `database/poc/` folder contains disposable, synthetic-data-only PostgreSQL experiments. They are not production migrations or proof of production readiness. Read each experiment's README before using it.

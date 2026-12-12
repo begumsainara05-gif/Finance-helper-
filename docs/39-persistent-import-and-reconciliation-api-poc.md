@@ -23,6 +23,7 @@ The upload endpoint accepts only the documented Finance Helper CSV template as U
 The run endpoint accepts one completed GSTR-2B import and one completed purchase-register import belonging to the same active client and authorized organization. It reloads normalized records from PostgreSQL, applies the existing deterministic `conservative-key-match-v0.1` rules, and persists the run, match results, exception cases and audit event in the same transaction.
 
 - Requires `reconciliation.run`; run and match reads require `reconciliation.read`.
+- `Idempotency-Key` is serialized with a transaction-scoped advisory lock keyed by organization and key before lookup. The lookup is explicitly organization-scoped, so concurrent first submissions converge on one run and key reuse is isolated between organizations.
 - The idempotency fingerprint includes client, both import IDs and the rules version.
 - Each result stores source-record IDs, source-row numbers, match key, compared-field differences and explanation.
 - Non-exact classifications create one open exception case per deterministic result key.
