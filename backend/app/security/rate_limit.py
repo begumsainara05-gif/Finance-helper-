@@ -71,7 +71,8 @@ class InMemorySlidingWindowRateLimiter:
         self._events: dict[str, deque[float]] = defaultdict(deque)
         self._lock = asyncio.Lock()
 
-    async def check(self, key: str, *, limit: int, window_seconds: int) -> RateLimitResult:
+    async def check(self, scope: str, *, client_host: str, limit: int, window_seconds: int) -> RateLimitResult:
+        key = f"{scope}:{client_host}"
         now = time.monotonic()
         cutoff = now - window_seconds
         async with self._lock:
