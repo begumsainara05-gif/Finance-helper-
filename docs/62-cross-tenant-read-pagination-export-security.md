@@ -5,6 +5,7 @@
 - Data policy: synthetic PostgreSQL fixtures and fabricated identities only
 - Status: automated regression coverage added; full CI must pass on the exact branch head
 - Review dependency: this draft change is stacked on the reconciliation idempotency work in draft PR #53; keep both unmerged until their complete review and release gates are satisfied
+- CI trigger: the stacked base uses the repository's supported `test/**` pull-request target pattern
 
 ## API coverage added in this change
 
