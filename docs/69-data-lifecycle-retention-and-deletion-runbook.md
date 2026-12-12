@@ -1,6 +1,6 @@
 # Data Lifecycle, Retention and Deletion Runbook
 
-Status: engineering specification for review; **not implemented end-to-end and not legal advice**.
+Status: **database deletion-outbox and legal-hold controls implemented in the synthetic POC; provider deletion and full data erasure remain unimplemented; not legal advice**.
 Data mode: synthetic fixtures only until the release owner, privacy reviewer and qualified counsel approve the deployed design.
 
 ## 1. Non-negotiable rules
@@ -75,3 +75,19 @@ A blank schedule is a release blocker. "Keep indefinitely" is not an acceptable 
 | Release owner | Confirms all required sign-offs and unresolved exceptions |
 
 Until all applicable fields and sign-offs are complete, keep synthetic-only mode and do not onboard customers.
+
+
+## 7. Implemented synthetic database controls (migration 020)
+
+The POC now includes a source-file retention outbox with:
+- Expiry-based enqueueing and one job per source file.
+- Separate retention-worker execution rights and bounded `SKIP LOCKED` leases.
+- Lease-token fencing, retry timestamps and bounded failure codes.
+- Legal-hold records controlled through a separate compliance-only role.
+- Hold-aware queueing and completion checks.
+- Completion only after the worker supplies the exact immutable object version, confirmation that all object versions were removed, a positive version count and a SHA-256 digest of the provider receipt.
+- A source-file `deleted` tombstone after provider-confirmed object deletion.
+
+This does **not** delete original object bytes by itself. It is an outbox/state machine awaiting an approved storage adapter. It also does not erase normalized rows, reconciliation results, audit records, exports, logs, caches or backups. Those data classes need a separately approved retention schedule and complete deletion implementation.
+
+The database tests prove the state machine using synthetic fixtures only. They do not prove a real provider's deletion semantics or legal-hold validity. See [Atomic File Lifecycle and Retention](76-atomic-file-lifecycle-and-retention.md).
