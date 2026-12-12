@@ -59,6 +59,19 @@ export function validateOidcUrl(value: string, allowLocalHttp: boolean): URL {
   return parsed;
 }
 
+export function validateRedirectUri(value: string, currentOrigin: string, allowLocalHttp: boolean): string {
+  const parsed = validateOidcUrl(value, allowLocalHttp);
+  let expectedOrigin: string;
+  try {
+    expectedOrigin = new URL(currentOrigin).origin;
+  } catch {
+    throw new Error("The application origin is invalid.");
+  }
+  if (parsed.origin !== expectedOrigin || parsed.search || parsed.hash) {
+    throw new Error("The sign-in redirect URI must be a same-origin URL without query or fragment.");
+  }
+  return parsed.toString();
+}
 export function extractBearerAccessToken(tokenPayload: unknown): string {
   if (!tokenPayload || typeof tokenPayload !== "object" || Array.isArray(tokenPayload)) {
     throw new Error("The identity provider returned an invalid token response.");
@@ -80,7 +93,7 @@ async function discover(): Promise<{ authorization_endpoint: string; token_endpo
   if (!ISSUER || !CLIENT_ID) throw new Error("OIDC sign-in is not configured for this environment.");
   const issuerUrl = validateOidcUrl(ISSUER, import.meta.env.DEV);
   if (issuerUrl.search) throw new Error("The configured identity issuer URL must not contain a query string.");
-  const response = await fetch(`${ISSUER.endsWith("/") ? ISSUER.slice(0, -1) : ISSUER}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } });
+  const response = await fetch(`${ISSUER.endsWith("/") ? ISSUER.slice(0, -1) : ISSUER}/.well-known/openid-configuration`, { headers: { Accept: "application/json" }, redirect: "error" });
   if (!response.ok) throw new Error("The identity provider discovery request failed.");
   const metadata = await response.json();
   if (metadata.issuer !== ISSUER || typeof metadata.authorization_endpoint !== "string" || typeof metadata.token_endpoint !== "string") {
@@ -144,7 +157,14 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem(STATE_KEY);
     sessionStorage.removeItem(VERIFIER_KEY);
     window.history.replaceState({}, document.title, window.location.pathname);
-    if (!state || !expectedState || state !== expectedState || !verifier) {
+    const callbackIssuer = params.get("iss");
+    if (
+      !code || code.length > 4096
+      || !state || state.length > 128
+      || !expectedState || state !== expectedState
+      || !/^[A-Za-z0-9_-]{64}$/.test(verifier)
+      || (callbackIssuer && callbackIssuer !== ISSUER)
+    ) {
       setError("Sign-in could not be verified. Please start again.");
       return;
     }
@@ -161,9 +181,10 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
             grant_type: "authorization_code",
             client_id: CLIENT_ID,
             code,
-            redirect_uri: REDIRECT_URI,
+            redirect_uri: validateRedirectUri(REDIRECT_URI, window.location.origin, import.meta.env.DEV),
             code_verifier: verifier
-          })
+          }),
+          redirect: "error"
         });
         const tokenPayload = await readJson(response);
         const accessToken = extractBearerAccessToken(tokenPayload);
@@ -192,6 +213,7 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       const metadata = await discover();
+      const redirectUri = validateRedirectUri(REDIRECT_URI, window.location.origin, import.meta.env.DEV);
       const verifier = randomValue(48);
       const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
       const state = randomValue(32);
@@ -201,7 +223,7 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
       const authorizationParams = new URLSearchParams({
         response_type: "code",
         client_id: CLIENT_ID,
-        redirect_uri: REDIRECT_URI,
+        redirect_uri: redirectUri,
         scope: "openid",
         state,
         code_challenge: challenge,
