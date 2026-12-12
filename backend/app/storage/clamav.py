@@ -57,6 +57,8 @@ class ClamAVSettings:
             raise ValueError("Remote scanner endpoints require TLS CA validation and mutual TLS client credentials.")
         if bool(cert) != bool(key):
             raise ValueError("Scanner mutual TLS certificate and key must be configured together.")
+        if (cert or key) and not ca:
+            raise ValueError("Scanner client credentials require a trusted TLS CA file.")
         return cls(host=host, port=port, timeout_seconds=timeout,
                    tls_ca_file=ca, tls_cert_file=cert, tls_key_file=key)
 
