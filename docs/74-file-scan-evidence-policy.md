@@ -1,6 +1,6 @@
 # File Scan Evidence Policy — Implemented Core Guard
 
-- Status: **provider-neutral evidence validator implemented; storage/scanner integration not implemented**
+- Status: **Python evidence validator and database atomic scan-result transition implemented in the synthetic POC; provider storage/scanner adapter not implemented**
 - Data policy: synthetic fixtures only.
 - Code: `backend/app/security/file_scan_policy.py`; tests: `tests/test_file_scan_policy.py`.
 
@@ -10,9 +10,11 @@ The validator accepts evidence only when the source-file UUID, immutable object 
 
 Digest comparisons use constant-time comparison. Error messages are fixed policy messages and do not include file contents, customer values, scanner response bodies or provider credentials.
 
-## Critical limitation
+## Integrated database boundary
 
-This is a pure validation function. It does not establish that a scanner is trustworthy, fetch an object, verify a provider's version semantics, authenticate a worker, persist immutable evidence, authorize a tenant, or perform a database state transition. A caller must not use a successful return as permission to process a file by itself. The current database POC still forces all source files to remain quarantined and current import persistence remains disabled outside development. No clean-state promotion path is enabled.
+Migration `database/poc/020_atomic_file_lifecycle_and_retention.sql` adds a dedicated non-login lifecycle owner and scanner-worker role. The worker can call one narrowly scoped SECURITY DEFINER routine but cannot directly read or update source-file rows or scan evidence. That routine locks the tenant-owned file, rechecks exact immutable version and digest, validates fresh scanner metadata and timestamps, appends evidence, and transitions the file atomically. The quarantine trigger still requires all new file records to start quarantined. The API role cannot call the privileged routine.
+
+The Python validator remains an independent pure policy check. Neither the validator nor the SQL routine proves the external scanner actually inspected the provider object; that requires a trusted provider adapter, isolated scanner and workload identity. No parser/download path is enabled by a clean state alone.
 
 ## Required next integration gates
 
@@ -26,3 +28,6 @@ This is a pure validation function. It does not establish that a scanner is trus
 8. Complete independent security review before any real files are accepted.
 
 Until all gates pass, no file is clean, processable or downloadable. Do not create a local fake scanner that returns clean in staging or production.
+
+
+See [Atomic File Lifecycle and Retention](76-atomic-file-lifecycle-and-retention.md) for the database contract and synthetic integration tests. The storage/scanner adapter and clean-object parser boundary remain disabled.
