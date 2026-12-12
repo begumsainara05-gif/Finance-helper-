@@ -255,6 +255,14 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/020_atomic_file_lifecycle_and_retention_assertions.sql
+      - name: Apply leased scanner work queue
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/021_leased_scanner_work_queue.sql
+      - name: Assert scanner queue claims and lease-fenced results
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/021_leased_scanner_work_queue_assertions.sql
       - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
