@@ -546,7 +546,7 @@ BEGIN
        OR p_all_versions_deleted IS DISTINCT FROM true
        OR p_deleted_version_count IS NULL OR p_deleted_version_count < 1
        OR p_provider_receipt_sha256 IS NULL
-       OR p_provider_receipt_sha256 !~ '^[0-9a-f]{64} THEN
+       OR p_provider_receipt_sha256 !~ '^[0-9a-f]{64}$' THEN
         RAISE EXCEPTION 'provider deletion receipt is incomplete or mismatched'
             USING ERRCODE = '23514';
     END IF;
