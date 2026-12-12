@@ -67,8 +67,8 @@ DECLARE
 BEGIN
     SELECT finance_helper_poc.enqueue_clean_source_file_import_jobs(100)
       INTO enqueued;
-    IF enqueued <> 2 THEN
-        RAISE EXCEPTION 'parser queue should enqueue exactly two clean files, got %', enqueued;
+    IF enqueued <> 3 THEN
+        RAISE EXCEPTION 'parser queue should enqueue exactly three clean files, got %', enqueued;
     END IF;
 
     SELECT * INTO claimed
@@ -159,7 +159,7 @@ BEGIN
         RAISE EXCEPTION 'all-invalid clean file did not persist its failed import history';
     END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 DO $$
