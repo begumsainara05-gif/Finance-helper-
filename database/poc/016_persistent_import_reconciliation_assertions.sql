@@ -35,6 +35,28 @@ BEGIN
 END;
 $$;
 
+INSERT INTO finance_helper_poc.organizations (id, name)
+VALUES ('11000000-0000-4000-8000-000000000002', 'Synthetic Foreign Lock Org')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO finance_helper_poc.clients (id, organization_id, display_name)
+VALUES (
+    '13000000-0000-4000-8000-000000000002',
+    '11000000-0000-4000-8000-000000000002',
+    'Synthetic Foreign Lock Client'
+)
+ON CONFLICT (id) DO NOTHING;
+
+DO $
+DECLARE function_is_security_definer BOOLEAN;
+BEGIN
+    SELECT prosecdef INTO function_is_security_definer
+    FROM pg_proc
+    WHERE oid = 'finance_helper_poc.lock_active_client(uuid)'::regprocedure;
+    IF function_is_security_definer THEN
+        RAISE EXCEPTION 'lock_active_client must execute under caller RLS policies';
+    END IF;
+END $;
+
 -- The ordinary app role can insert only tenant-owned exception cases when it
 -- has either the review permission or the reconciliation-run permission.
 BEGIN;
@@ -52,6 +74,11 @@ BEGIN
     IF finance_helper_poc.lock_active_client('13000000-0000-4000-8000-000000000001') <> 'active' THEN
         RAISE EXCEPTION 'preparer must be able to verify and lock an active client without UPDATE permission';
     END IF;
+    PERFORM set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000002', true);
+    IF finance_helper_poc.lock_active_client('13000000-0000-4000-8000-000000000002') IS NOT NULL THEN
+        RAISE EXCEPTION 'lock helper exposed a client outside the caller active membership scope';
+    END IF;
+    PERFORM set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
     INSERT INTO finance_helper_poc.exception_cases
         (organization_id, client_id, reconciliation_run_id, case_key, status)
     VALUES
