@@ -296,3 +296,72 @@ def test_organization_directory_is_disabled_outside_development_before_pool_acce
     assert response.json()["detail"] == (
         "Organization directory is disabled outside the development POC."
     )
+
+
+
+def test_oversized_bearer_token_is_rejected_before_provider_access(monkeypatch):
+    monkeypatch.delenv("FINANCE_HELPER_AUTH_JWKS_URL", raising=False)
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {'a' * (identity.MAX_ACCESS_TOKEN_LENGTH + 1)}"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
+
+
+@pytest.mark.parametrize(
+    "jwks_url,issuer",
+    [
+        pytest.param(
+            "https://identity.example:99999/jwks",
+            "https://identity.example/",
+            id="out-of-range-jwks-port",
+        ),
+        pytest.param(
+            "https://identity.example/jwks",
+            "https://identity.example/?tenant=attacker",
+            id="issuer-query-string",
+        ),
+        pytest.param(
+            "https://user:password@identity.example/jwks",
+            "https://identity.example/",
+            id="jwks-userinfo",
+        ),
+    ],
+)
+def test_malformed_provider_urls_fail_closed_without_server_error(
+    monkeypatch, jwks_url, issuer
+):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_JWKS_URL", jwks_url)
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_ISSUER", issuer)
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_AUDIENCE", "finance-helper-api")
+
+    with pytest.raises(Exception) as raised:
+        identity.verify_access_token("not-a-jwt")
+
+    assert getattr(raised.value, "status_code", None) == 503
+
+
+def test_oversized_key_id_is_rejected(rsa_keys):
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": "provider-subject-123",
+            "iss": "https://identity.example/",
+            "aud": "finance-helper-api",
+            "iat": now,
+            "exp": now + timedelta(minutes=5),
+        },
+        rsa_keys,
+        algorithm="RS256",
+        headers={"kid": "k" * (identity.MAX_KEY_ID_LENGTH + 1)},
+    )
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
