@@ -71,6 +71,7 @@ def _auth_configuration() -> tuple[str, str, str]:
     if (
         parsed.scheme not in {"https", "http"}
         or not jwks_hostname or parsed.username or parsed.password or parsed.fragment
+        or issuer_url.scheme not in {"https", "http"}
         or not issuer_hostname or issuer_url.username or issuer_url.password
         or issuer_url.query or issuer_url.fragment
         or (issuer_url.scheme != "https" and not issuer_is_local_development)
