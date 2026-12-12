@@ -125,3 +125,53 @@ def test_persistent_import_rejects_invalid_idempotency_key_before_database_acces
 
     assert rejected.value.status_code == 422
     assert "Idempotency-Key" in rejected.value.detail
+
+@pytest.mark.parametrize("environment", [None, "production", "staging", ""])
+def test_create_import_is_disabled_outside_development_before_reading_body(monkeypatch, environment) -> None:
+    if environment is None:
+        monkeypatch.delenv("FINANCE_HELPER_ENV", raising=False)
+    else:
+        monkeypatch.setenv("FINANCE_HELPER_ENV", environment)
+    request = FakeRequest({"content-type": "text/csv"}, [b"must-not-be-read"])
+
+    with pytest.raises(HTTPException) as rejected:
+        call_create(request)
+
+    assert rejected.value.status_code == 503
+    assert rejected.value.detail == "Import persistence is disabled outside the development POC."
+    assert request.read_count == 0
+
+
+@pytest.mark.parametrize("environment", [None, "production", "staging", ""])
+@pytest.mark.parametrize("operation", ["persist", "list", "get"])
+def test_import_persistence_operations_are_disabled_outside_development(
+    monkeypatch, environment: str | None, operation: str
+) -> None:
+    if environment is None:
+        monkeypatch.delenv("FINANCE_HELPER_ENV", raising=False)
+    else:
+        monkeypatch.setenv("FINANCE_HELPER_ENV", environment)
+
+    with pytest.raises(HTTPException) as rejected:
+        if operation == "persist":
+            asyncio.run(
+                imports.persist_csv_import(
+                    b"synthetic bytes",
+                    client_id=CLIENT_ID,
+                    source_type="gstr2b",
+                    idempotency_key="production-mode-guard",
+                    context=None,
+                )
+            )
+        elif operation == "list":
+            asyncio.run(imports.list_imports(context=None))
+        else:
+            asyncio.run(
+                imports.get_import(
+                    UUID("a4000000-0000-4000-8000-000000000001"),
+                    context=None,
+                )
+            )
+
+    assert rejected.value.status_code == 503
+    assert rejected.value.detail == "Import persistence is disabled outside the development POC."
