@@ -17,7 +17,7 @@
 | Reconciliation | List a foreign run, request a later page, and read its known UUID | Foreign run absent; detail returns 404 |
 | Exception cases | Read comments/assignment history and attempt comment, assignment and status writes by foreign case UUID | Foreign case hidden with 404; no foreign side effects |
 
-The integration tests also retain existing checks for tenant membership selection, role permissions, source-row isolation, idempotency and RLS-backed transaction context. A new regression also proves that revoking an active membership blocks the next client API authorization transaction; the route inventory verifies that each protected business operation has exactly one fixed permission dependency.
+The integration tests also retain existing checks for tenant membership selection, role permissions, source-row isolation, idempotency and RLS-backed transaction context. A new regression proves that revoking an active membership blocks the next client API authorization transaction. Route-inventory tests verify that every protected business operation uses the same fail-closed tenant dependency implementation and has exactly one fixed server-side permission; this makes the membership gate common to all inventoried routes.
 
 ## CSV export boundary
 
@@ -28,7 +28,7 @@ No new export endpoint or cross-tenant export capability is introduced by this c
 ## Remaining gaps
 
 - Independent negative route tests for every API operation and every role/permission combination.
-- Membership revocation behavior tested against each protected route, not only the shared authorization dependency.
+- Endpoint-specific membership-revocation response tests for each protected route remain useful additional coverage; current runtime revocation test exercises the shared dependency through the client API.
 - Negative tests for all filters, counts, pagination boundaries, exports and background tasks.
 - Independent security review of PostgreSQL roles, grants, RLS policies, migrations and privileged database access.
 - Browser-level export cancellation and tenant-switch coverage for all supported export sizes.
