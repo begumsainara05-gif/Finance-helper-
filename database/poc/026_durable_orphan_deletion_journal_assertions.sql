@@ -230,7 +230,7 @@ RESET ROLE;
 
 -- Five failed claims must move a candidate to terminal dead_letter.
 SET LOCAL ROLE finance_helper_orphan_reconciler_worker;
-DO $
+DO $$
 DECLARE
     state_value TEXT;
     claim_row RECORD;
@@ -246,7 +246,7 @@ BEGIN
         RAISE EXCEPTION 'dead-letter candidate was not journaled';
     END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 UPDATE finance_helper_poc.quarantine_orphan_deletion_journal
@@ -256,7 +256,7 @@ UPDATE finance_helper_poc.quarantine_orphan_deletion_journal
    AND object_version = 'synthetic-dead-letter-version';
 
 SET LOCAL ROLE finance_helper_orphan_reconciler_worker;
-DO $
+DO $$
 DECLARE
     claim_row RECORD;
     attempt INTEGER;
@@ -277,10 +277,10 @@ BEGIN
         END IF;
     END LOOP;
 END;
-$;
+$$;
 RESET ROLE;
 
-DO $
+DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1
@@ -293,6 +293,6 @@ BEGIN
         RAISE EXCEPTION 'orphan deletion did not dead-letter after five failed claims';
     END IF;
 END;
-$;
+$$;
 
 ROLLBACK;
