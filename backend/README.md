@@ -45,3 +45,6 @@ Optional adapter code now exists in `backend/app/storage/aws_s3.py` and `backend
 - `backend/app/workers/file_scan_worker.py`: one-job orchestration joining the PostgreSQL lease, exact-version object read, scan and lease-fenced result persistence; `python -m backend.app.workers.run_file_scanner` is the dedicated process entrypoint. See `docs/77-private-scanner-worker-deployment-runbook.md` for the deployment contract.
 
 These are code integrations covered by synthetic tests, not provisioned infrastructure. The import route is still the development-only direct parser and is not connected to object storage. Never use real customer/taxpayer files.
+
+
+The development-only API also exposes `POST /api/v1/imports/quarantine` when the private S3 adapter is explicitly configured. It writes immutable quarantined object metadata and an audit event without parsing. The legacy in-process parser endpoint is disabled while quarantine storage is active. A separate dispatcher runs with `python -m backend.app.workers.run_file_intake_dispatcher`; it has only the intake database role and no storage/scanner credentials. See `docs/77-private-scanner-worker-deployment-runbook.md`.
