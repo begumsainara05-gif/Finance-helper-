@@ -195,3 +195,73 @@ def test_token_without_key_id_is_rejected(rsa_keys):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired access token."
+
+@pytest.mark.parametrize(
+    "untrusted_header",
+    [
+        pytest.param({"jku": "https://attacker.example/jwks"}, id="jku"),
+        pytest.param({"x5u": "https://attacker.example/cert"}, id="x5u"),
+        pytest.param({"crit": ["unrecognized-extension"]}, id="critical-header"),
+    ],
+)
+def test_token_cannot_select_external_key_material(rsa_keys, untrusted_header):
+    now = datetime.now(timezone.utc)
+    claims = {
+        "sub": "provider-subject-123",
+        "iss": "https://identity.example/",
+        "aud": "finance-helper-api",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    token = jwt.encode(
+        claims,
+        rsa_keys,
+        algorithm="RS256",
+        headers={"kid": "test-key", **untrusted_header},
+    )
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
+
+
+def test_jwks_transport_outage_returns_generic_service_unavailable(rsa_keys, monkeypatch):
+    token = make_token(rsa_keys)
+
+    class UnavailableJwksClient:
+        def get_signing_key_from_jwt(self, supplied_token):
+            raise identity.PyJWKClientConnectionError("private upstream connection details")
+
+    monkeypatch.setattr(identity, "_jwks_client", lambda url: UnavailableJwksClient())
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Authentication provider is temporarily unavailable."
+    assert "private upstream" not in response.text
+
+
+def test_unknown_jwks_key_remains_an_unauthorized_token(rsa_keys, monkeypatch):
+    token = make_token(rsa_keys)
+
+    class UnknownKeyJwksClient:
+        def get_signing_key_from_jwt(self, supplied_token):
+            raise identity.PyJWKClientError("unknown signing key")
+
+    monkeypatch.setattr(identity, "_jwks_client", lambda url: UnknownKeyJwksClient())
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
+    assert "unknown signing key" not in response.text
