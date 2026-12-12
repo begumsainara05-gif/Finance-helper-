@@ -190,3 +190,6 @@ A dedicated scanner process entrypoint now exists at `backend/app/workers/run_fi
 
 
 The development-only quarantine intake endpoint is now wired to the optional S3 adapter. It records immutable object version/digest, idempotency metadata and a sanitized audit event without parsing. The legacy in-process parser is disabled whenever quarantine storage is configured. A separate database-only intake dispatcher enqueues work for the separate scanner worker. This remains a development POC: no live bucket or credentials exist, best-effort upload compensation is not an orphan reconciler, and the post-scan parser/normalization worker is not implemented.
+
+
+Migration 024 adds a dedicated non-superuser/non-BYPASSRLS orphan-reconciler role and a narrow exact key/version registration predicate. A separate worker inventories old quarantine object versions, checks all candidates against PostgreSQL before deletion, uses a minimum 24-hour grace period and bounded batches, and verifies exact-version provider receipts. CI asserts that the worker cannot read `source_files` directly and can only call the reference-check function. This is not yet a production-grade durable orphan deletion journal; independent review and operational evidence remain required.
