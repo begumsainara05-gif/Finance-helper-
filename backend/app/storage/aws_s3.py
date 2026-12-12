@@ -42,9 +42,14 @@ class S3QuarantineSettings:
             )
         # Static long-lived IAM keys are prohibited. Use workload identity,
         # web identity federation, or an attached instance/task role.
-        if os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("AWS_SECRET_ACCESS_KEY"):
+        if (
+            os.getenv("AWS_ACCESS_KEY_ID")
+            or os.getenv("AWS_SECRET_ACCESS_KEY")
+            or os.getenv("AWS_PROFILE")
+            or os.getenv("AWS_SHARED_CREDENTIALS_FILE")
+        ):
             raise StorageConfigurationError(
-                "Static AWS access keys are not accepted; configure workload identity."
+                "Static/profile AWS credentials are not accepted; configure workload identity."
             )
         bucket = os.getenv("FINANCE_HELPER_S3_BUCKET", "").strip()
         region = os.getenv("AWS_REGION", "").strip()
@@ -84,7 +89,18 @@ class S3QuarantineStorage:
                 import boto3
             except ImportError as exc:  # pragma: no cover - dependency failure
                 raise StorageConfigurationError("The AWS S3 SDK is not installed.") from exc
-            client = boto3.client(
+            session = boto3.Session(region_name=settings.region)
+            credentials = session.get_credentials()
+            credential_method = getattr(credentials, "method", None)
+            if credential_method not in {
+                "iam-role",
+                "container-role",
+                "assume-role-with-web-identity",
+            }:
+                raise StorageConfigurationError(
+                    "S3 adapter requires workload identity from a task, instance or web-identity role."
+                )
+            client = session.client(
                 "s3",
                 region_name=settings.region,
                 endpoint_url=settings.endpoint_url,
