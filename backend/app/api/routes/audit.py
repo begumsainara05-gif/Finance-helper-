@@ -31,8 +31,9 @@ async def list_audit_events(
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("audit.read")),
 ) -> dict:
     _require_development_poc()
-    clauses: list[str] = []
-    params: list[object] = []
+    # Keep tenant scoping explicit even when PostgreSQL RLS is enabled.
+    clauses: list[str] = ["organization_id = %s"]
+    params: list[object] = [str(context.organization_id)]
     if event_type is not None:
         if not EVENT_TYPE_PATTERN.fullmatch(event_type):
             raise HTTPException(status_code=422, detail="Invalid event_type filter.")
