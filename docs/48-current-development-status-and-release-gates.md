@@ -126,7 +126,7 @@ The following draft PRs add regression evidence on top of the security POC branc
 - PR #80: protected-read pagination and malformed-filter HTTP boundary tests; all four required CI jobs passed on its recorded head.
 - PR #81: shared Redis rate-limiter contract tests; all four required CI jobs passed on its recorded head.
 - PR #82: streamed upload byte-limit and access-token logout/revocation lifecycle tests; all four required CI jobs passed on its recorded head.
-- Follow-on branch `test/tenant-revocation-and-release-operations`: adds real PostgreSQL integration tests for membership revocation on the next protected transaction, role demotion, and prevention of cross-organization role escalation. CI verification is pending until the PR workflow completes.
+- PR #83 (`test/tenant-revocation-and-release-operations`): adds real PostgreSQL integration tests for membership revocation on the next protected transaction, role demotion, and prevention of cross-organization role escalation. All four required CI jobs passed on commit `4fabf12f2fc4c1550b6e56fa17659f780a51b103`; the PostgreSQL integration job reported 49 passing tests. This validates the synthetic test suite only.
 
 These are draft test/documentation changes. They have not been merged or deployed. Passing CI does not establish production readiness or independent security assurance.
 
