@@ -42,6 +42,6 @@ Optional adapter code now exists in `backend/app/storage/aws_s3.py` and `backend
 
 - `backend/app/storage/aws_s3.py`: opt-in private S3 adapter requiring workload identity, versioning, public-access blocks, BucketOwnerEnforced ownership and SSE-KMS.
 - `backend/app/storage/clamav.py`: bounded ClamAV INSTREAM scanner client with strict response and signature metadata validation.
-- `backend/app/workers/file_scan_worker.py`: one-job orchestration joining the PostgreSQL lease, exact-version object read, scan and lease-fenced result persistence.
+- `backend/app/workers/file_scan_worker.py`: one-job orchestration joining the PostgreSQL lease, exact-version object read, scan and lease-fenced result persistence; `python -m backend.app.workers.run_file_scanner` is the dedicated process entrypoint. See `docs/77-private-scanner-worker-deployment-runbook.md` for the deployment contract.
 
 These are code integrations covered by synthetic tests, not provisioned infrastructure. The import route is still the development-only direct parser and is not connected to object storage. Never use real customer/taxpayer files.
