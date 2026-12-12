@@ -61,6 +61,9 @@ Set values in the deployment platform's secret/configuration manager, never in G
 | `FINANCE_HELPER_CLAMAV_TLS_CERT_FILE` / `...TLS_KEY_FILE` | Required as a pair for remote scanner endpoints |
 | `FINANCE_HELPER_SCANNER_POLL_SECONDS` | Optional 1–60 seconds; defaults to 3 |
 | `FINANCE_HELPER_SCANNER_RECONNECT_SECONDS` | Optional 2–300 seconds; defaults to 10 |
+| `FINANCE_HELPER_ORPHAN_GRACE_HOURS` | Optional 24–720 hours; defaults to 48 |
+| `FINANCE_HELPER_ORPHAN_BATCH_SIZE` | Optional 1–500 versions; defaults to 100 |
+| `FINANCE_HELPER_ORPHAN_POLL_SECONDS` | Optional 60–86400 seconds; defaults to 3600 |
 
 The ClamAV daemon must use UTC timezone because its VERSION protocol does not include an explicit timezone. For a loopback sidecar, the worker and scanner must share the same isolated task/pod network namespace. A remote daemon requires mutual TLS and a private network route.
 
