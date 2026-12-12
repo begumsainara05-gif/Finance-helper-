@@ -99,6 +99,10 @@ def _positive_float(name: str, default: float, *, maximum: float) -> float:
 async def open_postgres_pool(settings: PostgresSettings | None = None) -> AsyncConnectionPool:
     """Open a bounded async pool only when an explicit caller requests it.
 
+    Supabase's transaction-mode pooler uses PgBouncer transaction pooling. Disable
+    psycopg's automatic server-side prepared statements so repeated queries remain
+    compatible with that mode. This does not change SQL parameterization or safety.
+
     This function does not create a database, run migrations, or select a provider.
     The caller owns the returned pool and must close it during application shutdown.
     """
@@ -111,7 +115,10 @@ async def open_postgres_pool(settings: PostgresSettings | None = None) -> AsyncC
         max_lifetime=1800,
         max_idle=300,
         open=False,
-        kwargs={"application_name": "finance-helper-api"},
+        kwargs={
+            "application_name": "finance-helper-api",
+            "prepare_threshold": None,
+        },
     )
     try:
         await pool.open(wait=True)
