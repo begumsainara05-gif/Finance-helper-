@@ -179,3 +179,25 @@ def test_local_http_jwks_is_allowed_only_in_development(monkeypatch):
         "http://localhost:9000/",
         AUDIENCE,
     )
+
+
+@pytest.mark.parametrize(
+    "environment,issuer",
+    [
+        ("production", "ftp://issuer.example.test/"),
+        ("development", "ftp://localhost:9000/"),
+    ],
+)
+def test_unsupported_issuer_schemes_are_rejected_in_every_environment(
+    monkeypatch, environment, issuer
+):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", environment)
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_JWKS_URL", "https://issuer.example.test/jwks")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_ISSUER", issuer)
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_AUDIENCE", AUDIENCE)
+
+    with pytest.raises(HTTPException) as raised:
+        identity._auth_configuration()
+
+    assert raised.value.status_code == 503
+    assert raised.value.detail == "Authentication configuration is invalid."
