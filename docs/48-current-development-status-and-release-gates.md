@@ -149,3 +149,13 @@ These are draft test/documentation changes. They have not been merged or deploye
 **No-go for production data or customer onboarding.** The remaining blockers include provider-side account recovery and logout, production database/runtime-role review, private object storage and malware scanning, completed deletion/retention controls, provider-backed backups and a successful restore drill, qualified privacy/legal review, CA review of supported tax formats, accessibility/device testing, and independent security review.
 
 Keep synthetic-only mode, development guards and draft PR status until the release owner has verified the exact deployment and all required sign-offs.
+
+## 8. Infrastructure and file-security work added in the current stack
+
+A provider-neutral scan-evidence validator now checks exact source-file identity, immutable object version, authoritative and scanner-computed SHA-256, positive clean verdict, scanner/signature metadata, signature freshness, timezone-aware timestamps, bounded scan duration and the existing 4 MiB object ceiling. Unit tests cover mismatched identity/version/digest, rejected or unknown verdicts, missing scanner metadata, stale/future signatures, naive timestamps, excessive duration and oversized objects.
+
+This is a policy primitive only. It does not connect to object storage, run malware scanning, authenticate a worker, persist evidence, or authorize a state transition. The existing database quarantine guard remains in force, and no file can be promoted to clean or processed through this change.
+
+A production infrastructure control-plane document now specifies environment separation, least-privilege identities, private storage and worker boundaries, immutable artifact promotion, secrets handling, database migration controls, budget/scale limits, monitoring and measurable release acceptance evidence. No cloud provider, region, paid resource, production secret or customer-data path has been selected or provisioned.
+
+The implementation and its limitations are documented in `docs/74-file-scan-evidence-policy.md` and `docs/75-production-infrastructure-control-plane.md`. Production remains **no-go** until real provider adapters, scanner and queue workers, atomic state transition, legal/privacy approval, restore drill, independent security review and owner sign-offs exist.
