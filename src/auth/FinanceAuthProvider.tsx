@@ -15,7 +15,7 @@ type FinanceAuthContextValue = {
   busy: boolean;
   error: string;
   signIn: () => Promise<void>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 };
 
 const FinanceAuthContext = createContext<FinanceAuthContextValue | null>(null);
@@ -240,13 +240,27 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signOut = () => {
+  const signOut = async () => {
+    const currentToken = accessToken;
     sessionStorage.removeItem(STATE_KEY);
     sessionStorage.removeItem(VERIFIER_KEY);
     setAccessToken(null);
     setOrganizationId("");
     setOrganizations([]);
     setError("");
+    if (currentToken) {
+      try {
+        const response = await fetch("/api/v1/auth/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${currentToken}` }
+        });
+        if (!response.ok) {
+          setError("Signed out locally, but server revocation could not be confirmed.");
+        }
+      } catch {
+        setError("Signed out locally, but server revocation could not be confirmed.");
+      }
+    }
   };
 
   const value = useMemo(() => ({
@@ -265,7 +279,7 @@ const EMPTY_AUTH_CONTEXT: FinanceAuthContextValue = {
   busy: false,
   error: "",
   signIn: async () => {},
-  signOut: () => {}
+  signOut: async () => {}
 };
 
 export function useFinanceAuth(): FinanceAuthContextValue {
