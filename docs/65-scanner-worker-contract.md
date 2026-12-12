@@ -200,3 +200,12 @@ CI covers adapter behavior using synthetic fixtures and mocked provider/daemon r
 ## 10. Bounded retry behavior
 
 Migration `database/poc/022_bounded_scanner_retries.sql` adds a terminal `dead_letter` status. The lease-fenced failure routine increments no counters itself; it uses the claim routine's authoritative `attempt_count` and transitions to `dead_letter` at five claimed attempts. Dead-letter jobs are excluded from future claims. CI asserts the five-attempt boundary and verifies that a sixth claim cannot retrieve the terminal job. Operational alerting and a human-approved replay process are still deployment requirements.
+
+
+## 11. Worker orchestration implementation
+
+`backend/app/workers/file_scan_worker.py` is the integration point joining the existing PostgreSQL leased outbox to the optional S3 and ClamAV adapters. It commits the claim before provider calls, reads the exact version, checks the digest, scans, validates clean evidence and persists results with the current lease token. A failed storage/scanner/policy check releases the claim with a fixed failure code. Database failures during result persistence are not swallowed; the lease expires and can be safely reclaimed.
+
+The worker is intentionally a callable one-job library function, not a deployed daemon or API route. It does not create database credentials, grant role membership, poll continuously, acknowledge external queue messages, expose a parser endpoint, or enable real uploads. The API process must not be given scanner or object-store credentials.
+
+Migration 022 enforces a maximum of five claimed attempts before terminal `dead_letter`. Dead-letter replay must be a separately authorized operator action with a recorded reason; no automatic reset is provided.
