@@ -63,5 +63,3 @@ BEGIN
 END;
 $reviewer_denied$;
 ROLLBACK;
-
-ROLLBACK;
