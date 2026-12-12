@@ -163,8 +163,16 @@ async def list_active_organization_members(
                  AND organization.status = 'active'
                 WHERE membership.organization_id = %s
                   AND membership.status = 'active'
+                  AND EXISTS (
+                      SELECT 1
+                      FROM finance_helper_poc.memberships AS caller_membership
+                      WHERE caller_membership.organization_id = membership.organization_id
+                        AND caller_membership.user_id = %s
+                        AND caller_membership.status = 'active'
+                        AND caller_membership.role IN ('owner', 'admin')
+                  )
                 ORDER BY membership.role, membership.user_id
                 """,
-                (org_id,),
+                (org_id, user_id),
             )
             return [OrganizationMember(user_id=row[0], role=row[1]) for row in await cursor.fetchall()]
