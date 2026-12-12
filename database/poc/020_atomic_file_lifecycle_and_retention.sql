@@ -190,7 +190,8 @@ BEGIN
     IF p_object_version IS NULL OR length(p_object_version) NOT BETWEEN 1 AND 512
        OR p_scanned_object_version IS DISTINCT FROM p_object_version
        OR p_object_sha256 IS NULL OR p_scanned_sha256 IS NULL
-       OR p_object_sha256 !~ '^[0-9a-f]{64}
+       OR p_object_sha256 !~ '^[0-9a-f]{64}$'
+       OR p_scanned_sha256 IS DISTINCT FROM p_object_sha256 THEN
         RAISE EXCEPTION 'scan result must bind to the exact immutable object digest and version'
             USING ERRCODE = '23514';
     END IF;
