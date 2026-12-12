@@ -304,7 +304,7 @@ BEGIN
     FOR row_item IN SELECT value FROM jsonb_array_elements(p_valid_rows)
     LOOP
         IF jsonb_typeof(row_item) <> 'object'
-           OR jsonb_object_length(row_item) <> 11
+           OR (SELECT count(*) FROM jsonb_object_keys(row_item)) <> 11
            OR NOT (row_item ?& ARRAY[
                'supplier_gstin', 'recipient_gstin', 'document_type',
                'invoice_number', 'invoice_date', 'taxable_value',
