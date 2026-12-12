@@ -94,10 +94,12 @@ def main() -> None:
                     max_items=batch_size,
                 )
                 logger.info(
-                    "Quarantine inventory complete: examined=%s registered=%s deleted=%s",
+                    "Quarantine inventory complete: examined=%s registered=%s claimed=%s deleted=%s failed=%s",
                     counts["examined"],
                     counts["registered"],
+                    counts["claimed"],
                     counts["deleted"],
+                    counts["failed"],
                 )
             except Exception:
                 # No object keys, tenant data or provider diagnostics in logs.
