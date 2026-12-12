@@ -353,3 +353,30 @@ def test_object_operations_are_blocked_until_bucket_controls_are_verified():
     with pytest.raises(StorageConfigurationError, match="Validate private bucket"):
         storage.put_quarantined_object(source_file_id=uuid4(), content=b"synthetic")
     client.put_object.assert_not_called()
+
+
+def test_clamav_environment_requires_mtls_for_remote_scanner(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_CLAMAV_HOST", "clamav.private.example")
+    monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_CA_FILE", raising=False)
+    monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_CERT_FILE", raising=False)
+    monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_KEY_FILE", raising=False)
+    with pytest.raises(ValueError, match="mutual TLS"):
+        ClamAVSettings.from_env()
+
+
+def test_clamav_environment_allows_loopback_sidecar_without_tls(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_CLAMAV_HOST", "127.0.0.1")
+    monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_CA_FILE", raising=False)
+    monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_CERT_FILE", raising=False)
+    monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_KEY_FILE", raising=False)
+    config = ClamAVSettings.from_env()
+    assert config.host == "127.0.0.1"
+    assert config.port == 3310
+
+
+def test_clamav_environment_requires_client_certificate_and_key_pair(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_CLAMAV_HOST", "127.0.0.1")
+    monkeypatch.setenv("FINANCE_HELPER_CLAMAV_TLS_CERT_FILE", "/tmp/synthetic-client.crt")
+    monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_KEY_FILE", raising=False)
+    with pytest.raises(ValueError, match="configured together"):
+        ClamAVSettings.from_env()
