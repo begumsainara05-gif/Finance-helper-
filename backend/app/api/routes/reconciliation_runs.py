@@ -65,9 +65,9 @@ async def _run_summary(context: AuthorizedTenantContext, run_id: str, *, replay:
         SELECT id::text, client_id::text, rules_version, status,
                result_count, created_at, started_at, completed_at
         FROM finance_helper_poc.reconciliation_runs
-        WHERE id = %s
+        WHERE id = %s AND organization_id = %s
         """,
-        (run_id,),
+        (run_id, str(context.organization_id)),
     )
     row = await cursor.fetchone()
     if row is None:
@@ -76,11 +76,11 @@ async def _run_summary(context: AuthorizedTenantContext, run_id: str, *, replay:
         """
         SELECT classification, count(*)
         FROM finance_helper_poc.match_results
-        WHERE reconciliation_run_id = %s
+        WHERE reconciliation_run_id = %s AND organization_id = %s
         GROUP BY classification
         ORDER BY classification
         """,
-        (run_id,),
+        (run_id, str(context.organization_id)),
     )
     category_counts = {item[0]: item[1] for item in await counts_cursor.fetchall()}
     # Preparers can run reconciliations but cannot read the exception queue.
@@ -142,8 +142,8 @@ async def create_persistent_reconciliation_run(
         return await _run_summary(context, existing[0], replay=True)
 
     client_cursor = await context.connection.execute(
-        "SELECT status FROM finance_helper_poc.clients WHERE id = %s",
-        (str(payload.client_id),),
+        "SELECT status FROM finance_helper_poc.clients WHERE id = %s AND organization_id = %s",
+        (str(payload.client_id), str(context.organization_id)),
     )
     client = await client_cursor.fetchone()
     if client is None:
@@ -155,9 +155,9 @@ async def create_persistent_reconciliation_run(
         """
         SELECT id::text, client_id::text, source_type, status, valid_record_count
         FROM finance_helper_poc.import_jobs
-        WHERE id IN (%s, %s)
+        WHERE organization_id = %s AND id IN (%s, %s)
         """,
-        (str(payload.gstr2b_import_job_id), str(payload.purchase_register_import_job_id)),
+        (str(context.organization_id), str(payload.gstr2b_import_job_id), str(payload.purchase_register_import_job_id)),
     )
     import_rows = await imports_cursor.fetchall()
     by_id = {row[0]: row for row in import_rows}
@@ -192,8 +192,8 @@ async def create_persistent_reconciliation_run(
     )
     run_id = (await cursor.fetchone())[0]
     await context.connection.execute(
-        "UPDATE finance_helper_poc.reconciliation_runs SET status = 'processing', started_at = now() WHERE id = %s",
-        (run_id,),
+        "UPDATE finance_helper_poc.reconciliation_runs SET status = 'processing', started_at = now() WHERE id = %s AND organization_id = %s",
+        (run_id, str(context.organization_id)),
     )
 
     async def load_records(import_id: UUID) -> tuple[list[InvoiceRecord], dict[int, str]]:
@@ -201,10 +201,10 @@ async def create_persistent_reconciliation_run(
             """
             SELECT id::text, source_row_number, record_data
             FROM finance_helper_poc.source_records
-            WHERE import_job_id = %s
+            WHERE import_job_id = %s AND organization_id = %s
             ORDER BY source_row_number
             """,
-            (str(import_id),),
+            (str(import_id), str(context.organization_id)),
         )
         records: list[InvoiceRecord] = []
         row_ids: dict[int, str] = {}
@@ -344,11 +344,18 @@ async def list_reconciliation_runs(
         SELECT id::text, client_id::text, rules_version, status,
                result_count, created_at, started_at, completed_at
         FROM finance_helper_poc.reconciliation_runs
-        WHERE (%s::uuid IS NULL OR client_id = %s::uuid)
+        WHERE organization_id = %s
+          AND (%s::uuid IS NULL OR client_id = %s::uuid)
         ORDER BY created_at DESC, id DESC
         LIMIT %s OFFSET %s
         """,
-        (str(client_id) if client_id else None, str(client_id) if client_id else None, limit, offset),
+        (
+            str(context.organization_id),
+            str(client_id) if client_id else None,
+            str(client_id) if client_id else None,
+            limit,
+            offset,
+        ),
     )
     return {
         "items": [
@@ -384,11 +391,11 @@ async def get_reconciliation_run(
                left_source_record_id::text, right_source_record_id::text,
                difference_summary, created_at
         FROM finance_helper_poc.match_results
-        WHERE reconciliation_run_id = %s
+        WHERE reconciliation_run_id = %s AND organization_id = %s
         ORDER BY result_key
         LIMIT %s OFFSET %s
         """,
-        (str(run_id), limit, offset),
+        (str(run_id), str(context.organization_id), limit, offset),
     )
     summary["matches"] = [
         {
