@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from backend.app.storage.aws_s3 import StorageIntegrityError
 from backend.app.workers import clean_file_import_worker as worker
 
 
@@ -112,3 +113,27 @@ def test_clean_import_worker_returns_false_when_no_clean_files_are_queued():
     connection = FakeConnection(claim=None)
     assert worker.run_one_import_job(connection, FakeStorage()) is False
     assert not any("complete_source_file_import_job" in q for q, _ in connection.calls)
+
+
+def test_clean_import_worker_marks_object_integrity_failure_separately():
+    class IntegrityFailureStorage(FakeStorage):
+        def read_exact_version(self, **kwargs):
+            raise StorageIntegrityError("synthetic digest mismatch")
+
+    connection = FakeConnection(claim=claim_row())
+    assert worker.run_one_import_job(connection, IntegrityFailureStorage()) is True
+    failure = next((q, p) for q, p in connection.calls if "fail_source_file_import_job" in q)
+    assert failure[1][3] == "object_integrity_mismatch"
+
+
+def test_clean_import_worker_retries_internal_parser_exception(monkeypatch):
+    monkeypatch.setattr(
+        worker,
+        "_parse_csv",
+        lambda _content: (_ for _ in ()).throw(RuntimeError("synthetic parser detail")),
+    )
+    connection = FakeConnection(claim=claim_row())
+    assert worker.run_one_import_job(connection, FakeStorage()) is True
+    failure = next((q, p) for q, p in connection.calls if "fail_source_file_import_job" in q)
+    assert failure[1][3] == "parser_internal_error"
+    assert "synthetic parser detail" not in repr(failure)
