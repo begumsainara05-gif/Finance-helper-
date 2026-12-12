@@ -204,7 +204,7 @@ BEGIN
         NULL;
     END;
 END;
-$;
+$$;
 RESET ROLE;
 
 ROLLBACK;
