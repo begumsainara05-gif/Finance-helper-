@@ -9,10 +9,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+import ipaddress
+import os
 import re
 import socket
+import ssl
 import struct
-import time
 from typing import Callable
 from uuid import UUID
 
@@ -30,6 +32,33 @@ class ClamAVSettings:
     timeout_seconds: float = 15.0
     max_object_bytes: int = 4 * 1024 * 1024
     chunk_bytes: int = 64 * 1024
+    tls_ca_file: str | None = None
+    tls_cert_file: str | None = None
+    tls_key_file: str | None = None
+
+    @classmethod
+    def from_env(cls) -> "ClamAVSettings":
+        host = os.getenv("FINANCE_HELPER_CLAMAV_HOST", "").strip()
+        if not host or "://" in host or any(char.isspace() for char in host):
+            raise ValueError("A scanner host name or IP address is required.")
+        try:
+            port = int(os.getenv("FINANCE_HELPER_CLAMAV_PORT", "3310"))
+            timeout = float(os.getenv("FINANCE_HELPER_CLAMAV_TIMEOUT_SECONDS", "15"))
+        except ValueError:
+            raise ValueError("Scanner port and timeout configuration are invalid.") from None
+        ca = os.getenv("FINANCE_HELPER_CLAMAV_TLS_CA_FILE", "").strip() or None
+        cert = os.getenv("FINANCE_HELPER_CLAMAV_TLS_CERT_FILE", "").strip() or None
+        key = os.getenv("FINANCE_HELPER_CLAMAV_TLS_KEY_FILE", "").strip() or None
+        try:
+            local = host.lower() == "localhost" or ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            local = False
+        if not local and not (ca and cert and key):
+            raise ValueError("Remote scanner endpoints require TLS CA validation and mutual TLS client credentials.")
+        if bool(cert) != bool(key):
+            raise ValueError("Scanner mutual TLS certificate and key must be configured together.")
+        return cls(host=host, port=port, timeout_seconds=timeout,
+                   tls_ca_file=ca, tls_cert_file=cert, tls_key_file=key)
 
     def __post_init__(self):
         if not self.host or not 1 <= self.port <= 65535:
@@ -61,13 +90,37 @@ class ClamAVScanner:
     ):
         self.settings = settings
         self._connect = connect
+        self._ssl_context = None
+        if settings.tls_ca_file:
+            try:
+                self._ssl_context = ssl.create_default_context(cafile=settings.tls_ca_file)
+                if settings.tls_cert_file and settings.tls_key_file:
+                    self._ssl_context.load_cert_chain(
+                        certfile=settings.tls_cert_file,
+                        keyfile=settings.tls_key_file,
+                    )
+            except (OSError, ssl.SSLError):
+                raise ValueError("Scanner TLS configuration could not be loaded.") from None
+
+    def _open_connection(self):
+        connection = self._connect(
+            (self.settings.host, self.settings.port),
+            timeout=self.settings.timeout_seconds,
+        )
+        if self._ssl_context is not None:
+            return self._ssl_context.wrap_socket(
+                connection,
+                server_hostname=self.settings.host,
+            )
+        return connection
+
+    def health_check(self) -> None:
+        """Verify the daemon responds with parseable engine/signature metadata."""
+        self._version()
 
     def _command(self, command: bytes) -> str:
         try:
-            with self._connect(
-                (self.settings.host, self.settings.port),
-                timeout=self.settings.timeout_seconds,
-            ) as connection:
+            with self._open_connection() as connection:
                 connection.sendall(command)
                 response = bytearray()
                 while len(response) <= 1024:
@@ -116,10 +169,7 @@ class ClamAVScanner:
         started = datetime.now(timezone.utc)
         before = self._version()
         try:
-            with self._connect(
-                (self.settings.host, self.settings.port),
-                timeout=self.settings.timeout_seconds,
-            ) as connection:
+            with self._open_connection() as connection:
                 connection.sendall(b"zINSTREAM\0")
                 for offset in range(0, len(content), self.settings.chunk_bytes):
                     chunk = content[offset : offset + self.settings.chunk_bytes]
