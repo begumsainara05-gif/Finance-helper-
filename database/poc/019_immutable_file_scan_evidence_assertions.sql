@@ -1,47 +1,133 @@
--- Prove the normal application role cannot read or forge scanner evidence.
--- Run after 019_immutable_file_scan_evidence.sql.
+-- Synthetic proof of exact-object scan evidence constraints, append-only behavior,
+-- and denial of all evidence access to the normal application role.
+-- Run after 019_immutable_file_scan_evidence.sql and 014 fixture assertions.
 
-DO $$
-DECLARE
-    evidence_table REGCLASS := 'finance_helper_poc.source_file_scan_attempts'::regclass;
-BEGIN
-    IF has_table_privilege('finance_helper_app', evidence_table, 'SELECT')
-       OR has_table_privilege('finance_helper_app', evidence_table, 'INSERT')
-       OR has_table_privilege('finance_helper_app', evidence_table, 'UPDATE')
-       OR has_table_privilege('finance_helper_app', evidence_table, 'DELETE') THEN
-        RAISE EXCEPTION 'FAIL: application role has access to immutable scan evidence';
-    END IF;
+BEGIN;
 
-    IF NOT (
-        SELECT relrowsecurity AND relforcerowsecurity
-        FROM pg_class
-        WHERE oid = evidence_table
-    ) THEN
-        RAISE EXCEPTION 'FAIL: scan evidence table must have forced row-level security';
-    END IF;
-
-    IF EXISTS (
-        SELECT 1
-        FROM pg_policies
-        WHERE schemaname = 'finance_helper_poc'
-          AND tablename = 'source_file_scan_attempts'
-    ) THEN
-        RAISE EXCEPTION 'FAIL: no application-facing scan evidence RLS policy is allowed in this POC';
-    END IF;
-
-    RAISE NOTICE 'PASS: scan evidence is forced-RLS, policy-less, and inaccessible to the application role';
-END $$;
+-- 014 creates this quarantined synthetic file. A valid clean attempt must bind
+-- the scanner's result to the exact stored immutable version and digest.
+INSERT INTO finance_helper_poc.source_file_scan_attempts (
+    organization_id, client_id, source_file_id, attempt_number,
+    object_version, object_sha256, scanned_object_version, scanned_sha256,
+    scanner_product, scanner_version, signature_database_version,
+    verdict, failure_code, started_at, completed_at, correlation_id
+) VALUES (
+    '11000000-0000-4000-8000-000000000001',
+    '13000000-0000-4000-8000-000000000001',
+    '16000000-0000-4000-8000-000000000001',
+    1, 'synthetic-version-1', repeat('a', 64),
+    'synthetic-version-1', repeat('a', 64),
+    'synthetic-test-scanner', '1.0-test', 'synthetic-signatures-1',
+    'clean', NULL, now() - interval '2 seconds', now(), gen_random_uuid()
+);
 
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM pg_trigger
-        WHERE tgrelid = 'finance_helper_poc.source_file_scan_attempts'::regclass
-          AND tgname = 'source_file_scan_attempts_no_update_delete'
-          AND NOT tgisinternal
+        SELECT 1 FROM finance_helper_poc.source_file_scan_attempts
+        WHERE source_file_id = '16000000-0000-4000-8000-000000000001'
+          AND attempt_number = 1
+          AND verdict = 'clean'
     ) THEN
-        RAISE EXCEPTION 'FAIL: append-only evidence trigger is missing';
+        RAISE EXCEPTION 'FAIL: exact-version synthetic clean evidence was not recorded';
     END IF;
 
-    RAISE NOTICE 'PASS: append-only evidence mutation trigger is installed';
+    BEGIN
+        INSERT INTO finance_helper_poc.source_file_scan_attempts (
+            organization_id, client_id, source_file_id, attempt_number,
+            object_version, object_sha256, scanned_object_version, scanned_sha256,
+            scanner_product, scanner_version, signature_database_version,
+            verdict, failure_code, started_at, completed_at, correlation_id
+        ) VALUES (
+            '11000000-0000-4000-8000-000000000001',
+            '13000000-0000-4000-8000-000000000001',
+            '16000000-0000-4000-8000-000000000001',
+            2, 'synthetic-version-1', repeat('a', 64),
+            'different-version', repeat('b', 64),
+            'synthetic-test-scanner', '1.0-test', 'synthetic-signatures-1',
+            'clean', NULL, now() - interval '2 seconds', now(), gen_random_uuid()
+        );
+        RAISE EXCEPTION 'FAIL: mismatched object version/digest accepted a clean verdict';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE 'PASS: clean verdict requires exact object version and digest';
+    END;
+
+    BEGIN
+        INSERT INTO finance_helper_poc.source_file_scan_attempts (
+            organization_id, client_id, source_file_id, attempt_number,
+            object_version, object_sha256, scanned_object_version, scanned_sha256,
+            scanner_product, scanner_version, signature_database_version,
+            verdict, failure_code, started_at, completed_at, correlation_id
+        ) VALUES (
+            '11000000-0000-4000-8000-000000000001',
+            '13000000-0000-4000-8000-000000000001',
+            '16000000-0000-4000-8000-000000000001',
+            2, 'synthetic-version-1', repeat('a', 64),
+            'synthetic-version-1', repeat('a', 64),
+            'synthetic-test-scanner', '1.0-test', 'synthetic-signatures-1',
+            'rejected', NULL, now() - interval '2 seconds', now(), gen_random_uuid()
+        );
+        RAISE EXCEPTION 'FAIL: rejected verdict without a failure code was accepted';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE 'PASS: rejected verdict requires a bounded failure code';
+    END;
 END $$;
+
+-- Verify the trigger rejects both forms of evidence tampering/deletion.
+DO $$
+BEGIN
+    BEGIN
+        UPDATE finance_helper_poc.source_file_scan_attempts
+        SET verdict = 'rejected'
+        WHERE source_file_id = '16000000-0000-4000-8000-000000000001'
+          AND attempt_number = 1;
+        RAISE EXCEPTION 'FAIL: scan evidence update was accepted';
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        RAISE NOTICE 'PASS: scan evidence updates are rejected';
+    END;
+
+    BEGIN
+        DELETE FROM finance_helper_poc.source_file_scan_attempts
+        WHERE source_file_id = '16000000-0000-4000-8000-000000000001'
+          AND attempt_number = 1;
+        RAISE EXCEPTION 'FAIL: scan evidence delete was accepted';
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        RAISE NOTICE 'PASS: scan evidence deletes are rejected';
+    END;
+END $$;
+
+-- Normal app role must not even read or insert scanner evidence.
+SET LOCAL ROLE finance_helper_app;
+SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000006', true);
+SELECT set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
+DO $$
+BEGIN
+    BEGIN
+        PERFORM count(*) FROM finance_helper_poc.source_file_scan_attempts;
+        RAISE EXCEPTION 'FAIL: application role read scanner evidence';
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'PASS: application role cannot read scanner evidence';
+    END;
+
+    BEGIN
+        INSERT INTO finance_helper_poc.source_file_scan_attempts (
+            organization_id, client_id, source_file_id, attempt_number,
+            object_version, object_sha256, scanned_object_version, scanned_sha256,
+            scanner_product, scanner_version, signature_database_version,
+            verdict, started_at, completed_at, correlation_id
+        ) VALUES (
+            '11000000-0000-4000-8000-000000000001',
+            '13000000-0000-4000-8000-000000000001',
+            '16000000-0000-4000-8000-000000000001',
+            3, 'forged-version', repeat('a', 64),
+            'forged-version', repeat('a', 64),
+            'forged-client-scanner', '0', 'forged-signatures',
+            'clean', now(), now(), gen_random_uuid()
+        );
+        RAISE EXCEPTION 'FAIL: application role forged scanner evidence';
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'PASS: application role cannot insert scanner evidence';
+    END;
+END $$;
+
+ROLLBACK;
