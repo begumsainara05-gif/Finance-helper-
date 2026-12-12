@@ -176,6 +176,28 @@ def test_token_missing_required_expiration_is_rejected(rsa_keys):
     assert response.json()["detail"] == "Invalid or expired access token."
 
 
+def test_token_missing_issued_at_is_rejected(rsa_keys):
+    token = jwt.encode(
+        {
+            "sub": "provider-subject-123",
+            "iss": "https://identity.example/",
+            "aud": "finance-helper-api",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        rsa_keys,
+        algorithm="RS256",
+        headers={"kid": "test-key"},
+    )
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
+
+
 def test_token_without_key_id_is_rejected(rsa_keys):
     token = jwt.encode(
         {
