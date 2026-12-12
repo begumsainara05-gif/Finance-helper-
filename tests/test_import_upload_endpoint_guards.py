@@ -175,3 +175,19 @@ def test_import_persistence_operations_are_disabled_outside_development(
 
     assert rejected.value.status_code == 503
     assert rejected.value.detail == "Import persistence is disabled outside the development POC."
+
+
+
+def test_persistent_import_enforces_stream_limit_even_when_content_length_underreports(monkeypatch) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    monkeypatch.setattr(imports, "MAX_FILE_BYTES", 4)
+    request = FakeRequest(
+        {"content-type": "text/csv", "content-length": "1"},
+        [b"1234", b"5", b"must-not-be-read"],
+    )
+
+    with pytest.raises(HTTPException) as rejected:
+        call_create(request)
+
+    assert rejected.value.status_code == 413
+    assert request.read_count == 2
