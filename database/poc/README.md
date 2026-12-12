@@ -91,7 +91,7 @@ Migration 020 adds the database-side atomic scan-result and retention lifecycle 
 
 This is still not an external scanner/provider integration. No storage adapter, malware engine, cloud queue, worker compute, workload identity, credentials or clean-object parser/download path has been provisioned. The scanner queue is a PostgreSQL outbox and its metadata response is not a signed provider attestation. Keep all data synthetic-only.
 
-Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migrations 019–024 are synthetic schema experiments and must not be applied to production.
+Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migrations 019–025 are synthetic schema experiments and must not be applied to production.
 
 
 Optional Python adapter code is under `backend/app/storage/`; one-job orchestration is under `backend/app/workers/file_scan_worker.py`. It is not wired into the API or deployed. The AWS S3 adapter is explicitly opt-in, requires workload identity and validates bucket privacy/versioning/KMS controls. ClamAV scan results are committed only through the lease-fenced database function. Migration 022 dead-letters jobs after five claimed attempts.
@@ -104,3 +104,6 @@ Migration 023 adds organization-scoped idempotency/source-type metadata to `sour
 
 
 Migration 024 adds the orphan-reconciler NOLOGIN role and a SECURITY DEFINER predicate that checks whether an exact quarantine storage-key/object-version pair exists in `source_files`. The worker receives no direct table read access. PostgreSQL CI verifies the role boundary and exact-version matching.
+
+
+Migration 025 adds the separate parser-worker role and a lease-fenced queue for source files only after a verified clean scan. The worker receives exact object identity via a narrow claim function and submits normalized rows through a SECURITY DEFINER completion routine. Import job, source records and uploader-attributed audit evidence are committed atomically. PostgreSQL CI asserts no direct parser-role table access and restricted function grants.
