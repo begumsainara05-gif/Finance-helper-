@@ -59,6 +59,23 @@ export function validateOidcUrl(value: string, allowLocalHttp: boolean): URL {
   return parsed;
 }
 
+export function extractBearerAccessToken(tokenPayload: unknown): string {
+  if (!tokenPayload || typeof tokenPayload !== "object" || Array.isArray(tokenPayload)) {
+    throw new Error("The identity provider returned an invalid token response.");
+  }
+  const payload = tokenPayload as Record<string, unknown>;
+  if (
+    typeof payload.access_token !== "string"
+    || !payload.access_token
+    || payload.access_token.length > 16 * 1024
+    || typeof payload.token_type !== "string"
+    || payload.token_type.toLowerCase() !== "bearer"
+  ) {
+    throw new Error("The identity provider returned an invalid token response.");
+  }
+  return payload.access_token;
+}
+
 async function discover(): Promise<{ authorization_endpoint: string; token_endpoint: string }> {
   if (!ISSUER || !CLIENT_ID) throw new Error("OIDC sign-in is not configured for this environment.");
   const issuerUrl = validateOidcUrl(ISSUER, import.meta.env.DEV);
@@ -149,22 +166,14 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
           })
         });
         const tokenPayload = await readJson(response);
-        if (
-          typeof tokenPayload.access_token !== "string"
-          || !tokenPayload.access_token
-          || tokenPayload.access_token.length > 16 * 1024
-          || typeof tokenPayload.token_type !== "string"
-          || tokenPayload.token_type.toLowerCase() !== "bearer"
-        ) {
-          throw new Error("The identity provider returned an invalid token response.");
-        }
+        const accessToken = extractBearerAccessToken(tokenPayload);
         const verify = await fetch("/api/v1/auth/session", {
-          headers: { Authorization: `Bearer ${tokenPayload.access_token}` }
+          headers: { Authorization: `Bearer ${accessToken}` }
         });
         await readJson(verify);
         if (active) {
-          const organizationResult = await financeApi.listOrganizations(tokenPayload.access_token);
-          setAccessToken(tokenPayload.access_token);
+          const organizationResult = await financeApi.listOrganizations(accessToken);
+          setAccessToken(accessToken);
           setOrganizations(organizationResult.items);
           setOrganizationId(organizationResult.items.length === 1 ? organizationResult.items[0].id : "");
           setError(organizationResult.items.length === 0 ? "No active organization membership is linked to this account." : "");
