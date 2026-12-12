@@ -91,4 +91,4 @@ Migration 020 adds the database-side atomic scan-result and retention lifecycle 
 
 This is still not an external scanner/provider integration. No storage adapter, malware engine, cloud queue, worker compute, workload identity, credentials or clean-object parser/download path has been provisioned. The scanner queue is a PostgreSQL outbox and its metadata response is not a signed provider attestation. Keep all data synthetic-only.
 
-Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migrations 019–021 are synthetic schema experiments and must not be applied to production.
+Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migrations 019–022 are synthetic schema experiments and must not be applied to production.
