@@ -138,16 +138,17 @@ BEGIN
            failure_code = 'lease_expired',
            next_attempt_at = clock_timestamp(),
            updated_at = clock_timestamp()
-     WHERE state = 'deleting'
-       AND lease_expires_at < clock_timestamp()
-       AND attempt_count < 5;
+     WHERE quarantine_orphan_deletion_journal.state = 'deleting'
+       AND quarantine_orphan_deletion_journal.lease_expires_at < clock_timestamp()
+       AND quarantine_orphan_deletion_journal.attempt_count < 5;
 
     UPDATE finance_helper_poc.quarantine_orphan_deletion_journal
        SET state = 'dead_letter', lease_token = NULL, lease_expires_at = NULL,
            failure_code = 'retry_exhausted', updated_at = clock_timestamp()
-     WHERE state IN ('failed', 'deleting')
-       AND attempt_count >= 5
-       AND (state <> 'deleting' OR lease_expires_at < clock_timestamp());
+     WHERE quarantine_orphan_deletion_journal.state IN ('failed', 'deleting')
+       AND quarantine_orphan_deletion_journal.attempt_count >= 5
+       AND (quarantine_orphan_deletion_journal.state <> 'deleting'
+            OR quarantine_orphan_deletion_journal.lease_expires_at < clock_timestamp());
 
     RETURN QUERY
     WITH candidates AS (
