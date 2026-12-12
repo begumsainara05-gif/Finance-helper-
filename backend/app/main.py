@@ -15,16 +15,21 @@ from backend.app.api.routes.reconciliation import router as reconciliation_route
 from backend.app.db.postgres import open_postgres_pool
 
 
+def _is_development_poc() -> bool:
+    return os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    """Own the optional PostgreSQL pool for exactly one application lifespan.
+    """Own the optional development-POC PostgreSQL pool for one app lifespan.
 
-    No DSN means no connection attempt and tenant persistence remains unavailable.
-    An explicitly supplied but invalid/unreachable DSN aborts startup rather than
-    leaving a partially configured app. The pool is always closed on shutdown.
+    The POC database is never connected in staging or production, even if a DSN
+    is accidentally present. An explicitly supplied invalid/unreachable DSN in
+    development aborts startup. The pool is always closed on shutdown.
     """
     application.state.postgres_pool = None
-    if os.getenv("FINANCE_HELPER_DATABASE_URL", "").strip():
+    database_url = os.getenv("FINANCE_HELPER_DATABASE_URL", "").strip()
+    if _is_development_poc() and database_url:
         try:
             application.state.postgres_pool = await open_postgres_pool()
         except Exception:
@@ -41,7 +46,7 @@ async def lifespan(application: FastAPI):
             await pool.close()
 
 
-is_development = os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+is_development = _is_development_poc()
 
 app = FastAPI(
     title="Finance Helper API",
