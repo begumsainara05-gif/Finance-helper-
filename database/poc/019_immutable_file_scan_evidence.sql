@@ -2,6 +2,13 @@
 -- Reserves an immutable evidence ledger for future provider-backed scanning.
 -- No application or worker role is authorized to write scan verdicts in this POC.
 
+-- Bind evidence to the exact immutable version returned by intake. NULL is
+-- allowed only while the provider-backed upload adapter does not exist.
+ALTER TABLE finance_helper_poc.source_files
+    ADD COLUMN storage_object_version TEXT
+        CHECK (storage_object_version IS NULL
+               OR length(storage_object_version) BETWEEN 1 AND 512);
+
 CREATE TABLE finance_helper_poc.source_file_scan_attempts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL,
@@ -61,6 +68,73 @@ ALTER TABLE finance_helper_poc.source_file_scan_attempts
 -- privileges. A future scanner role must be separately designed and reviewed.
 REVOKE ALL ON finance_helper_poc.source_file_scan_attempts FROM PUBLIC;
 REVOKE ALL ON finance_helper_poc.source_file_scan_attempts FROM finance_helper_app;
+
+CREATE FUNCTION finance_helper_poc.validate_scan_attempt_source_identity()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = pg_catalog, finance_helper_poc
+AS $$
+DECLARE
+    expected_version TEXT;
+    expected_sha256 TEXT;
+BEGIN
+    SELECT storage_object_version, content_sha256
+      INTO expected_version, expected_sha256
+      FROM finance_helper_poc.source_files
+     WHERE organization_id = NEW.organization_id
+       AND client_id = NEW.client_id
+       AND id = NEW.source_file_id
+     FOR SHARE;
+
+    IF NOT FOUND
+       OR expected_version IS NULL
+       OR NEW.object_version <> expected_version
+       OR NEW.object_sha256 <> expected_sha256 THEN
+        RAISE EXCEPTION
+            'scan attempt must match the authoritative source-file object version and digest'
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION finance_helper_poc.validate_scan_attempt_source_identity() FROM PUBLIC;
+
+CREATE TRIGGER source_file_scan_attempts_match_source_identity
+    BEFORE INSERT ON finance_helper_poc.source_file_scan_attempts
+    FOR EACH ROW
+    EXECUTE FUNCTION finance_helper_poc.validate_scan_attempt_source_identity();
+
+CREATE FUNCTION finance_helper_poc.prevent_source_identity_change_after_scan()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = pg_catalog, finance_helper_poc
+AS $$
+BEGIN
+    IF ROW(NEW.storage_key, NEW.storage_object_version, NEW.content_sha256, NEW.byte_size)
+       IS DISTINCT FROM
+       ROW(OLD.storage_key, OLD.storage_object_version, OLD.content_sha256, OLD.byte_size)
+       AND EXISTS (
+           SELECT 1
+           FROM finance_helper_poc.source_file_scan_attempts
+           WHERE organization_id = OLD.organization_id
+             AND client_id = OLD.client_id
+             AND source_file_id = OLD.id
+       ) THEN
+        RAISE EXCEPTION
+            'source-file object identity cannot change after scan evidence is recorded'
+            USING ERRCODE = '55000';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION finance_helper_poc.prevent_source_identity_change_after_scan() FROM PUBLIC;
+
+CREATE TRIGGER source_files_identity_immutable_after_scan
+    BEFORE UPDATE OF storage_key, storage_object_version, content_sha256, byte_size
+    ON finance_helper_poc.source_files
+    FOR EACH ROW
+    EXECUTE FUNCTION finance_helper_poc.prevent_source_identity_change_after_scan();
 
 CREATE FUNCTION finance_helper_poc.reject_scan_evidence_mutation()
 RETURNS TRIGGER
