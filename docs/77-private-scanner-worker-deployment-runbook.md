@@ -137,3 +137,12 @@ It assumes only the NOLOGIN `finance_helper_parser_worker` role, uses the same p
 Normalized rows, validation summary, import history, source-record rows and the uploader-attributed audit event are committed in one lease-fenced database transaction. Malformed CSV receives a safe generic validation error; storage or internal worker failures use bounded retries and dead-letter after five claims. The parser worker has no direct table grants and submits work only through narrow SECURITY DEFINER routines.
 
 The parser worker environment also accepts `FINANCE_HELPER_IMPORT_PARSER_POLL_SECONDS` (1–60, default 3) and `FINANCE_HELPER_IMPORT_PARSER_RECONNECT_SECONDS` (2–300, default 10). Its database principal must be separate from the API, scanner, intake and orphan-reconciler principals. Its storage identity should have only exact-version object read access for the quarantine prefix; it must not delete or write objects.
+
+
+## 11. Durable orphan deletion journal (migration 026)
+
+The orphan reconciler now records aged inventory candidates before deletion in the PostgreSQL `quarantine_orphan_deletion_journal`. The worker calls only narrow database functions; it cannot directly read or mutate the journal table. The database enforces a 24-hour first-seen grace period, repeats exact key/version registration checks at claim and completion, grants short leases, fences completion with the lease token, stores a digest of the provider receipt, retries failures and dead-letters after five claims.
+
+The worker deletes only a version returned by the journal claim function. If the provider receipt does not identify the exact claimed version, the worker records a generic retryable failure. The worker logs aggregate counts only.
+
+CI exercises journal creation, grace-period blocking, claims, stale-token rejection, mismatched-receipt rejection, retry and successful receipt persistence with synthetic fixtures. This remains undeployed POC code: no AWS bucket, workload identity, database login, monitoring, alerting or independent operational review has been provisioned.
