@@ -46,7 +46,7 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
-DO $
+DO $lock_helper_assertion$
 DECLARE function_is_security_definer BOOLEAN;
 BEGIN
     SELECT prosecdef INTO function_is_security_definer
@@ -55,7 +55,7 @@ BEGIN
     IF function_is_security_definer THEN
         RAISE EXCEPTION 'lock_active_client must execute under caller RLS policies';
     END IF;
-END $;
+END $lock_helper_assertion$;
 
 -- The ordinary app role can insert only tenant-owned exception cases when it
 -- has either the review permission or the reconciliation-run permission.
