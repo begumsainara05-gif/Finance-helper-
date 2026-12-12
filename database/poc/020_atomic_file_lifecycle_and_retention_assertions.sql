@@ -151,10 +151,10 @@ BEGIN
         RAISE EXCEPTION 'FAIL: worker claimed a legal-held file';
     END IF;
 
-    IF NOT finance_helper_poc.fail_source_file_deletion(
+    IF finance_helper_poc.fail_source_file_deletion(
         claimed.organization_id, claimed.job_id, claimed.lease_token,
         'duplicate_completion', interval '5 minutes'
-    ) IS FALSE THEN
+    ) THEN
         RAISE EXCEPTION 'FAIL: stale lease was accepted after completion';
     END IF;
 END;
