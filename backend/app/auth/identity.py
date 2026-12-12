@@ -122,7 +122,7 @@ def verify_access_token(token: str) -> VerifiedIdentity:
             audience=audience,
             leeway=CLOCK_SKEW_SECONDS,
             options={
-                "require": ["exp", "iss", "aud", "sub"],
+                "require": ["exp", "iat", "iss", "aud", "sub"],
                 "verify_signature": True,
                 "verify_exp": True,
                 "verify_iss": True,
