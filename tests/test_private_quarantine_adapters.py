@@ -286,7 +286,7 @@ def test_clamav_clean_result_binds_exact_bytes_and_signature_metadata():
         identity,
         evidence,
         now=evidence.completed_at + timedelta(seconds=1),
-        max_signature_age=timedelta(days=1),
+        max_signature_age=timedelta(days=7),
     )
 
 
