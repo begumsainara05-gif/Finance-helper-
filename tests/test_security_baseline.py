@@ -211,3 +211,19 @@ def test_cors_origin_duplicates_are_normalized() -> None:
         "https://app.example.test, https://app.example.test/",
         development=False,
     ) == ["https://app.example.test"]
+
+
+def test_request_validation_errors_do_not_echo_submitted_values() -> None:
+    secret_value = "SENSITIVE-TAXPAYER-INPUT-DO-NOT-ECHO"
+    response = client.post(
+        f"/api/v1/reconciliation/imports/preview?source_type={secret_value}",
+        content=b"synthetic request body",
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Request validation failed."}
+    assert secret_value not in response.text
+    assert "synthetic request body" not in response.text
+    assert '"input"' not in response.text
+    assert '"ctx"' not in response.text
