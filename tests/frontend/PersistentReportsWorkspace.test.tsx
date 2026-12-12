@@ -4,7 +4,7 @@ import { PersistentReportsWorkspace } from "../../src/components/PersistentRepor
 import { financeApi } from "../../src/api/financeApi";
 import { downloadCsvFile } from "../../src/utils/downloadCsv";
 
-vi.mock("../../src/utils/downloadCsv", () => ({ downloadCsvFile: vi.fn() }));
+vi.mock("../../src/utils/downloadCsv", async (importOriginal) => ({\n  ...(await importOriginal<typeof import("../../src/utils/downloadCsv")>()),\n  downloadCsvFile: vi.fn()\n}));
 
 const session = {
   accessToken: "synthetic-reports-token",
