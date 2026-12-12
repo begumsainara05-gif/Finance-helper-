@@ -89,3 +89,4 @@ Migration `019_immutable_file_scan_evidence.sql` adds a synthetic-only append-on
 
 This is deliberately not a scanner integration: there is no worker role, provider adapter, queue, or scanner credential. No runtime principal can write a verdict, and the ledger does not authorize changing `source_files.scan_state`. Keep the existing quarantine-only guard. A future scanner principal requires a separately reviewed, least-privilege design tied to the selected provider and deployment.
 
+Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migration 019 is a synthetic schema experiment only; no scanner worker, provider integration or clean-state transition exists.
