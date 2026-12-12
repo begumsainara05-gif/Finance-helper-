@@ -124,6 +124,13 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, finance_helper_poc
 AS $$
 BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.scan_state <> 'quarantined' THEN
+            RAISE EXCEPTION 'new source files must enter quarantine'
+                USING ERRCODE = '55000';
+        END IF;
+        RETURN NEW;
+    END IF;
     IF NEW.scan_state IS DISTINCT FROM OLD.scan_state
        AND current_user <> 'finance_helper_file_lifecycle_owner' THEN
         RAISE EXCEPTION
