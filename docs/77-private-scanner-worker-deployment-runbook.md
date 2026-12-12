@@ -4,7 +4,27 @@
 - Scope: dedicated scanner process for the synthetic Finance Helper POC.
 - Data policy: do not use customer, GST, invoice, bank or taxpayer data.
 
-## 1. Worker entrypoint
+## 1. Intake and worker entrypoints
+
+The development-only API exposes `POST /api/v1/imports/quarantine` when the optional private S3 adapter is explicitly configured. It requires the same verified tenant authorization, active client, 4 MiB request cap and organization-scoped idempotency key as the import flow. It stores opaque bytes in the private bucket, persists the immutable object version and SHA-256 in `source_files`, and appends a sanitized `source_file.quarantined` audit event. It does not parse the file. While quarantine storage is configured, the legacy in-process `POST /api/v1/imports` parser is disabled.
+
+A separate intake dispatcher runs:
+
+```bash
+python -m backend.app.workers.run_file_intake_dispatcher
+```
+
+It has database access only through the NOLOGIN intake-worker role and enqueues eligible quarantined records. It has no bucket or scanner credentials. The scanner worker runs:
+
+```bash
+python -m backend.app.workers.run_file_scanner
+```
+
+It has a separate LOGIN principal granted only the NOLOGIN scanner-worker role, plus workload identity for exact-version object reads and private ClamAV access.
+
+The API intake path performs best-effort exact-version deletion if metadata/audit insertion fails. A scheduled orphan inventory/reconciliation process is still required to cover a database commit failure after the request handler returns or a failed compensation. Do not treat best-effort compensation as a complete orphan-cleanup guarantee.
+
+## 2. Worker entrypoint
 
 The worker can be started with:
 
@@ -21,7 +41,7 @@ It performs startup checks before polling:
 
 It processes one leased job at a time. When the queue is empty it sleeps; transient PostgreSQL connection loss triggers a bounded reconnect loop. SIGTERM/SIGINT request graceful shutdown.
 
-## 2. Required environment
+## 3. Required environment
 
 Set values in the deployment platform's secret/configuration manager, never in GitHub files or image layers.
 
@@ -44,13 +64,15 @@ Set values in the deployment platform's secret/configuration manager, never in G
 
 The ClamAV daemon must use UTC timezone because its VERSION protocol does not include an explicit timezone. For a loopback sidecar, the worker and scanner must share the same isolated task/pod network namespace. A remote daemon requires mutual TLS and a private network route.
 
-## 3. Database service principal
+## 4. Database service principals
+
+Create separate LOGIN principals for the intake dispatcher and scanner worker. The intake dispatcher login is granted membership only in `finance_helper_intake_worker`; the scanner login is granted membership only in `finance_helper_scanner_worker`. Neither may be superuser or BYPASSRLS. The API uses its existing application role through the verified tenant transaction.
 
 Create a dedicated LOGIN principal through the approved database administration process and grant it membership in the existing NOLOGIN `finance_helper_scanner_worker` role. Do not grant superuser, `BYPASSRLS`, schema ownership, broad table privileges or membership in API/retention/compliance roles. The worker immediately executes `SET ROLE finance_helper_scanner_worker` and exits if the effective role does not match.
 
 Do not reuse the API database credential. Store the login credential in the deployment secret manager and rotate it under an approved schedule.
 
-## 4. AWS bucket and IAM
+## 5. AWS bucket and IAM
 
 - Dedicated bucket; block all public access at account and bucket levels.
 - Enable versioning and BucketOwnerEnforced ownership.
@@ -60,7 +82,7 @@ Do not reuse the API database credential. Store the login credential in the depl
 - Enable CloudTrail data events or the selected provider's equivalent object-level audit trail.
 - Configure lifecycle only after retention/legal-hold policy and backup deletion semantics are approved; do not use automatic bucket expiry as a substitute for the database legal-hold workflow.
 
-## 5. ClamAV service
+## 6. ClamAV service
 
 - Run a supported, patched ClamAV release in an isolated service/sidecar with a bounded memory/CPU limit and a controlled signature update process.
 - The worker accepts only parseable VERSION metadata and a strict INSTREAM verdict. Unknown output is not clean.
@@ -68,7 +90,7 @@ Do not reuse the API database credential. Store the login credential in the depl
 - Alert on scanner unavailability, stale signatures, malformed responses and dead-letter jobs.
 - Define a human-approved replay procedure for dead-letter jobs. Do not automatically reset them.
 
-## 6. Runtime hardening and observability still required
+## 7. Runtime hardening and observability still required
 
 Before deployment, provide:
 - non-root container, read-only root filesystem, no shell/package manager in runtime image, resource limits and patched base image;
@@ -79,6 +101,6 @@ Before deployment, provide:
 - private storage backup/restore and deletion/retention verification;
 - independent security review and legal/privacy approval.
 
-## 7. Go-live prohibition
+## 8. Go-live prohibition
 
-The current code is not a deployment. No provider account, bucket, KMS key, IAM role, database login, ClamAV daemon, worker compute, monitoring or backups have been configured. The import API remains a development-only in-process parser and is not connected to quarantine storage. Keep all fixtures synthetic and do not expose the app to real financial data.
+The current code is not a deployment. No provider account, bucket, KMS key, IAM roles, database logins, ClamAV daemon, worker compute, monitoring or backups have been configured. The new quarantine endpoint is development-only and is not authorized for real financial files. The clean-file parser/normalization worker and orphan reconciler are not implemented; do not interpret a clean scan as completed import processing. Keep all fixtures synthetic and do not expose the app to real financial data.
