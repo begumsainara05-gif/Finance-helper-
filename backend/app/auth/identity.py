@@ -11,12 +11,13 @@ from functools import lru_cache
 from urllib.parse import urlparse
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError, PyJWKClientConnectionError, PyJWKClientError
 
 from backend.app.auth.models import VerifiedIdentity
+from backend.app.security.token_revocation import InMemoryTokenRevocationStore
 
 bearer_scheme = HTTPBearer(auto_error=False)
 ALLOWED_ALGORITHMS = ("RS256", "ES256")
@@ -157,6 +158,7 @@ def verify_access_token(token: str) -> VerifiedIdentity:
 
 
 async def require_verified_identity(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> VerifiedIdentity:
     if credentials is None or credentials.scheme.lower() != "bearer":
@@ -165,4 +167,27 @@ async def require_verified_identity(
             detail="Bearer authentication is required.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return verify_access_token(credentials.credentials)
+    identity = verify_access_token(credentials.credentials)
+    store = getattr(request.app.state, "token_revocation_store", None)
+    if store is None and os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development":
+        store = InMemoryTokenRevocationStore()
+        request.app.state.token_revocation_store = store
+    if store is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Token revocation protection is not configured.",
+        )
+    try:
+        revoked = await store.is_revoked(identity.token_fingerprint)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Token revocation protection is temporarily unavailable.",
+        ) from None
+    if revoked:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return identity
