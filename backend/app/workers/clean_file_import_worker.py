@@ -1,7 +1,7 @@
 """One-job post-scan CSV normalization worker."""
 from __future__ import annotations
 
-from uuid import UUID
+from datetime import timedelta
 
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
@@ -19,7 +19,7 @@ def _fail_claim(connection, *, organization_id, job_id, lease_token, failure_cod
             """
             SELECT finance_helper_poc.fail_source_file_import_job(%s, %s, %s, %s, %s)
             """,
-            (organization_id, job_id, lease_token, failure_code, "5 minutes"),
+            (organization_id, job_id, lease_token, failure_code, timedelta(minutes=5)),
         ).fetchone()
 
 
@@ -36,7 +36,7 @@ def run_one_import_job(connection, storage: S3QuarantineStorage) -> bool:
             """
             SELECT * FROM finance_helper_poc.claim_source_file_import_jobs(%s, %s)
             """,
-            (1, "10 minutes"),
+            (1, timedelta(minutes=10)),
         ).fetchone()
     if row is None:
         return False
