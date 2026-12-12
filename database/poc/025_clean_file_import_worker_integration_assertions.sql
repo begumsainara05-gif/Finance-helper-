@@ -33,6 +33,15 @@ INSERT INTO finance_helper_poc.source_files (
     repeat('e', 64), 128, 'application/octet-stream', 'quarantined',
     'synthetic-version-c', 'gstr2b', 'parser-fixture-c', repeat('f', 64),
     '12000000-0000-4000-8000-000000000006', now() - interval '1 minute'
+),
+(
+    '16000000-0000-4000-8000-000000000029',
+    '11000000-0000-4000-8000-000000000001',
+    '13000000-0000-4000-8000-000000000001',
+    'quarantine/16000000-0000-4000-8000-000000000029/synthetic-version-d',
+    repeat('7', 64), 128, 'application/octet-stream', 'quarantined',
+    'synthetic-version-d', 'purchase_register', 'parser-fixture-d', repeat('8', 64),
+    '12000000-0000-4000-8000-000000000006', now()
 );
 
 SET LOCAL ROLE finance_helper_file_lifecycle_owner;
@@ -40,7 +49,8 @@ UPDATE finance_helper_poc.source_files
    SET scan_state = 'clean'
  WHERE id IN (
     '16000000-0000-4000-8000-000000000025',
-    '16000000-0000-4000-8000-000000000027'
+    '16000000-0000-4000-8000-000000000027',
+    '16000000-0000-4000-8000-000000000029'
  );
 RESET ROLE;
 
@@ -53,6 +63,7 @@ DECLARE
     import_id UUID;
     attempt INTEGER;
     fail_result BOOLEAN;
+    error_payload JSONB;
 BEGIN
     SELECT finance_helper_poc.enqueue_clean_source_file_import_jobs(100)
       INTO enqueued;
@@ -125,8 +136,30 @@ BEGIN
             RAISE EXCEPTION 'parser retry % did not release its active lease', attempt;
         END IF;
     END LOOP;
+
+    -- A clean file with no valid rows is still recorded as a failed import.
+    -- Its validation summary must retain only the first 50 bounded messages.
+    SELECT * INTO retry_claim
+      FROM finance_helper_poc.claim_source_file_import_jobs(1, interval '10 minutes');
+    IF retry_claim.job_id IS NULL
+       OR retry_claim.source_file_id <> '16000000-0000-4000-8000-000000000029'::uuid THEN
+        RAISE EXCEPTION 'all-invalid clean file was not independently claimable';
+    END IF;
+    SELECT jsonb_agg(
+        jsonb_build_object('row', n, 'message', repeat('x', 300))
+        ORDER BY n
+    ) INTO error_payload
+      FROM generate_series(1, 51) AS n;
+    SELECT finance_helper_poc.complete_source_file_import_job(
+        retry_claim.organization_id, retry_claim.job_id, retry_claim.lease_token,
+        retry_claim.source_file_id, retry_claim.object_version, retry_claim.object_sha256,
+        'test-parser-v1', '[]'::jsonb, error_payload
+    ) INTO import_id;
+    IF import_id IS NULL THEN
+        RAISE EXCEPTION 'all-invalid clean file did not persist its failed import history';
+    END IF;
 END;
-$$;
+$;
 RESET ROLE;
 
 DO $$
@@ -177,6 +210,39 @@ BEGIN
      WHERE source_file_id = '16000000-0000-4000-8000-000000000026';
     IF quarantined_queue_count <> 0 THEN
         RAISE EXCEPTION 'unscanned quarantined file was enqueued for parsing';
+    END IF;
+
+    SELECT count(*) INTO completed_count
+      FROM finance_helper_poc.import_jobs
+     WHERE source_file_id = '16000000-0000-4000-8000-000000000029'
+       AND status = 'failed' AND failure_code = 'no_valid_records'
+       AND valid_record_count = 0 AND invalid_record_count = 51;
+    IF completed_count <> 1 THEN
+        RAISE EXCEPTION 'all-invalid clean file did not persist a failed import summary';
+    END IF;
+    IF (SELECT jsonb_array_length(validation_summary->'errors')
+          FROM finance_helper_poc.import_jobs
+         WHERE source_file_id = '16000000-0000-4000-8000-000000000029') <> 50
+       OR (SELECT validation_summary->>'errors_truncated'
+             FROM finance_helper_poc.import_jobs
+            WHERE source_file_id = '16000000-0000-4000-8000-000000000029') <> 'true' THEN
+        RAISE EXCEPTION 'failed import validation summary was not bounded to 50 errors';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM finance_helper_poc.source_records r
+        JOIN finance_helper_poc.import_jobs i ON i.id = r.import_job_id
+        WHERE i.source_file_id = '16000000-0000-4000-8000-000000000029'
+    ) THEN
+        RAISE EXCEPTION 'all-invalid import unexpectedly persisted source records';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM finance_helper_poc.audit_events a
+        JOIN finance_helper_poc.import_jobs i ON i.id::text = a.entity_id
+        WHERE i.source_file_id = '16000000-0000-4000-8000-000000000029'
+          AND a.event_type = 'source_file.import_processed'
+          AND a.actor_user_id = '12000000-0000-4000-8000-000000000006'
+    ) THEN
+        RAISE EXCEPTION 'all-invalid import did not produce uploader-attributed audit evidence';
     END IF;
 END;
 $$;
