@@ -95,3 +95,6 @@ Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. 
 
 
 Optional Python adapter code is under `backend/app/storage/`; one-job orchestration is under `backend/app/workers/file_scan_worker.py`. It is not wired into the API or deployed. The AWS S3 adapter is explicitly opt-in, requires workload identity and validates bucket privacy/versioning/KMS controls. ClamAV scan results are committed only through the lease-fenced database function. Migration 022 dead-letters jobs after five claimed attempts.
+
+
+The dedicated scanner process entrypoint is `python -m backend.app.workers.run_file_scanner`. It must connect with a dedicated LOGIN service principal that can SET ROLE to the NOLOGIN scanner worker role; it verifies the effective role is not superuser/BYPASSRLS. See `../../docs/77-private-scanner-worker-deployment-runbook.md` for deployment gates. No service principal has been provisioned.
