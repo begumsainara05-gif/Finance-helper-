@@ -128,7 +128,7 @@ The intended future state graph is:
 - Deleted is terminal; deletion is recorded only after provider confirmation.
 - All transitions are tenant-scoped, idempotent, correlated and audited.
 
-Migration 019 is only a schema experiment for attempt evidence. It intentionally grants no principal access and does not implement this state graph.
+Migration 019 is only a schema experiment for attempt evidence. It adds a future object-version field to source-file metadata, verifies each attempt against that authoritative version and digest, and freezes object identity once evidence exists. It intentionally grants no principal access and does not implement this state graph.
 
 ## 7. Required acceptance tests
 
