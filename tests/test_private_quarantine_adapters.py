@@ -92,7 +92,7 @@ def test_s3_settings_require_explicit_provider_and_workload_identity(monkeypatch
     monkeypatch.setenv("AWS_REGION", REGION)
     monkeypatch.setenv("FINANCE_HELPER_S3_KMS_KEY_ID", KMS)
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "never-a-real-key")
-    with pytest.raises(StorageConfigurationError, match="Static AWS access keys"):
+    with pytest.raises(StorageConfigurationError, match="Static/profile AWS credentials"):
         S3QuarantineSettings.from_env()
 
 
