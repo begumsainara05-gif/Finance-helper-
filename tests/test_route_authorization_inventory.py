@@ -152,15 +152,18 @@ def test_every_protected_route_uses_the_same_fail_closed_tenant_dependency() -> 
 
 
 PAGINATED_READ_ROUTES = (
-    "/api/v1/audit-events",
-    "/api/v1/exceptions",
-    "/api/v1/imports",
-    "/api/v1/reconciliation/runs",
-    "/api/v1/exceptions/75000000-0000-4000-8000-000000000001/assignments",
+    ("/api/v1/audit-events", "/api/v1/audit-events"),
+    ("/api/v1/exceptions", "/api/v1/exceptions"),
+    ("/api/v1/imports", "/api/v1/imports"),
+    ("/api/v1/reconciliation/runs", "/api/v1/reconciliation/runs"),
+    (
+        "/api/v1/exceptions/75000000-0000-4000-8000-000000000001/assignments",
+        "/api/v1/exceptions/{case_id}/assignments",
+    ),
 )
 
 
-@pytest.mark.parametrize("path", PAGINATED_READ_ROUTES)
+@pytest.mark.parametrize(("request_path", "route_path"), PAGINATED_READ_ROUTES)
 @pytest.mark.parametrize(
     "query",
     (
@@ -171,11 +174,10 @@ PAGINATED_READ_ROUTES = (
     ),
 )
 def test_paginated_read_routes_reject_out_of_range_query_values(
-    monkeypatch, path: str, query: str
+    monkeypatch, request_path: str, route_path: str, query: str
 ) -> None:
     """Reject invalid pagination before any tenant data query is executed."""
     monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
-    route_path = path.split("?")[0]
     route = next(
         item
         for item in app.routes
@@ -192,7 +194,7 @@ def test_paginated_read_routes_reject_out_of_range_query_values(
     previous = app.dependency_overrides.get(tenant_dependency)
     app.dependency_overrides[tenant_dependency] = lambda: SimpleNamespace()
     try:
-        response = TestClient(app).get(f"{path}?{query}")
+        response = TestClient(app).get(f"{request_path}?{query}")
     finally:
         if previous is None:
             app.dependency_overrides.pop(tenant_dependency, None)
