@@ -308,14 +308,15 @@ def test_audit_events_are_actor_attributed_and_append_only(database_url: str) ->
             await pool.close()
 
     event_id = asyncio.run(scenario())
-    with psycopg.connect(database_url) as connection:
-        with pytest.raises(psycopg.Error) as update_error:
+    with pytest.raises(psycopg.Error) as update_error:
+        with psycopg.connect(database_url) as connection:
             connection.execute(
-                "UPDATE finance_helper_poc.audit_events SET event_data = '{\"tampered\":true}'::jsonb WHERE id = %s",
+                "UPDATE finance_helper_poc.audit_events SET event_data = '{\\"tampered\\":true}'::jsonb WHERE id = %s",
                 (event_id,),
             )
-        assert update_error.value.sqlstate == "55000"
+    assert update_error.value.sqlstate == "55000"
 
-        with pytest.raises(psycopg.Error) as delete_error:
+    with pytest.raises(psycopg.Error) as delete_error:
+        with psycopg.connect(database_url) as connection:
             connection.execute("DELETE FROM finance_helper_poc.audit_events WHERE id = %s", (event_id,))
-        assert delete_error.value.sqlstate == "55000"
+    assert delete_error.value.sqlstate == "55000"
