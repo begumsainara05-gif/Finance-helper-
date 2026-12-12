@@ -68,7 +68,7 @@ LANGUAGE plpgsql
 VOLATILE
 SECURITY INVOKER
 SET search_path = pg_catalog, finance_helper_poc
-AS $
+AS $lock_active_client$
 DECLARE
     current_org UUID;
     client_status TEXT;
@@ -87,6 +87,6 @@ BEGIN
 
     RETURN client_status;
 END;
-$$;
+$lock_active_client$;
 REVOKE ALL ON FUNCTION finance_helper_poc.lock_active_client(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION finance_helper_poc.lock_active_client(UUID) TO finance_helper_app;
