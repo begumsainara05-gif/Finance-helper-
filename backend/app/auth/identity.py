@@ -20,6 +20,11 @@ from backend.app.auth.models import VerifiedIdentity
 bearer_scheme = HTTPBearer(auto_error=False)
 ALLOWED_ALGORITHMS = ("RS256", "ES256")
 CLOCK_SKEW_SECONDS = 30
+MAX_ACCESS_TOKEN_LENGTH = 16 * 1024
+MAX_JWKS_URL_LENGTH = 2048
+MAX_ISSUER_LENGTH = 500
+MAX_AUDIENCE_LENGTH = 255
+MAX_KEY_ID_LENGTH = 256
 
 
 def _auth_configuration() -> tuple[str, str, str]:
@@ -31,27 +36,45 @@ def _auth_configuration() -> tuple[str, str, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication is not configured.",
         )
-
-    parsed = urlparse(jwks_url)
-    is_local_development = (
-        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
-        and parsed.hostname in {"localhost", "127.0.0.1"}
-    )
-    if parsed.scheme != "https" and not is_local_development:
+    if (
+        len(jwks_url) > MAX_JWKS_URL_LENGTH
+        or len(issuer) > MAX_ISSUER_LENGTH
+        or len(audience) > MAX_AUDIENCE_LENGTH
+    ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication configuration is invalid.",
         )
-    issuer_url = urlparse(issuer)
+
+    try:
+        parsed = urlparse(jwks_url)
+        issuer_url = urlparse(issuer)
+        # Accessing hostname/port validates malformed IPv6 literals and ports.
+        jwks_hostname = parsed.hostname
+        issuer_hostname = issuer_url.hostname
+        parsed.port
+        issuer_url.port
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication configuration is invalid.",
+        ) from None
+
+    is_local_development = (
+        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+        and jwks_hostname in {"localhost", "127.0.0.1"}
+    )
     issuer_is_local_development = (
         os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
-        and issuer_url.hostname in {"localhost", "127.0.0.1"}
+        and issuer_hostname in {"localhost", "127.0.0.1"}
     )
     if (
-        not parsed.hostname or parsed.username or parsed.password or parsed.fragment
-        or not issuer_url.hostname or issuer_url.username or issuer_url.password
-        or issuer_url.fragment
+        parsed.scheme not in {"https", "http"}
+        or not jwks_hostname or parsed.username or parsed.password or parsed.fragment
+        or not issuer_hostname or issuer_url.username or issuer_url.password
+        or issuer_url.query or issuer_url.fragment
         or (issuer_url.scheme != "https" and not issuer_is_local_development)
+        or (parsed.scheme != "https" and not is_local_development)
     ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -68,6 +91,12 @@ def _jwks_client(jwks_url: str) -> PyJWKClient:
 
 def verify_access_token(token: str) -> VerifiedIdentity:
     """Verify a signed access token against configured issuer/audience/JWKS."""
+    if not isinstance(token, str) or not token or len(token) > MAX_ACCESS_TOKEN_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     jwks_url, issuer, audience = _auth_configuration()
     try:
         header = jwt.get_unverified_header(token)
@@ -76,6 +105,7 @@ def verify_access_token(token: str) -> VerifiedIdentity:
             algorithm not in ALLOWED_ALGORITHMS
             or not isinstance(header.get("kid"), str)
             or not header.get("kid")
+            or len(header["kid"]) > MAX_KEY_ID_LENGTH
             or "crit" in header
             or "jku" in header
             or "x5u" in header
