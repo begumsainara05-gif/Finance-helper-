@@ -1,4 +1,12 @@
 BEGIN;
+-- Capture an optional registered fixture while running as the migration/test owner.
+CREATE TEMP TABLE orphan_assertion_fixture ON COMMIT DROP AS
+SELECT storage_key, storage_object_version
+  FROM finance_helper_poc.source_files
+ WHERE storage_object_version IS NOT NULL
+ LIMIT 1;
+GRANT SELECT ON orphan_assertion_fixture TO finance_helper_orphan_reconciler_worker;
+
 SET LOCAL ROLE finance_helper_orphan_reconciler_worker;
 DO $$
 DECLARE
@@ -7,8 +15,7 @@ DECLARE
 BEGIN
     SELECT storage_key, storage_object_version
       INTO registered_key, registered_version
-      FROM finance_helper_poc.source_files
-     WHERE storage_object_version IS NOT NULL
+      FROM orphan_assertion_fixture
      LIMIT 1;
     IF registered_key IS NOT NULL THEN
         IF NOT finance_helper_poc.is_registered_source_file_object(registered_key, registered_version) THEN
