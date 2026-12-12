@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { downloadCsvFile } from "../../src/utils/downloadCsv";
+import { downloadCsvFile, escapeCsvCell } from "../../src/utils/downloadCsv";
 
 describe("downloadCsvFile", () => {
   afterEach(() => {
@@ -32,5 +32,28 @@ describe("downloadCsvFile", () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:finance-helper-test");
+  });
+});
+
+
+describe("escapeCsvCell", () => {
+  it.each([
+    ["=1+1", "'=1+1"],
+    ["+SUM(A1:A2)", "'+SUM(A1:A2)"],
+    ["@SUM(A1)", "'@SUM(A1)"],
+    ["-1+2", "'-1+2"],
+    ["\\t=1+1", "'\\t=1+1"],
+    ["\\r=1+1", "'\\r=1+1"],
+    ["\\n=1+1", "'\\n=1+1"],
+    ["  =1+1", "'  =1+1"],
+  ])("neutralizes formula-prefixed cell %j", (input, expected) => {
+    expect(escapeCsvCell(input)).toBe('"'+expected+'"');
+  });
+
+  it("quotes cells and doubles embedded quotes without changing ordinary text", () => {
+    expect(escapeCsvCell('Supplier "North"')).toBe('"Supplier ""North"""');
+    expect(escapeCsvCell("INV-001")).toBe('"\'INV-001"');
+    expect(escapeCsvCell("18AABCA1234F1Z5")).toBe('"18AABCA1234F1Z5"');
+    expect(escapeCsvCell(null)).toBe('""');
   });
 });
