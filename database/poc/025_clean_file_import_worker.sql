@@ -205,7 +205,7 @@ BEGIN
                   AND d.source_file_id = j.source_file_id
                   AND d.status IN ('queued', 'processing', 'blocked_legal_hold', 'failed')
            )
-         ORDER BY j.next_attempt_at, j.created_at, j.id
+         ORDER BY f.created_at, j.created_at, j.id
          LIMIT p_limit
          FOR UPDATE OF j SKIP LOCKED
     ), claimed AS (
