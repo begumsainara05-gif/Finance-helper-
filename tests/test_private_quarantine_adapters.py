@@ -380,3 +380,73 @@ def test_clamav_environment_requires_client_certificate_and_key_pair(monkeypatch
     monkeypatch.delenv("FINANCE_HELPER_CLAMAV_TLS_KEY_FILE", raising=False)
     with pytest.raises(ValueError, match="configured together"):
         ClamAVSettings.from_env()
+
+
+def test_s3_orphan_inventory_lists_only_old_immutable_versions_in_quarantine_prefix():
+    from datetime import datetime, timedelta, timezone
+
+    client = good_s3_client()
+    cutoff = datetime.now(timezone.utc) - timedelta(days=2)
+    client.get_paginator.return_value.paginate.return_value = [
+        {
+            "Versions": [
+                {
+                    "Key": "quarantine/old/object",
+                    "VersionId": "old-version",
+                    "LastModified": cutoff - timedelta(hours=1),
+                },
+                {
+                    "Key": "quarantine/recent/object",
+                    "VersionId": "recent-version",
+                    "LastModified": cutoff + timedelta(hours=1),
+                },
+            ],
+            "DeleteMarkers": [
+                {
+                    "Key": "quarantine/deleted/object",
+                    "VersionId": "delete-marker-version",
+                    "LastModified": cutoff - timedelta(days=5),
+                }
+            ],
+        }
+    ]
+    storage = ready_storage(client)
+    result = storage.list_quarantine_object_versions(older_than=cutoff, max_items=10)
+    assert result == [{
+        "object_key": "quarantine/old/object",
+        "version_id": "old-version",
+        "last_modified": cutoff - timedelta(hours=1),
+    }]
+    client.get_paginator.assert_called_once_with("list_object_versions")
+
+
+def test_s3_orphan_inventory_rejects_invalid_provider_version_metadata():
+    from datetime import datetime, timedelta, timezone
+
+    client = good_s3_client()
+    cutoff = datetime.now(timezone.utc) - timedelta(days=2)
+    client.get_paginator.return_value.paginate.return_value = [{
+        "Versions": [{
+            "Key": "quarantine/invalid/object",
+            "VersionId": "null",
+            "LastModified": cutoff - timedelta(days=1),
+        }]
+    }]
+    with pytest.raises(StorageIntegrityError, match="invalid quarantine version"):
+        ready_storage(client).list_quarantine_object_versions(
+            older_than=cutoff, max_items=10
+        )
+
+
+def test_s3_orphan_inventory_requires_aware_cutoff_and_bounded_batch():
+    from datetime import datetime, timezone
+
+    storage = ready_storage(good_s3_client())
+    with pytest.raises(ValueError, match="aware UTC"):
+        storage.list_quarantine_object_versions(
+            older_than=datetime.now(), max_items=10
+        )
+    with pytest.raises(ValueError, match="between 1 and 500"):
+        storage.list_quarantine_object_versions(
+            older_than=datetime.now(timezone.utc), max_items=501
+        )
