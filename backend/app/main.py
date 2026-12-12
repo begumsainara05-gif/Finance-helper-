@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from redis.asyncio import Redis
 
 from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.audit import router as audit_router
@@ -16,6 +17,12 @@ from backend.app.api.routes.imports import router as imports_router
 from backend.app.api.routes.reconciliation_runs import router as reconciliation_runs_router
 from backend.app.api.routes.reconciliation import router as reconciliation_router
 from backend.app.db.postgres import open_postgres_pool
+from backend.app.security.rate_limit import (
+    InMemorySlidingWindowRateLimiter,
+    RedisSlidingWindowRateLimiter,
+    rate_limit_hmac_key,
+    validate_redis_url,
+)
 
 
 def _is_development_poc() -> bool:
@@ -31,6 +38,30 @@ async def lifespan(application: FastAPI):
     development aborts startup. The pool is always closed on shutdown.
     """
     application.state.postgres_pool = None
+    application.state.rate_limiter = (
+        InMemorySlidingWindowRateLimiter() if _is_development_poc() else None
+    )
+    redis_client = None
+    rate_limit_url = os.getenv("FINANCE_HELPER_REDIS_URL", "").strip()
+    if rate_limit_url:
+        try:
+            safe_url = validate_redis_url(rate_limit_url, development=_is_development_poc())
+            secret = rate_limit_hmac_key()
+            redis_client = Redis.from_url(
+                safe_url,
+                decode_responses=True,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+                health_check_interval=30,
+            )
+            await redis_client.ping()
+            application.state.rate_limiter = RedisSlidingWindowRateLimiter(redis_client, secret)
+        except Exception:
+            if redis_client is not None:
+                await redis_client.aclose()
+            raise RuntimeError(
+                "Rate-limit service initialization failed; application startup aborted."
+            ) from None
     database_url = os.getenv("FINANCE_HELPER_DATABASE_URL", "").strip()
     if _is_development_poc() and database_url:
         try:
@@ -47,6 +78,8 @@ async def lifespan(application: FastAPI):
         application.state.postgres_pool = None
         if pool is not None:
             await pool.close()
+        if redis_client is not None:
+            await redis_client.aclose()
 
 
 is_development = _is_development_poc()
@@ -59,6 +92,9 @@ app = FastAPI(
     openapi_url="/openapi.json" if is_development else None,
     redoc_url=None,
     lifespan=lifespan,
+)
+app.state.rate_limiter = (
+    InMemorySlidingWindowRateLimiter() if is_development else None
 )
 
 # Local browser origins are a development convenience only. Production is
@@ -148,7 +184,44 @@ async def redact_request_validation_details(
 
 @app.middleware("http")
 async def add_baseline_security_headers(request: Request, call_next):
-    response = await call_next(request)
+    path = request.url.path
+    is_auth_request = path.startswith("/api/v1/auth/")
+    is_api_write = path.startswith("/api/v1/") and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+    response = None
+    if is_auth_request or is_api_write:
+        limiter = getattr(request.app.state, "rate_limiter", None)
+        if limiter is None or (
+            isinstance(limiter, InMemorySlidingWindowRateLimiter)
+            and not _is_development_poc()
+        ):
+            response = JSONResponse(
+                status_code=503,
+                content={"detail": "Rate-limit protection is not configured."},
+            )
+        else:
+            scope = "authentication" if is_auth_request else "api-write"
+            limit = 30 if is_auth_request else 120
+            client_host = request.client.host if request.client else "unknown"
+            try:
+                decision = await limiter.check(
+                    scope,
+                    client_host=client_host,
+                    limit=limit,
+                    window_seconds=60,
+                )
+                if not decision.allowed:
+                    response = JSONResponse(
+                        status_code=429,
+                        content={"detail": "Too many requests. Please try again later."},
+                        headers={"Retry-After": str(decision.retry_after_seconds)},
+                    )
+            except Exception:
+                response = JSONResponse(
+                    status_code=503,
+                    content={"detail": "Rate-limit protection is temporarily unavailable."},
+                )
+    if response is None:
+        response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
