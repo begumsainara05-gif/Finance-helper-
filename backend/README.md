@@ -35,4 +35,4 @@ CORS defaults to local development origins only when `FINANCE_HELPER_ENV=develop
 
 See [the preview API contract](../docs/16-import-and-reconciliation-preview.md), [secure file-ingestion design](../docs/64-secure-file-ingestion-design.md), [current development status and release gates](../docs/48-current-development-status-and-release-gates.md), and [the production-readiness gap audit](../docs/63-production-readiness-gap-audit.md) for scope, limitations and release blockers.
 
-Future scanner-worker security contract: see `docs/65-scanner-worker-contract.md`. This is design-only; no scanner, worker, storage provider or production clean-state transition is implemented.
+Optional adapter code now exists in `backend/app/storage/aws_s3.py` and `backend/app/storage/clamav.py`; it is disabled unless explicitly configured and is not wired into the import route. It does not imply a deployed bucket, scanner or worker. See `docs/64-secure-file-ingestion-design.md` and `docs/65-scanner-worker-contract.md`.
