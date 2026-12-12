@@ -209,3 +209,6 @@ Migration `database/poc/022_bounded_scanner_retries.sql` adds a terminal `dead_l
 The worker is intentionally a callable one-job library function, not a deployed daemon or API route. It does not create database credentials, grant role membership, poll continuously, acknowledge external queue messages, expose a parser endpoint, or enable real uploads. The API process must not be given scanner or object-store credentials.
 
 Migration 022 enforces a maximum of five claimed attempts before terminal `dead_letter`. Dead-letter replay must be a separately authorized operator action with a recorded reason; no automatic reset is provided.
+
+
+The process entrypoint is `python -m backend.app.workers.run_file_scanner`. It assumes the dedicated NOLOGIN scanner role and verifies the effective database role has neither superuser nor BYPASSRLS. The worker startup requires successful S3 bucket-security checks and ClamAV VERSION health check. Remote scanner connections require mutual TLS; loopback sidecar connections are permitted without TLS. Deployment requirements are detailed in `docs/77-private-scanner-worker-deployment-runbook.md`.
