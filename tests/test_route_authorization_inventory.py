@@ -49,6 +49,7 @@ PROTECTED_PERMISSIONS = {
 
 VERIFIED_IDENTITY_ROUTES = {
     ("/api/v1/auth/session", "GET"),
+    ("/api/v1/auth/logout", "POST"),
     ("/api/v1/auth/organizations", "GET"),
     ("/api/v1/auth/organizations/{organization_id}/members", "GET"),
 }
