@@ -6,16 +6,20 @@ import pytest
 from fastapi import HTTPException
 from fastapi.routing import APIRoute
 
-from backend.app.main import app
+from backend.app.api.routes.audit import router as audit_router
+from backend.app.api.routes.clients import router as clients_router
+from backend.app.api.routes.exceptions import router as exceptions_router
+from backend.app.api.routes.imports import router as imports_router
 from backend.app.api.routes.reconciliation import preview_import, preview_reconciliation
+from backend.app.api.routes.reconciliation_runs import router as reconciliation_runs_router
 
 
-TENANT_PERSISTENCE_PREFIXES = (
-    "/api/v1/clients",
-    "/api/v1/audit-events",
-    "/api/v1/exceptions",
-    "/api/v1/imports",
-    "/api/v1/reconciliation/runs",
+TENANT_PERSISTENCE_ROUTERS = (
+    clients_router,
+    audit_router,
+    exceptions_router,
+    imports_router,
+    reconciliation_runs_router,
 )
 
 
@@ -32,9 +36,9 @@ def _dependency_tree_has_tenant_guard(dependant) -> bool:
 def test_every_tenant_persistence_route_uses_central_authorization_dependency():
     routes = [
         route
-        for route in app.routes
+        for router in TENANT_PERSISTENCE_ROUTERS
+        for route in router.routes
         if isinstance(route, APIRoute)
-        and any(route.path.startswith(prefix) for prefix in TENANT_PERSISTENCE_PREFIXES)
     ]
     assert routes, "Expected tenant persistence routes to be registered."
 
