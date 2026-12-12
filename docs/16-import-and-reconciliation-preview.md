@@ -2,9 +2,9 @@
 
 ## Status and safety boundary
 
-The current API supports a bounded, stateless preview flow for a **Finance Helper standard CSV template**. It does not claim to parse native GST portal downloads or arbitrary accounting exports. No files, parsed records, reconciliation results or taxpayer information are written to a database or object store.
+The preview endpoints documented here support a bounded, stateless flow for a **Finance Helper standard CSV template**. They do not claim to parse native GST portal downloads or arbitrary accounting exports. For these preview endpoints, no files, parsed records or reconciliation results are written to a database or object store. A separate authenticated, tenant-authorized development persistence POC exists at `POST /api/v1/imports`; it stores normalized rows and import metadata in the synthetic PostgreSQL schema, but does not retain original file bytes. That POC is also development-only and is not approved for real taxpayer data.
 
-The preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They have no authentication or tenant isolation and are for local development with synthetic fixtures only. They are disabled by default; explicitly set `FINANCE_HELPER_ENV=development` to enable them. Interactive API docs and the OpenAPI schema are also hidden outside development mode. Do not expose them publicly or submit real client data.
+The two preview endpoints in this document are disabled when `FINANCE_HELPER_ENV=production`. They are stateless and do not perform authentication or tenant isolation; use them only in local development with synthetic fixtures. They are disabled by default; explicitly set `FINANCE_HELPER_ENV=development` to enable them. The separate `POST /api/v1/imports` persistence POC enforces token and tenant authorization and also requires development mode, but its identity/database architecture is not production-approved. Interactive API docs and the OpenAPI schema are hidden outside development mode. Do not expose any of these development endpoints publicly or submit real client data.
 
 ## Standard CSV template
 
