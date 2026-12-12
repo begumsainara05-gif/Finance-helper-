@@ -5,6 +5,7 @@ internal user, organization membership, role or tenant authorization.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 from functools import lru_cache
 from urllib.parse import urlparse
@@ -133,7 +134,12 @@ def verify_access_token(token: str) -> VerifiedIdentity:
         subject = claims.get("sub")
         if not isinstance(subject, str) or not subject.strip() or len(subject) > 255:
             raise InvalidTokenError("Invalid subject.")
-        return VerifiedIdentity(subject=subject, issuer=issuer)
+        return VerifiedIdentity(
+            subject=subject,
+            issuer=issuer,
+            token_fingerprint=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            expires_at=int(claims["exp"]),
+        )
     except PyJWKClientConnectionError as exc:
         # A provider/JWKS transport outage is an availability failure, not proof
         # that the caller supplied an invalid credential. Keep details private.
