@@ -314,6 +314,24 @@ async def persist_quarantined_file(
             ),
         )
         row = await cursor.fetchone()
+        await context.connection.execute(
+            """
+            INSERT INTO finance_helper_poc.audit_events
+                (organization_id, actor_user_id, event_type, entity_type, entity_id, event_data)
+            VALUES (%s, %s, 'source_file.quarantined', 'source_file', %s, %s)
+            """,
+            (
+                context.organization_id,
+                context.internal_user_id,
+                str(source_file_id),
+                Jsonb({
+                    "source_type": source_type,
+                    "sha256": stored.sha256,
+                    "byte_size": stored.byte_size,
+                    "scan_state": "quarantined",
+                }),
+            ),
+        )
     except Exception:
         # Best-effort compensation for an object whose metadata transaction
         # could not be committed. The periodic orphan reconciler remains a
