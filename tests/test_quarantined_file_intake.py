@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
@@ -81,18 +82,17 @@ def development_mode(monkeypatch):
     monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
 
 
-@pytest.mark.asyncio
-async def test_quarantine_intake_uploads_exact_bytes_and_persists_quarantined_metadata():
+def test_quarantine_intake_uploads_exact_bytes_and_persists_quarantined_metadata():
     connection = FakeConnection()
     storage = FakeStorage()
-    result = await persist_quarantined_file(
+    result = asyncio.run(persist_quarantined_file(
         CONTENT,
         client_id=CLIENT,
         source_type="gstr2b",
         idempotency_key="synthetic-intake-001",
         context=context(connection),
         storage=storage,
-    )
+    ))
     assert result["scan_state"] == "quarantined"
     assert result["scan_dispatch_pending"] is True
     assert result["idempotent_replay"] is False
@@ -123,7 +123,7 @@ async def test_quarantine_intake_same_idempotency_key_replays_without_reupload()
     )
     connection = FakeConnection(existing=existing)
     storage = FakeStorage()
-    result = await persist_quarantined_file(
+    result = asyncio.run(persist_quarantined_file(
         CONTENT,
         client_id=CLIENT,
         source_type="gstr2b",
@@ -157,7 +157,7 @@ async def test_quarantine_intake_rejects_idempotency_key_reuse_with_different_co
             idempotency_key="synthetic-intake-001",
             context=context(FakeConnection(existing=existing)),
             storage=storage,
-        )
+        ))
     assert exc.value.status_code == 409
     assert storage.put_calls == []
 
