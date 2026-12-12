@@ -216,3 +216,11 @@ Migration `026_durable_orphan_deletion_journal.sql` and its PostgreSQL assertion
 The orphan worker now calls the journal functions rather than deleting directly after an inventory/reference check. CI applies migration 026 and exercises grace-period blocking, lease fencing, mismatched provider receipts, retry and successful journal completion with synthetic fixtures. Exact-head CI passed on commit `2a881befd2d4a43dfd0bfc611b45de3b61f436ff` in [run 49029825491](https://github.com/begumsainara05-gif/Finance-helper-/actions/runs/49029825491): backend 305 passed / 49 skipped, PostgreSQL integration 49 passed, frontend 77 tests and 4 Chromium checks passed, and full-history secret scan passed.
 
 This is still a development POC. No cloud bucket, workload identity, database login, worker deployment, alerting or independent security review has been provisioned. The journal covers quarantine orphan objects only; it does not erase normalized records, reconciliation results, audit events, exports, logs, caches or backups. Production remains no-go and real taxpayer/customer data remains prohibited.
+
+
+## 2026-12-13 latest security stack
+
+- Draft PR #91 adds five PostgreSQL authorization regressions: membership revocation, role downgrade, cross-organization file/import isolation, application-role anti-escalation and actor-attributed append-only audit. Exact-head CI run 49031366000 passed all four required jobs (backend 305 passed / 55 skipped; PostgreSQL integration 55 passed; frontend 77 tests, TypeScript/build and four Chromium checks; full-history secret scan). npm audit: zero vulnerabilities.
+- Draft PR #92 adds middleware boundary tests confirming API writes are throttled before route execution, 429 responses preserve security headers and untrusted X-Forwarded-For cannot select the rate-limit identity. Exact-head CI is pending.
+- Keep PRs draft and unmerged. All tests use synthetic data.
+- The release status remains NO-GO for production or real taxpayer data. External identity/account lifecycle, production database/Redis, private object storage/KMS/ClamAV, deployed worker identities, backup/restore, monitoring/on-call, legal/privacy approval, CA-reviewed reconciliation rules, independent penetration/security review and physical-device accessibility sign-off remain external gates.
