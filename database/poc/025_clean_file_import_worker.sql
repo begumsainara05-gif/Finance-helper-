@@ -177,12 +177,12 @@ BEGIN
         RAISE EXCEPTION 'import claim bounds are invalid' USING ERRCODE = '22023';
     END IF;
 
-    UPDATE finance_helper_poc.source_file_import_jobs
+    UPDATE finance_helper_poc.source_file_import_jobs AS expired_job
        SET status = 'dead_letter', lease_token = NULL, lease_expires_at = NULL,
            failure_code = 'attempt_limit_exhausted'
-     WHERE status = 'processing'
-       AND lease_expires_at <= clock_timestamp()
-       AND attempt_count >= 5;
+     WHERE expired_job.status = 'processing'
+       AND expired_job.lease_expires_at <= clock_timestamp()
+       AND expired_job.attempt_count >= 5;
 
     RETURN QUERY
     WITH candidates AS (
