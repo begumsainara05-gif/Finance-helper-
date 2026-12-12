@@ -78,6 +78,19 @@ BEGIN
         RAISE EXCEPTION 'parser claim did not return the expected exact clean object';
     END IF;
 
+    -- The privileged completion routine must reject oversized diagnostics.
+    BEGIN
+        PERFORM finance_helper_poc.complete_source_file_import_job(
+            claimed.organization_id, claimed.job_id, claimed.lease_token,
+            claimed.source_file_id, claimed.object_version, claimed.object_sha256,
+            'test-parser-v1', '[]'::jsonb,
+            jsonb_build_array(jsonb_build_object('row', 2, 'message', repeat('x', 301)))
+        );
+        RAISE EXCEPTION 'oversized parser validation message was accepted';
+    EXCEPTION WHEN SQLSTATE '22023' THEN
+        NULL;
+    END;
+
     -- Invalid row shape must fail before any import record is committed.
     BEGIN
         PERFORM finance_helper_poc.complete_source_file_import_job(
