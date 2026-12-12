@@ -264,7 +264,7 @@ def scanner_identity(content):
 
 
 def version_response():
-    return FakeSocket(b"ClamAV 1.4.2/28000/Mon Dec 12 10:00:00 2026\0")
+    return FakeSocket(b"ClamAV 1.4.2/28000/Sat Dec 12 10:00:00 2026\0")
 
 
 def run_scan(verdict):
