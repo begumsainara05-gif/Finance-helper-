@@ -52,8 +52,8 @@ def _auth_configuration() -> tuple[str, str, str]:
         # Accessing hostname/port validates malformed IPv6 literals and ports.
         jwks_hostname = parsed.hostname
         issuer_hostname = issuer_url.hostname
-        jwks_port = parsed.port
-        issuer_port = issuer_url.port
+        parsed.port
+        issuer_url.port
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
