@@ -95,6 +95,7 @@ async def list_active_memberships(
                 FROM finance_helper_poc.memberships AS membership
                 JOIN finance_helper_poc.organizations AS organization
                   ON organization.id = membership.organization_id
+                 AND organization.status = 'active'
                 WHERE membership.user_id = %s
                   AND membership.status = 'active'
                 ORDER BY organization.name, membership.organization_id
