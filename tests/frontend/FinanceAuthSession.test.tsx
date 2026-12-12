@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FinanceAuthControls, FinanceAuthProvider, extractBearerAccessToken, validateOidcUrl, useFinanceAuth } from "../../src/auth/FinanceAuthProvider";
+import { FinanceAuthControls, FinanceAuthProvider, extractBearerAccessToken, validateOidcUrl, validateRedirectUri, useFinanceAuth } from "../../src/auth/FinanceAuthProvider";
 import { FINANCE_SESSION_INVALID_EVENT } from "../../src/api/financeApi";
 
 const STATE_KEY = "finance-helper.oauth.state";
@@ -158,5 +158,29 @@ describe("OIDC provider URL and token response validation", () => {
     expect(() => extractBearerAccessToken({ access_token: "", token_type: "Bearer" })).toThrow();
     expect(() => extractBearerAccessToken({ access_token: "x".repeat(16 * 1024 + 1), token_type: "Bearer" })).toThrow();
     expect(() => extractBearerAccessToken(null)).toThrow();
+  });
+});
+
+describe("OIDC redirect URI validation", () => {
+  it("accepts a same-origin HTTPS callback path", () => {
+    expect(validateRedirectUri("https://app.example.test/auth/callback", "https://app.example.test", false))
+      .toBe("https://app.example.test/auth/callback");
+  });
+
+  it("rejects cross-origin and insecure callback destinations", () => {
+    expect(() => validateRedirectUri("https://attacker.example/callback", "https://app.example.test", false)).toThrow();
+    expect(() => validateRedirectUri("http://app.example.test/callback", "https://app.example.test", true)).toThrow();
+  });
+
+  it("rejects redirect URIs with credentials, query strings or fragments", () => {
+    expect(() => validateRedirectUri("https://user:pass@app.example.test/callback", "https://app.example.test", false)).toThrow();
+    expect(() => validateRedirectUri("https://app.example.test/callback?next=https://attacker.example", "https://app.example.test", false)).toThrow();
+    expect(() => validateRedirectUri("https://app.example.test/callback#fragment", "https://app.example.test", false)).toThrow();
+  });
+
+  it("allows same-origin loopback callbacks only in development", () => {
+    expect(validateRedirectUri("http://localhost:5173/callback", "http://localhost:5173", true))
+      .toBe("http://localhost:5173/callback");
+    expect(() => validateRedirectUri("http://localhost:5173/callback", "http://localhost:5173", false)).toThrow();
   });
 });
