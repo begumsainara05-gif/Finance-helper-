@@ -98,6 +98,11 @@ def main() -> None:
                         connection = _open_parser_database(database_settings)
                     except Exception:
                         logger.warning("Parser worker database reconnect failed.")
+            except Exception:
+                # Keep internal/provider details out of logs; an active lease
+                # expires safely if a database result transaction did not commit.
+                logger.error("Clean-file import job failed unexpectedly; lease retry will recover it.")
+                time.sleep(poll_seconds)
     finally:
         if connection is not None:
             connection.close()
