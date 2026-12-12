@@ -118,7 +118,8 @@ jobs:
           --health-cmd "pg_isready -U finance_helper -d finance_helper_poc_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5      redis:
+          --health-retries 5
+      redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
