@@ -42,6 +42,46 @@ def make_token(private_key, **overrides):
     return jwt.encode(claims, private_key, algorithm="RS256", headers={"kid": "test-key"})
 
 
+def test_logout_revokes_the_current_access_token(rsa_keys):
+    token = make_token(rsa_keys)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    logout_response = client.post("/api/v1/auth/logout", headers=headers)
+    session_response = client.get("/api/v1/auth/session", headers=headers)
+
+    assert logout_response.status_code == 200
+    assert logout_response.json() == {"logged_out": True}
+    assert session_response.status_code == 401
+    assert session_response.json()["detail"] == "Invalid or expired access token."
+
+
+def test_verified_identity_contains_only_a_one_way_token_fingerprint(rsa_keys):
+    token = make_token(rsa_keys)
+    verified = identity.verify_access_token(token)
+
+    assert verified.token_fingerprint
+    assert verified.token_fingerprint != token
+    assert len(verified.token_fingerprint) == 64
+    assert verified.expires_at > int(datetime.now(timezone.utc).timestamp())
+
+
+def test_token_revocation_store_outage_fails_closed(rsa_keys, monkeypatch):
+    class UnavailableRevocationStore:
+        async def is_revoked(self, fingerprint):
+            raise RuntimeError("private redis connection details")
+
+    monkeypatch.setattr(app.state, "token_revocation_store", UnavailableRevocationStore(), raising=False)
+    token = make_token(rsa_keys)
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Token revocation protection is temporarily unavailable."
+    assert "private redis" not in response.text
+
+
 def test_session_endpoint_requires_bearer_token(monkeypatch):
     monkeypatch.setenv("FINANCE_HELPER_AUTH_JWKS_URL", "https://identity.example/jwks")
     monkeypatch.setenv("FINANCE_HELPER_AUTH_ISSUER", "https://identity.example/")
