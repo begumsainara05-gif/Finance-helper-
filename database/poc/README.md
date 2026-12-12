@@ -120,3 +120,5 @@ The `027_supabase_runtime_role.sql` and assertion pair model a dedicated API log
 - The assertion checks role flags, NOINHERIT behavior, membership, and the resolver/application table privilege boundary.
 
 This is a provider-role compatibility experiment against disposable PostgreSQL, not proof of successful login to the live Supabase project. Supabase documents custom roles and the shared-pooler username format; the exact live endpoint, role password, and network connection still require a separate project-specific check.
+
+The 027 role assertions are included in the PostgreSQL CI job after all schema/worker POC migrations and before the Python repository integration tests.
