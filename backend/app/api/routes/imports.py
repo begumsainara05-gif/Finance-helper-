@@ -291,11 +291,11 @@ async def persist_quarantined_file(
         cursor = await context.connection.execute(
             """
             INSERT INTO finance_helper_poc.source_files (
-                id, organization_id, client_id, storage_key, content_sha256,
+                id, organization_id, client_id, uploaded_by_user_id, storage_key, content_sha256,
                 byte_size, detected_content_type, scan_state,
                 storage_object_version, source_type, idempotency_key, request_sha256
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, 'application/octet-stream',
+                %s, %s, %s, %s, %s, %s, %s, 'application/octet-stream',
                 'quarantined', %s, %s, %s, %s
             )
             RETURNING id::text, created_at
@@ -304,6 +304,7 @@ async def persist_quarantined_file(
                 str(source_file_id),
                 str(context.organization_id),
                 str(client_id),
+                str(context.internal_user_id),
                 stored.object_key,
                 stored.sha256,
                 stored.byte_size,
