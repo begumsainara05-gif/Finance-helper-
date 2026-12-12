@@ -7,6 +7,11 @@ import os
 import psycopg
 import pytest
 
+from backend.app.auth.authorization import (
+    ActiveMembershipRequiredError,
+    PermissionDeniedError,
+    authorized_tenant_transaction,
+)
 from backend.app.auth.models import VerifiedIdentity
 from backend.app.auth.repository import (
     get_active_membership,
@@ -254,6 +259,123 @@ def test_member_directory_requires_current_owner_or_admin_membership(
                 pool, internal_user_id=USER_REVOKED, organization_id=ORG_A
             )
             assert revoked_admin_members == []
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+
+def test_membership_revocation_blocks_the_next_protected_transaction(
+    database_url: str,
+) -> None:
+    """A previously valid identity loses tenant access after membership revocation."""
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            identity = VerifiedIdentity("resolver-user-a", ISSUER)
+            # Prove the synthetic account is initially authorized.
+            async with authorized_tenant_transaction(
+                pool,
+                identity=identity,
+                organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                assert context.internal_user_id == USER_A
+                assert context.role == "owner"
+
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    """
+                    UPDATE finance_helper_poc.memberships
+                    SET status = 'revoked'
+                    WHERE organization_id = %s AND user_id = %s
+                    """,
+                    (ORG_A, USER_A),
+                )
+            try:
+                with pytest.raises(ActiveMembershipRequiredError):
+                    async with authorized_tenant_transaction(
+                        pool,
+                        identity=identity,
+                        organization_id=ORG_A,
+                        required_permission="clients.read",
+                    ):
+                        pytest.fail("revoked membership unexpectedly authorized")
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        """
+                        UPDATE finance_helper_poc.memberships
+                        SET status = 'active', role = 'owner'
+                        WHERE organization_id = %s AND user_id = %s
+                        """,
+                        (ORG_A, USER_A),
+                    )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_role_demotion_blocks_previously_allowed_mutation(
+    database_url: str,
+) -> None:
+    """Permission is recalculated from the current role on every new transaction."""
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            identity = VerifiedIdentity("resolver-user-a", ISSUER)
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    """
+                    UPDATE finance_helper_poc.memberships
+                    SET role = 'viewer', status = 'active'
+                    WHERE organization_id = %s AND user_id = %s
+                    """,
+                    (ORG_A, USER_A),
+                )
+            try:
+                with pytest.raises(PermissionDeniedError):
+                    async with authorized_tenant_transaction(
+                        pool,
+                        identity=identity,
+                        organization_id=ORG_A,
+                        required_permission="clients.manage",
+                    ):
+                        pytest.fail("viewer unexpectedly retained client mutation permission")
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        """
+                        UPDATE finance_helper_poc.memberships
+                        SET role = 'owner', status = 'active'
+                        WHERE organization_id = %s AND user_id = %s
+                        """,
+                        (ORG_A, USER_A),
+                    )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_role_from_another_organization_cannot_escalate_current_tenant(
+    database_url: str,
+) -> None:
+    """An owner role in ORG_A does not transfer to reviewer membership in ORG_B."""
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            identity = VerifiedIdentity("resolver-user-a", ISSUER)
+            with pytest.raises(PermissionDeniedError):
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=identity,
+                    organization_id=ORG_B,
+                    required_permission="clients.manage",
+                ):
+                    pytest.fail("ORG_A owner privilege leaked into ORG_B")
         finally:
             await pool.close()
 
