@@ -78,6 +78,7 @@ class S3QuarantineStorage:
 
     def __init__(self, settings: S3QuarantineSettings, client: Any | None = None):
         self.settings = settings
+        self._bucket_validated = False
         if client is None:
             try:
                 import boto3
@@ -92,6 +93,7 @@ class S3QuarantineStorage:
 
     def validate_bucket_security(self) -> None:
         """Fail closed unless the bucket's required controls are enabled."""
+        self._bucket_validated = False
         self._client.head_bucket(Bucket=self.settings.bucket)
         versioning = self._client.get_bucket_versioning(Bucket=self.settings.bucket)
         if versioning.get("Status") != "Enabled":
@@ -119,6 +121,13 @@ class S3QuarantineStorage:
         )
         if not valid:
             raise StorageConfigurationError("The bucket must enforce the configured dedicated KMS key.")
+        self._bucket_validated = True
+
+    def _require_bucket_validated(self) -> None:
+        if not self._bucket_validated:
+            raise StorageConfigurationError(
+                "Validate private bucket controls before any object operation."
+            )
 
     def put_quarantined_object(
         self,
@@ -128,6 +137,7 @@ class S3QuarantineStorage:
         expected_sha256: str | None = None,
     ) -> StoredObjectVersion:
         """Store bounded bytes under a random key and require a provider version ID."""
+        self._require_bucket_validated()
         if not isinstance(content, bytes) or not 1 <= len(content) <= self.settings.max_object_bytes:
             raise ValueError("Object size is outside the configured upload limit.")
         digest = hashlib.sha256(content).hexdigest()
@@ -163,6 +173,7 @@ class S3QuarantineStorage:
         expected_size: int,
     ) -> bytes:
         """Read only the specified immutable version and independently verify it."""
+        self._require_bucket_validated()
         if not version_id or version_id == "null":
             raise ValueError("An immutable object version is required.")
         if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
@@ -199,6 +210,7 @@ class S3QuarantineStorage:
 
     def delete_exact_version(self, *, object_key: str, version_id: str) -> dict[str, Any]:
         """Delete one immutable version; caller must persist and verify the receipt."""
+        self._require_bucket_validated()
         if not version_id or version_id == "null":
             raise ValueError("An exact immutable object version is required for deletion.")
         response = self._client.delete_object(
