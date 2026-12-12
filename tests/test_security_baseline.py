@@ -1,5 +1,7 @@
 import importlib
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 import backend.app.main as main_module
@@ -163,3 +165,49 @@ def test_production_cors_defaults_to_deny_all_origins(monkeypatch) -> None:
 
     assert cors.kwargs["allow_origins"] == []
     assert cors.kwargs["allow_credentials"] is False
+
+
+def test_production_cors_accepts_only_exact_https_origins() -> None:
+    assert main_module._parse_cors_origins(
+        "https://app.example.test,https://admin.example.test/",
+        development=False,
+    ) == ["https://app.example.test", "https://admin.example.test"]
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://app.example.test",
+        "https://app.example.test/path",
+        "https://app.example.test?tenant=1",
+        "https://user:password@app.example.test",
+        "https://app.example.test:99999",
+        "https://*.example.test",
+        "javascript://app.example.test",
+    ],
+)
+def test_production_cors_rejects_non_exact_or_insecure_origins(origin: str) -> None:
+    with pytest.raises(RuntimeError):
+        main_module._parse_cors_origins(origin, development=False)
+
+
+def test_local_http_cors_is_allowed_only_for_loopback_in_development() -> None:
+    assert main_module._parse_cors_origins(
+        "http://localhost:5173,http://127.0.0.1:5173,http://[::1]:5173",
+        development=True,
+    ) == [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://[::1]:5173",
+    ]
+    with pytest.raises(RuntimeError):
+        main_module._parse_cors_origins("http://app.example.test", development=True)
+    with pytest.raises(RuntimeError):
+        main_module._parse_cors_origins("http://localhost:5173", development=False)
+
+
+def test_cors_origin_duplicates_are_normalized() -> None:
+    assert main_module._parse_cors_origins(
+        "https://app.example.test, https://app.example.test/",
+        development=False,
+    ) == ["https://app.example.test"]
