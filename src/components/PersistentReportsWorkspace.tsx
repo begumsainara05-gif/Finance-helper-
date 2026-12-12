@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { financeApi, type ApiAuditEvent, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
-import { downloadCsvFile } from "../utils/downloadCsv";
+import { downloadCsvFile, escapeCsvCell } from "../utils/downloadCsv";
 import { Activity, AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Download, FileSpreadsheet, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 
 type RunSummary = {
@@ -14,12 +14,6 @@ function dateLabel(value: string | null): string {
   return Number.isNaN(date.getTime()) ? "Date unavailable" : new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium", timeStyle: "short"
   }).format(date);
-}
-
-function safeCsv(value: unknown): string {
-  const raw = String(value ?? "");
-  const safe = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
-  return '"' + safe.replace(/"/g, '""') + '"';
 }
 
 function exportRun(run: ApiRun, summary: RunSummary, clientName: string) {
@@ -47,7 +41,7 @@ function exportRun(run: ApiRun, summary: RunSummary, clientName: string) {
       ];
     })
   ];
-  const csv = rows.map(row => row.map(safeCsv).join(",")).join("\r\n");
+  const csv = rows.map(row => row.map(escapeCsvCell).join(",")).join("\r\n");
   downloadCsvFile(["\uFEFF", csv], `finance-helper-run-${summary.id.slice(0, 8)}.csv`);
 }
 
