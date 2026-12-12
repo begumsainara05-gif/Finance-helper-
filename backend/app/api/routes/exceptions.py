@@ -75,9 +75,9 @@ async def _case_client_id(context: AuthorizedTenantContext, case_id: UUID) -> st
         """
         SELECT client_id::text
         FROM finance_helper_poc.exception_cases
-        WHERE id = %s
+        WHERE id = %s AND organization_id = %s
         """,
-        (str(case_id),),
+        (str(case_id), str(context.organization_id)),
     )
     row = await cursor.fetchone()
     if row is None:
@@ -96,8 +96,8 @@ async def list_exceptions(
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("exceptions.read")),
 ) -> dict:
     _require_development_poc()
-    clauses = []
-    params: list[object] = []
+    clauses = ["ec.organization_id = %s"]
+    params: list[object] = [str(context.organization_id)]
     if client_id is not None:
         clauses.append("client_id = %s")
         params.append(str(client_id))
@@ -152,10 +152,10 @@ async def list_case_comments(
         """
         SELECT id::text, author_user_id::text, body, created_at
         FROM finance_helper_poc.case_comments
-        WHERE exception_case_id = %s
+        WHERE exception_case_id = %s AND organization_id = %s
         ORDER BY created_at, id
         """,
-        (str(case_id),),
+        (str(case_id), str(context.organization_id)),
     )
     return {
         "items": [
@@ -265,10 +265,10 @@ async def update_exception_status(
         """
         UPDATE finance_helper_poc.exception_cases
         SET status = %s
-        WHERE id = %s AND status <> %s
+        WHERE id = %s AND organization_id = %s AND status <> %s
         RETURNING id::text, status
         """,
-        (payload.status, str(case_id), payload.status),
+        (payload.status, str(case_id), str(context.organization_id), payload.status),
     )
     changed = await cursor.fetchone()
     if changed is not None:
@@ -281,8 +281,8 @@ async def update_exception_status(
         return {"id": changed[0], "status": changed[1]}
 
     cursor = await context.connection.execute(
-        "SELECT id::text, status FROM finance_helper_poc.exception_cases WHERE id = %s",
-        (str(case_id),),
+        "SELECT id::text, status FROM finance_helper_poc.exception_cases WHERE id = %s AND organization_id = %s",
+        (str(case_id), str(context.organization_id)),
     )
     existing = await cursor.fetchone()
     if existing is None:
@@ -307,9 +307,9 @@ async def list_exception_assignments(
         """
         SELECT count(*)
         FROM finance_helper_poc.exception_assignments
-        WHERE exception_case_id = %s
+        WHERE exception_case_id = %s AND organization_id = %s
         """,
-        (str(case_id),),
+        (str(case_id), str(context.organization_id)),
     )
     total_count = (await count_cursor.fetchone())[0]
     cursor = await context.connection.execute(
@@ -317,11 +317,11 @@ async def list_exception_assignments(
         SELECT id::text, assigned_user_id::text, assigned_by_user_id::text,
                status, assigned_at, revoked_at
         FROM finance_helper_poc.exception_assignments
-        WHERE exception_case_id = %s
+        WHERE exception_case_id = %s AND organization_id = %s
         ORDER BY assigned_at DESC, id DESC
         LIMIT %s OFFSET %s
         """,
-        (str(case_id), limit, offset),
+        (str(case_id), str(context.organization_id), limit, offset),
     )
     return {
         "items": [
@@ -358,11 +358,12 @@ async def revoke_exception_assignment(
         SET status = 'revoked', revoked_at = now()
         WHERE id = %s
           AND exception_case_id = %s
+          AND organization_id = %s
           AND status = 'active'
         RETURNING id::text, assigned_user_id::text, assigned_by_user_id::text,
                   status, assigned_at, revoked_at
         """,
-        (str(assignment_id), str(case_id)),
+        (str(assignment_id), str(case_id), str(context.organization_id)),
     )
     changed = await cursor.fetchone()
     if changed is not None:
