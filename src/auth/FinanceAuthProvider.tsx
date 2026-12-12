@@ -38,8 +38,48 @@ function randomValue(size = 32): string {
   return base64Url(bytes);
 }
 
+export function validateOidcUrl(value: string, allowLocalHttp: boolean): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error("The identity provider metadata contains an invalid URL.");
+  }
+  const localDevelopment = allowLocalHttp
+    && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  if (
+    !parsed.hostname
+    || parsed.username
+    || parsed.password
+    || parsed.hash
+    || (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && localDevelopment))
+  ) {
+    throw new Error("The identity provider must use a valid HTTPS URL.");
+  }
+  return parsed;
+}
+
+export function extractBearerAccessToken(tokenPayload: unknown): string {
+  if (!tokenPayload || typeof tokenPayload !== "object" || Array.isArray(tokenPayload)) {
+    throw new Error("The identity provider returned an invalid token response.");
+  }
+  const payload = tokenPayload as Record<string, unknown>;
+  if (
+    typeof payload.access_token !== "string"
+    || !payload.access_token
+    || payload.access_token.length > 16 * 1024
+    || typeof payload.token_type !== "string"
+    || payload.token_type.toLowerCase() !== "bearer"
+  ) {
+    throw new Error("The identity provider returned an invalid token response.");
+  }
+  return payload.access_token;
+}
+
 async function discover(): Promise<{ authorization_endpoint: string; token_endpoint: string }> {
   if (!ISSUER || !CLIENT_ID) throw new Error("OIDC sign-in is not configured for this environment.");
+  const issuerUrl = validateOidcUrl(ISSUER, import.meta.env.DEV);
+  if (issuerUrl.search) throw new Error("The configured identity issuer URL must not contain a query string.");
   const response = await fetch(`${ISSUER.endsWith("/") ? ISSUER.slice(0, -1) : ISSUER}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("The identity provider discovery request failed.");
   const metadata = await response.json();
@@ -47,9 +87,7 @@ async function discover(): Promise<{ authorization_endpoint: string; token_endpo
     throw new Error("The identity provider metadata did not match the configured issuer.");
   }
   for (const endpoint of [metadata.authorization_endpoint, metadata.token_endpoint]) {
-    const parsed = new URL(endpoint);
-    const localDevelopment = import.meta.env.DEV && ["localhost", "127.0.0.1"].includes(parsed.hostname);
-    if (parsed.protocol !== "https:" && !localDevelopment) throw new Error("The identity provider must use HTTPS.");
+    validateOidcUrl(endpoint, import.meta.env.DEV);
   }
   return metadata;
 }
@@ -128,16 +166,14 @@ export function FinanceAuthProvider({ children }: { children: ReactNode }) {
           })
         });
         const tokenPayload = await readJson(response);
-        if (typeof tokenPayload.access_token !== "string" || !tokenPayload.access_token) {
-          throw new Error("The identity provider did not return an access token.");
-        }
+        const accessToken = extractBearerAccessToken(tokenPayload);
         const verify = await fetch("/api/v1/auth/session", {
-          headers: { Authorization: `Bearer ${tokenPayload.access_token}` }
+          headers: { Authorization: `Bearer ${accessToken}` }
         });
         await readJson(verify);
         if (active) {
-          const organizationResult = await financeApi.listOrganizations(tokenPayload.access_token);
-          setAccessToken(tokenPayload.access_token);
+          const organizationResult = await financeApi.listOrganizations(accessToken);
+          setAccessToken(accessToken);
           setOrganizations(organizationResult.items);
           setOrganizationId(organizationResult.items.length === 1 ? organizationResult.items[0].id : "");
           setError(organizationResult.items.length === 0 ? "No active organization membership is linked to this account." : "");
