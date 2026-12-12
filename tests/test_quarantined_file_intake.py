@@ -104,9 +104,10 @@ def test_quarantine_intake_uploads_exact_bytes_and_persists_quarantined_metadata
     assert storage.put_calls[0]["content"] == CONTENT
     assert storage.put_calls[0]["expected_sha256"] == result["sha256"]
     insert = next((query, params) for query, params in connection.calls if "INSERT INTO finance_helper_poc.source_files" in query)
-    assert insert[1][6] == "synthetic-object-version"
-    assert insert[1][7] == "gstr2b"
-    assert insert[1][8] == "synthetic-intake-001"
+    assert insert[1][3] == "12000000-0000-4000-8000-000000000004"
+    assert insert[1][7] == "synthetic-object-version"
+    assert insert[1][8] == "gstr2b"
+    assert insert[1][9] == "synthetic-intake-001"
     assert "'quarantined'" in insert[0]
 
 
