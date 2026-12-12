@@ -230,7 +230,7 @@ def test_request_validation_errors_do_not_echo_submitted_values() -> None:
 
 
 def test_csv_template_errors_do_not_echo_untrusted_header_names() -> None:
-    sensitive_header = "SENSITIVE-TAXPAYER-HEADER-DO-NOT-ECHO"
+    sensitive_header = "sensitive-taxpayer-header-do-not-echo"
     header = CSV_HEADER.rstrip() + "," + sensitive_header + "\n"
     row = VALID_ROW.rstrip() + ",synthetic-value\n"
     response = client.post(
