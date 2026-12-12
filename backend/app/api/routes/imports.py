@@ -409,7 +409,8 @@ async def create_import(
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("imports.create")),
 ) -> dict:
     _require_development_poc()
-    if getattr(request.app.state, "quarantine_storage", None) is not None:
+    app_state = getattr(getattr(request, "app", None), "state", None)
+    if getattr(app_state, "quarantine_storage", None) is not None:
         raise HTTPException(
             status_code=503,
             detail="Direct in-process parsing is disabled while private quarantine is configured.",
