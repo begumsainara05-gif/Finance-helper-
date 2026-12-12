@@ -236,4 +236,7 @@ The synthetic adapter tests are in `tests/test_private_quarantine_adapters.py`; 
 
 Storage/scanner/provider exceptions are mapped to fixed bounded failure codes; raw provider messages and scanner output are not returned. Database failures during evidence persistence leave the lease to expire for safe retry. Migration 022 dead-letters jobs after five claimed attempts. Unit tests use synthetic fixtures and fake provider/daemon/database ports.
 
-The worker function is not a runnable deployed service. It still needs a reviewed workload entrypoint, a least-privilege database login granted membership in the NOLOGIN scanner role, AWS task/instance/web-identity role, private network access to ClamAV, secret-free deployment configuration, alerting and an approved replay process for dead-letter jobs.
+The worker library now has a dedicated process entrypoint at `backend/app/workers/run_file_scanner.py`. It performs startup validation, assumes the NOLOGIN scanner role, checks the private S3 bucket and ClamAV metadata, polls one leased job at a time, and reconnects after transient database loss. It is not deployed. It still needs a reviewed workload deployment, a least-privilege database login granted membership in the NOLOGIN scanner role, AWS task/instance/web-identity role, private network access to ClamAV, secret-free deployment configuration, alerting and an approved replay process for dead-letter jobs.
+
+
+See `docs/77-private-scanner-worker-deployment-runbook.md` for the exact configuration and remaining infrastructure gates. Remote ClamAV endpoints require TLS CA validation and mutual TLS; a loopback sidecar is the only non-TLS mode.
