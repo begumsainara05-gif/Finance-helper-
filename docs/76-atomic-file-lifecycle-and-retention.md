@@ -36,7 +36,7 @@ The database does not delete object bytes. A real storage adapter must execute t
 
 - This migration does not provision cloud storage, queues, malware scanning, worker compute, KMS, secrets, DNS or TLS.
 - Scanner and retention database roles are NOLOGIN. A reviewed deployment must provision workload identities and grant only the corresponding role; do not share API credentials with workers.
-- A clean verdict is evidence about a specific object version, not permission for the parser to read it. A separate clean-object read path and parser isolation are still required.
+- A clean verdict is evidence about a specific object version, not blanket permission to read it. Migration 025 adds a separate parser-role lease and exact-version read path for clean files; that worker remains undeployed and requires independent review and workload-identity controls.
 - Deletion marks the source-file metadata as deleted after the provider receipt. It does not cascade-delete normalized import rows, reconciliation outputs, audit history, backups or unrelated records. Those require a separately approved data-class retention schedule and deletion workflow.
 - A legal hold is represented by a hashed opaque reference; this does not determine whether a hold is legally valid. Qualified counsel/compliance owners must control the role and approve each hold.
 - The retention queue is a database outbox, not a provider queue or scheduler. A supervised worker and alerting are still required.
