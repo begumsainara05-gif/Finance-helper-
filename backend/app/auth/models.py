@@ -8,3 +8,5 @@ class VerifiedIdentity:
 
     subject: str
     issuer: str
+    token_fingerprint: str = ""
+    expires_at: int = 0
