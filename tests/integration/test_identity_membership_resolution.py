@@ -11,6 +11,7 @@ from backend.app.auth.models import VerifiedIdentity
 from backend.app.auth.repository import (
     get_active_membership,
     list_active_memberships,
+    list_active_organization_members,
     resolve_internal_user_id,
 )
 from backend.app.db.postgres import PostgresSettings, open_postgres_pool
@@ -194,6 +195,37 @@ def test_membership_listing_hides_suspended_and_closed_organizations(database_ur
                         "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
                         (ORG_B,),
                     )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_member_directory_hides_members_when_organization_is_suspended_or_closed(
+    database_url: str,
+) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            for inactive_status in ("suspended", "closed"):
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = %s WHERE id = %s",
+                        (inactive_status, ORG_A),
+                    )
+                try:
+                    members = await list_active_organization_members(
+                        pool,
+                        internal_user_id=USER_A,
+                        organization_id=ORG_A,
+                    )
+                    assert members == []
+                finally:
+                    with psycopg.connect(database_url) as connection:
+                        connection.execute(
+                            "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                            (ORG_A,),
+                        )
         finally:
             await pool.close()
 

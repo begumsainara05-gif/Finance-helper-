@@ -156,10 +156,14 @@ async def list_active_organization_members(
             )
             cursor = await connection.execute(
                 """
-                SELECT user_id::text, role
-                FROM finance_helper_poc.memberships
-                WHERE organization_id = %s AND status = 'active'
-                ORDER BY role, user_id
+                SELECT membership.user_id::text, membership.role
+                FROM finance_helper_poc.memberships AS membership
+                JOIN finance_helper_poc.organizations AS organization
+                  ON organization.id = membership.organization_id
+                 AND organization.status = 'active'
+                WHERE membership.organization_id = %s
+                  AND membership.status = 'active'
+                ORDER BY membership.role, membership.user_id
                 """,
                 (org_id,),
             )
