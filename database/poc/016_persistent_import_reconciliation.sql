@@ -66,7 +66,7 @@ CREATE OR REPLACE FUNCTION finance_helper_poc.lock_active_client(target_client_i
 RETURNS TEXT
 LANGUAGE plpgsql
 VOLATILE
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path = pg_catalog, finance_helper_poc
 AS $lock_active_client$
 DECLARE
@@ -75,6 +75,11 @@ DECLARE
 BEGIN
     current_org := NULLIF(current_setting('app.current_organization_id', true), '')::uuid;
     IF current_org IS NULL OR target_client_id IS NULL THEN
+        RETURN NULL;
+    END IF;
+    -- This privileged lock helper is callable only inside an imports.create
+    -- authorization context established from a verified identity.
+    IF NOT finance_helper_poc.has_permission('imports.create') THEN
         RETURN NULL;
     END IF;
 
