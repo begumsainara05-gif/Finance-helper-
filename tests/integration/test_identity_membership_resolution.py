@@ -230,3 +230,31 @@ def test_member_directory_hides_members_when_organization_is_suspended_or_closed
             await pool.close()
 
     asyncio.run(scenario())
+
+
+def test_member_directory_requires_current_owner_or_admin_membership(
+    database_url: str,
+) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            owner_members = await list_active_organization_members(
+                pool, internal_user_id=USER_A, organization_id=ORG_A
+            )
+            assert {member.user_id for member in owner_members} == {USER_A, USER_REVOKED}
+
+            # USER_A is a reviewer in ORG_B, so must not enumerate its members.
+            reviewer_members = await list_active_organization_members(
+                pool, internal_user_id=USER_A, organization_id=ORG_B
+            )
+            assert reviewer_members == []
+
+            # A revoked former admin must not retain directory access.
+            revoked_admin_members = await list_active_organization_members(
+                pool, internal_user_id=USER_REVOKED, organization_id=ORG_A
+            )
+            assert revoked_admin_members == []
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
