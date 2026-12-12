@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
+import hashlib
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -82,17 +83,21 @@ def development_mode(monkeypatch):
     monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
 
 
+def invoke(*args, **kwargs):
+    return asyncio.run(persist_quarantined_file(*args, **kwargs))
+
+
 def test_quarantine_intake_uploads_exact_bytes_and_persists_quarantined_metadata():
     connection = FakeConnection()
     storage = FakeStorage()
-    result = asyncio.run(persist_quarantined_file(
+    result = invoke(
         CONTENT,
         client_id=CLIENT,
         source_type="gstr2b",
         idempotency_key="synthetic-intake-001",
         context=context(connection),
         storage=storage,
-    ))
+    )
     assert result["scan_state"] == "quarantined"
     assert result["scan_dispatch_pending"] is True
     assert result["idempotent_replay"] is False
@@ -105,10 +110,9 @@ def test_quarantine_intake_uploads_exact_bytes_and_persists_quarantined_metadata
     assert "'quarantined'" in insert[0]
 
 
-@pytest.mark.asyncio
-async def test_quarantine_intake_same_idempotency_key_replays_without_reupload():
-    digest = __import__("hashlib").sha256(CONTENT).hexdigest()
-    request_hash = __import__("hashlib").sha256(
+def test_quarantine_intake_same_idempotency_key_replays_without_reupload():
+    digest = hashlib.sha256(CONTENT).hexdigest()
+    request_hash = hashlib.sha256(
         f"{CLIENT}|gstr2b|{len(CONTENT)}|{digest}".encode("utf-8")
     ).hexdigest()
     existing = (
@@ -123,7 +127,7 @@ async def test_quarantine_intake_same_idempotency_key_replays_without_reupload()
     )
     connection = FakeConnection(existing=existing)
     storage = FakeStorage()
-    result = asyncio.run(persist_quarantined_file(
+    result = invoke(
         CONTENT,
         client_id=CLIENT,
         source_type="gstr2b",
@@ -136,8 +140,7 @@ async def test_quarantine_intake_same_idempotency_key_replays_without_reupload()
     assert storage.put_calls == []
 
 
-@pytest.mark.asyncio
-async def test_quarantine_intake_rejects_idempotency_key_reuse_with_different_content():
+def test_quarantine_intake_rejects_idempotency_key_reuse_with_different_content():
     existing = (
         "16000000-0000-4000-8000-000000000006",
         str(CLIENT),
@@ -150,24 +153,23 @@ async def test_quarantine_intake_rejects_idempotency_key_reuse_with_different_co
     )
     storage = FakeStorage()
     with pytest.raises(HTTPException) as exc:
-        await persist_quarantined_file(
+        invoke(
             CONTENT,
             client_id=CLIENT,
             source_type="gstr2b",
             idempotency_key="synthetic-intake-001",
             context=context(FakeConnection(existing=existing)),
             storage=storage,
-        ))
+        )
     assert exc.value.status_code == 409
     assert storage.put_calls == []
 
 
-@pytest.mark.asyncio
-async def test_quarantine_intake_checks_active_client_before_storage():
+def test_quarantine_intake_checks_active_client_before_storage():
     connection = FakeConnection(client_status="archived")
     storage = FakeStorage()
     with pytest.raises(HTTPException) as exc:
-        await persist_quarantined_file(
+        invoke(
             CONTENT,
             client_id=CLIENT,
             source_type="gstr2b",
@@ -179,12 +181,11 @@ async def test_quarantine_intake_checks_active_client_before_storage():
     assert storage.put_calls == []
 
 
-@pytest.mark.asyncio
-async def test_quarantine_intake_compensates_exact_object_version_on_database_insert_failure():
+def test_quarantine_intake_compensates_exact_object_version_on_database_insert_failure():
     connection = FakeConnection(insert_error=RuntimeError("synthetic database failure"))
     storage = FakeStorage()
     with pytest.raises(HTTPException) as exc:
-        await persist_quarantined_file(
+        invoke(
             CONTENT,
             client_id=CLIENT,
             source_type="gstr2b",
@@ -196,11 +197,10 @@ async def test_quarantine_intake_compensates_exact_object_version_on_database_in
     assert storage.delete_calls[0]["version_id"] == "synthetic-object-version"
 
 
-@pytest.mark.asyncio
-async def test_quarantine_intake_returns_generic_storage_error():
+def test_quarantine_intake_returns_generic_storage_error():
     storage = FakeStorage(fail_put=True)
     with pytest.raises(HTTPException) as exc:
-        await persist_quarantined_file(
+        invoke(
             CONTENT,
             client_id=CLIENT,
             source_type="gstr2b",
