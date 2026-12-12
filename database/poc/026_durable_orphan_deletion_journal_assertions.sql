@@ -152,10 +152,9 @@ CREATE TEMP TABLE orphan_expiry_claim (
 GRANT INSERT, SELECT ON orphan_expiry_claim TO finance_helper_orphan_reconciler_worker;
 
 SET LOCAL ROLE finance_helper_orphan_reconciler_worker;
-DO $
+DO $$
 DECLARE
     state_value TEXT;
-    claim_row RECORD;
 BEGIN
     state_value := finance_helper_poc.record_quarantine_orphan_candidate(
         'quarantine/00000000-0000-4000-8000-000000000026/expired-lease',
@@ -165,25 +164,38 @@ BEGIN
     IF state_value <> 'pending' THEN
         RAISE EXCEPTION 'expired-lease candidate was not journaled';
     END IF;
+END;
+$$;
+RESET ROLE;
+
+UPDATE finance_helper_poc.quarantine_orphan_deletion_journal
+   SET first_seen_at = clock_timestamp() - interval '25 hours'
+ WHERE object_key = 'quarantine/00000000-0000-4000-8000-000000000026/expired-lease'
+   AND object_version = 'synthetic-expired-lease-version';
+
+SET LOCAL ROLE finance_helper_orphan_reconciler_worker;
+DO $$
+DECLARE
+    claim_row RECORD;
+BEGIN
     SELECT * INTO claim_row
       FROM finance_helper_poc.claim_quarantine_orphan_deletions(1, interval '5 minutes');
     IF claim_row.journal_id IS NULL THEN
-        RAISE EXCEPTION 'expired-lease candidate was not claimed';
+        RAISE EXCEPTION 'aged expired-lease candidate was not claimed';
     END IF;
     INSERT INTO orphan_expiry_claim(journal_id, old_lease_token)
     VALUES (claim_row.journal_id, claim_row.lease_token);
 END;
-$;
+$$;
 RESET ROLE;
 
 UPDATE finance_helper_poc.quarantine_orphan_deletion_journal j
-   SET first_seen_at = clock_timestamp() - interval '25 hours',
-       lease_expires_at = clock_timestamp() - interval '1 second'
+   SET lease_expires_at = clock_timestamp() - interval '1 second'
   FROM orphan_expiry_claim c
  WHERE j.id = c.journal_id;
 
 SET LOCAL ROLE finance_helper_orphan_reconciler_worker;
-DO $
+DO $$
 DECLARE
     prior_claim RECORD;
     new_claim RECORD;
@@ -213,7 +225,7 @@ BEGIN
         RAISE EXCEPTION 'fresh reclaimed lease could not complete';
     END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Five failed claims must move a candidate to terminal dead_letter.
