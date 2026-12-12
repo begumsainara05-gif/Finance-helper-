@@ -125,12 +125,11 @@ def test_tenant_context_rejects_non_uuid_before_acquiring_connection():
 
 
 def test_pool_startup_failure_closes_pool_workers(monkeypatch):
-    from unittest.mock import AsyncMock
-
     from backend.app.db import postgres
 
     class BrokenPool:
         def __init__(self, **kwargs):
+            self.kwargs = kwargs
             self.open = AsyncMock(side_effect=RuntimeError("synthetic connection failure"))
             self.close = AsyncMock()
 
@@ -149,7 +148,10 @@ def test_pool_startup_failure_closes_pool_workers(monkeypatch):
         )
         with pytest.raises(RuntimeError, match="synthetic connection failure"):
             await postgres.open_postgres_pool(settings)
-        pool_holder["pool"].open.assert_awaited_once_with(wait=True)
-        pool_holder["pool"].close.assert_awaited_once_with()
+        pool = pool_holder["pool"]
+        pool.open.assert_awaited_once_with(wait=True)
+        pool.close.assert_awaited_once_with()
+        assert pool.kwargs["kwargs"]["prepare_threshold"] is None
+        assert pool.kwargs["kwargs"]["application_name"] == "finance-helper-api"
 
     asyncio.run(scenario())
