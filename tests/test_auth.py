@@ -327,6 +327,11 @@ def test_oversized_bearer_token_is_rejected_before_provider_access(monkeypatch):
             "https://identity.example/",
             id="jwks-userinfo",
         ),
+        pytest.param(
+            "https://[invalid-ipv6/jwks",
+            "https://identity.example/",
+            id="malformed-ipv6-host",
+        ),
     ],
 )
 def test_malformed_provider_urls_fail_closed_without_server_error(
