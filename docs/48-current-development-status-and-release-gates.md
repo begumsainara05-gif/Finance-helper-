@@ -171,12 +171,13 @@ A new synthetic-only PostgreSQL migration and assertion suite now implement the 
 - New source-file rows must always start quarantined. State changes are rejected unless executed under the dedicated lifecycle function owner.
 - A retention deletion outbox supports expiry enqueueing, bounded SKIP LOCKED leases, retries, lease-token fencing, provider receipt digests and all-version deletion confirmation.
 - A separate compliance role places/releases legal holds; active holds block claim and completion.
+- A separate intake role enqueues quarantined files into a PostgreSQL scanner outbox. Scanner workers claim bounded leases and receive only exact object metadata through a privileged function; result submission requires the active lease token and atomically records evidence, changes file state and completes the job. Scanner errors are retryable.
 - The API role receives no privileges on the scan ledger, legal-hold table or deletion queue and cannot execute privileged lifecycle routines.
 
-Migration: `database/poc/020_atomic_file_lifecycle_and_retention.sql`.
-Assertions: `database/poc/020_atomic_file_lifecycle_and_retention_assertions.sql`.
+Migrations: `database/poc/020_atomic_file_lifecycle_and_retention.sql` and `database/poc/021_leased_scanner_work_queue.sql`.
+Assertions: `database/poc/020_atomic_file_lifecycle_and_retention_assertions.sql` and `database/poc/021_leased_scanner_work_queue_assertions.sql`.
 Design and limitations: `docs/76-atomic-file-lifecycle-and-retention.md`.
 
-These routines are database integration, not an end-to-end provider integration. The scanner and retention roles are NOLOGIN; no provider worker has been provisioned. No object storage, malware scanner, external queue, KMS, secrets, deployment or backups have been configured. The retention completion routine consumes a provider receipt but does not itself delete bytes. It tombstones source-file metadata only; normalized records, reconciliation outputs, audit data, backups and other data classes are not erased by this POC.
+These routines are database integration, not an end-to-end provider integration. The scanner, intake and retention roles are NOLOGIN; no provider worker has been provisioned. No object storage, malware scanner, external queue, KMS, secrets, deployment or backups have been configured. The retention completion routine consumes a provider receipt but does not itself delete bytes. It tombstones source-file metadata only; normalized records, reconciliation outputs, audit data, backups and other data classes are not erased by this POC.
 
-The CI workflow now applies migration 020 after migrations 001–019 and runs the new PostgreSQL assertions. Production remains **no-go** until real private storage and scanner adapters, a separately authorized clean-object parser path, external deletion worker, complete data-class deletion, approved retention schedule, provider/region and cost decisions, restore drill, independent security review, privacy/legal approval and accountable release sign-off are completed.
+The CI workflow now applies migrations 020 and 021 after migrations 001–019 and runs the new PostgreSQL assertions. Production remains **no-go** until real private storage and scanner adapters, a separately authorized clean-object parser path, external deletion worker, complete data-class deletion, approved retention schedule, provider/region and cost decisions, restore drill, independent security review, privacy/legal approval and accountable release sign-off are completed.
