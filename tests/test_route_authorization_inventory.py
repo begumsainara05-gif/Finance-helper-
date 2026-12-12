@@ -201,3 +201,46 @@ def test_paginated_read_routes_reject_out_of_range_query_values(
 
     assert response.status_code == 422
     assert response.json()["detail"]
+
+
+
+@pytest.mark.parametrize(
+    ("path", "query"),
+    (
+        ("/api/v1/audit-events", "event_type=bad%20event"),
+        ("/api/v1/audit-events", "entity_type=unknown"),
+        ("/api/v1/exceptions", "status=unknown"),
+        ("/api/v1/exceptions", "client_id=not-a-uuid"),
+        ("/api/v1/imports", "client_id=not-a-uuid"),
+        ("/api/v1/reconciliation/runs", "client_id=not-a-uuid"),
+    ),
+)
+def test_protected_read_routes_reject_malformed_filters(
+    monkeypatch, path: str, query: str
+) -> None:
+    """Malformed filter values are rejected at the HTTP boundary."""
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    route = next(
+        item
+        for item in app.routes
+        if getattr(item, "path", None) == path
+        and "GET" in (getattr(item, "methods", None) or set())
+    )
+    tenant_dependency = next(
+        call
+        for call in _dependency_calls(route)
+        if getattr(call, "required_permission", None) is not None
+    )
+
+    previous = app.dependency_overrides.get(tenant_dependency)
+    app.dependency_overrides[tenant_dependency] = lambda: SimpleNamespace()
+    try:
+        response = TestClient(app).get(f"{path}?{query}")
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(tenant_dependency, None)
+        else:
+            app.dependency_overrides[tenant_dependency] = previous
+
+    assert response.status_code == 422
+    assert response.json()["detail"]
