@@ -2,9 +2,16 @@ import asyncio
 import os
 from uuid import uuid4
 
+import pytest
+
 from redis.asyncio import Redis
 
 from backend.app.security.rate_limit import RedisSlidingWindowRateLimiter, client_fingerprint
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("FINANCE_HELPER_REDIS_URL"),
+    reason="Redis integration service is available only in the dedicated CI integration job.",
+)
 
 
 def test_redis_sliding_window_is_shared_between_limiter_instances():
