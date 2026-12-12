@@ -221,3 +221,10 @@ The development-only `POST /api/v1/imports/quarantine` endpoint validates the sa
 A separate process `python -m backend.app.workers.run_file_intake_dispatcher` assumes only `finance_helper_intake_worker` and enqueues eligible records. It has no S3 or scanner credentials. The scanner process has a different login principal/role and reads exact versions. This preserves separation between intake dispatch and scanning.
 
 Best-effort deletion compensation does not guarantee cleanup if the request transaction fails at final commit or provider deletion fails. Migration 024 and the orphan reconciler now inventory aged versions and compare exact key/version pairs against PostgreSQL before deletion; they do not yet provide a durable deletion journal. Migration 025 adds a distinct clean-only parser worker that rechecks exact object identity and submits normalized results through lease-fenced database routines. Both workers remain undeployed and require reviewed workload identities, monitoring and operational replay procedures.
+
+
+## 13. Durable orphan cleanup journal
+
+Migration 026 adds a durable journal for aged unregistered object versions. The orphan reconciler now records each candidate before attempting deletion, claims deletion work through a lease-fenced database function, and stores a digest of the exact-version provider receipt. Registration is checked at inventory, claim and completion boundaries. The database enforces a first-seen grace period, bounded batches, five attempts, dead-lettering and recovery of expired leases. The worker has no direct journal-table privileges.
+
+Provider deletion remains an external operation. A failed or ambiguous provider/database interaction remains retryable or dead-lettered for an authorized operator; it is never silently reported as completed. This code remains undeployed and synthetic-data-only.
