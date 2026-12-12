@@ -113,3 +113,57 @@ def test_production_never_accepts_the_in_memory_limiter(monkeypatch):
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Rate-limit protection is not configured."}
+
+
+class RecordingLimiter:
+    def __init__(self):
+        self.calls = []
+
+    async def check(self, scope, *, client_host, limit, window_seconds):
+        self.calls.append((scope, client_host, limit, window_seconds))
+        return RateLimitResult(False, 9)
+
+
+def test_api_write_requests_are_rate_limited_before_route_execution(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    previous = app.state.rate_limiter
+    limiter = RecordingLimiter()
+    app.state.rate_limiter = limiter
+    try:
+        response = TestClient(app).post(
+            "/api/v1/reconciliation/preview",
+            content=b"{}",
+            headers={"content-type": "application/json"},
+        )
+    finally:
+        app.state.rate_limiter = previous
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "9"
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"detail": "Too many requests. Please try again later."}
+    assert len(limiter.calls) == 1
+    scope, _client_host, limit, window_seconds = limiter.calls[0]
+    assert (scope, limit, window_seconds) == ("api-write", 120, 60)
+
+
+def test_untrusted_forwarded_for_header_cannot_choose_rate_limit_identity(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    previous = app.state.rate_limiter
+    limiter = RecordingLimiter()
+    app.state.rate_limiter = limiter
+    try:
+        response = TestClient(app).get(
+            "/api/v1/auth/session",
+            headers={"X-Forwarded-For": "203.0.113.99"},
+        )
+    finally:
+        app.state.rate_limiter = previous
+
+    assert response.status_code == 429
+    assert len(limiter.calls) == 1
+    scope, client_host, limit, window_seconds = limiter.calls[0]
+    assert scope == "authentication"
+    assert client_host == "testclient"
+    assert client_host != "203.0.113.99"
+    assert (limit, window_seconds) == (30, 60)
