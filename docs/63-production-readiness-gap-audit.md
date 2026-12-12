@@ -15,7 +15,15 @@
 - OIDC/JWKS verification requires configured issuer, audience, HTTPS JWKS outside local development, an allowed asymmetric algorithm, key ID, signature and required claims.
 - Protected business APIs use server-derived tenant authorization and explicit organization scoping; cross-tenant regression work is covered by the preceding draft PR stack.
 - CSV import persistence has request-size limits, parser validation, organization-scoped idempotency and does not retain original file bytes.
+- Tenant-scoped POC dependencies now reject non-development environments before accessing the PostgreSQL pool; regression coverage exercises every server-defined tenant permission.
 - CI on the current auth-test head passed all configured jobs (backend, PostgreSQL integration, frontend build/check and full-history secret scan).
+
+## Additional fail-closed boundary verified
+
+- Tenant-scoped API dependencies now reject requests outside explicit development mode before checking or opening the database pool.
+- The guard applies centrally to every route using the server-side tenant dependency, including clients, audit, exceptions, persistent reconciliation and imports.
+- The organization-directory endpoints independently reject non-development mode before pool access.
+- These checks reduce accidental activation of synthetic persistence; they do not replace production authentication, database policy review or deployment controls.
 
 ## Blocking findings
 
