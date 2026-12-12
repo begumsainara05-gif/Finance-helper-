@@ -42,9 +42,9 @@ describe("escapeCsvCell", () => {
     ["+SUM(A1:A2)", "'+SUM(A1:A2)"],
     ["@SUM(A1)", "'@SUM(A1)"],
     ["-1+2", "'-1+2"],
-    ["\\t=1+1", "'\\t=1+1"],
-    ["\\r=1+1", "'\\r=1+1"],
-    ["\\n=1+1", "'\\n=1+1"],
+    ["\t=1+1", "'\t=1+1"],
+    ["\r=1+1", "'\r=1+1"],
+    ["\n=1+1", "'\n=1+1"],
     ["  =1+1", "'  =1+1"],
   ])("neutralizes formula-prefixed cell %j", (input, expected) => {
     expect(escapeCsvCell(input)).toBe('"'+expected+'"');
