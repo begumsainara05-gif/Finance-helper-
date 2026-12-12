@@ -231,8 +231,8 @@ def test_request_validation_errors_do_not_echo_submitted_values() -> None:
 
 def test_csv_template_errors_do_not_echo_untrusted_header_names() -> None:
     sensitive_header = "SENSITIVE-TAXPAYER-HEADER-DO-NOT-ECHO"
-    header = CSV_HEADER.rstrip("\\n") + "," + sensitive_header + "\\n"
-    row = VALID_ROW.rstrip("\\n") + ",synthetic-value\\n"
+    header = CSV_HEADER.rstrip() + "," + sensitive_header + "\n"
+    row = VALID_ROW.rstrip() + ",synthetic-value\n"
     response = client.post(
         "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
         content=(header + row).encode(),
