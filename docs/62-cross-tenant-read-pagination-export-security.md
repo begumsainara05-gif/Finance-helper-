@@ -1,0 +1,36 @@
+# Cross-Tenant Read, Pagination and Export Security Coverage
+
+- Review date: 2026-12-12
+- Branch: `test/cross-tenant-resource-api-authorization`
+- Data policy: synthetic PostgreSQL fixtures and fabricated identities only
+- Status: automated regression coverage added; full CI must pass on the exact branch head
+
+## API coverage added in this change
+
+| Resource | Cross-tenant attempt | Expected result |
+|---|---|---|
+| Clients | List a foreign client's UUID and archive it by ID | Foreign client absent; archive returns 404 |
+| Audit | Filter for a synthetic event owned by another organization; request a later page | Foreign event absent from results |
+| Imports | List a foreign import, request a later page, and read its known UUID | Foreign job absent; detail returns 404 |
+| Reconciliation | List a foreign run, request a later page, and read its known UUID | Foreign run absent; detail returns 404 |
+| Exception cases | Read comments/assignment history and attempt comment, assignment and status writes by foreign case UUID | Foreign case hidden with 404; no foreign side effects |
+
+The integration tests also retain existing checks for tenant membership selection, role permissions, source-row isolation, idempotency and RLS-backed transaction context.
+
+## CSV export boundary
+
+The current workpaper CSV export is a frontend operation, not a separate backend export endpoint. It assembles the CSV only from saved reconciliation-run detail pages fetched through the authenticated API client. Each API request carries the current access token and selected organization header. The backend run-detail operation must therefore continue to enforce organization membership and row-level security for every page. The existing UI also invalidates in-flight detail/export work when the organization session changes.
+
+No new export endpoint or cross-tenant export capability is introduced by this change. Frontend browser tests should continue to verify session-switch isolation and that exports request only the selected run's paginated details.
+
+## Remaining gaps
+
+- Independent negative route tests for every API operation and every role/permission combination.
+- Membership revocation behavior tested against each protected route, not only the shared authorization dependency.
+- Negative tests for all filters, counts, pagination boundaries, exports and background tasks.
+- Independent security review of PostgreSQL roles, grants, RLS policies, migrations and privileged database access.
+- Browser-level export cancellation and tenant-switch coverage for all supported export sizes.
+
+## Release status
+
+Passing these tests is evidence for the exercised synthetic paths only. It is not a penetration test or production approval. Keep Finance Helper development-only, do not accept taxpayer data, and do not merge or deploy without explicit release approval.
