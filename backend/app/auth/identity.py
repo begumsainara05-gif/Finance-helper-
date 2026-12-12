@@ -46,36 +46,35 @@ def _auth_configuration() -> tuple[str, str, str]:
             detail="Authentication configuration is invalid.",
         )
 
-    parsed = urlparse(jwks_url)
-    is_local_development = (
-        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
-        and parsed.hostname in {"localhost", "127.0.0.1"}
-    )
-    if parsed.scheme != "https" and not is_local_development:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication configuration is invalid.",
-        )
-    issuer_url = urlparse(issuer)
-    issuer_is_local_development = (
-        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
-        and issuer_url.hostname in {"localhost", "127.0.0.1"}
-    )
     try:
-        # Accessing .port validates malformed and out-of-range port values.
+        parsed = urlparse(jwks_url)
+        issuer_url = urlparse(issuer)
+        # Accessing hostname/port validates malformed IPv6 literals and ports.
+        jwks_hostname = parsed.hostname
+        issuer_hostname = issuer_url.hostname
         jwks_port = parsed.port
         issuer_port = issuer_url.port
     except ValueError:
-        jwks_port = issuer_port = -1
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication configuration is invalid.",
+        ) from None
 
+    is_local_development = (
+        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+        and jwks_hostname in {"localhost", "127.0.0.1"}
+    )
+    issuer_is_local_development = (
+        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+        and issuer_hostname in {"localhost", "127.0.0.1"}
+    )
     if (
         parsed.scheme not in {"https", "http"}
-        or not parsed.hostname or parsed.username or parsed.password or parsed.fragment
-        or not issuer_url.hostname or issuer_url.username or issuer_url.password
+        or not jwks_hostname or parsed.username or parsed.password or parsed.fragment
+        or not issuer_hostname or issuer_url.username or issuer_url.password
         or issuer_url.query or issuer_url.fragment
         or (issuer_url.scheme != "https" and not issuer_is_local_development)
         or (parsed.scheme != "https" and not is_local_development)
-        or jwks_port == -1 or issuer_port == -1
     ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
