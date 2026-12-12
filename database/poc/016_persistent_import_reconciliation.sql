@@ -66,9 +66,9 @@ CREATE OR REPLACE FUNCTION finance_helper_poc.lock_active_client(target_client_i
 RETURNS TEXT
 LANGUAGE plpgsql
 VOLATILE
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = pg_catalog, finance_helper_poc
-AS $$
+AS $
 DECLARE
     current_org UUID;
     client_status TEXT;
