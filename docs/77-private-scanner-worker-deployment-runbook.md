@@ -104,3 +104,18 @@ Before deployment, provide:
 ## 8. Go-live prohibition
 
 The current code is not a deployment. No provider account, bucket, KMS key, IAM roles, database logins, ClamAV daemon, worker compute, monitoring or backups have been configured. The new quarantine endpoint is development-only and is not authorized for real financial files. The clean-file parser/normalization worker and orphan reconciler are not implemented; do not interpret a clean scan as completed import processing. Keep all fixtures synthetic and do not expose the app to real financial data.
+
+
+## 9. Quarantine orphan reconciler
+
+A separate process can inventory old object versions under the exact `quarantine/` prefix:
+
+```bash
+python -m backend.app.workers.run_orphan_reconciler
+```
+
+It requires a distinct LOGIN principal granted only the NOLOGIN `finance_helper_orphan_reconciler_worker` role. The role has no direct access to `source_files`; it can call only a SECURITY DEFINER function that answers whether an exact storage-key/object-version pair is registered. The process uses the same reviewed private S3 adapter and verifies bucket controls before listing or deleting.
+
+Defaults are deliberately conservative: a 48-hour minimum grace period (configurable only from 24 to 720 hours), maximum 500 versions per batch, and a one-hour polling interval. The worker first checks every candidate against PostgreSQL; any database lookup failure aborts the batch before deletion. It deletes only unregistered, old, non-delete-marker immutable versions, and verifies each provider deletion receipt. It logs aggregate counts only, never keys or tenant data.
+
+The provider identity needs narrowly scoped `s3:ListBucketVersions` on the dedicated bucket prefix and `s3:DeleteObjectVersion` on quarantine objects. It must not have bucket-policy, KMS administration, or general bucket write permissions. This is still a POC: an independent review must approve the orphan policy, operational alerting, and durable deletion evidence before production.
