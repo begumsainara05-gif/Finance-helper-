@@ -195,3 +195,8 @@ Two optional adapters now implement the first concrete provider/scanner boundary
 The adapters are not enabled by default and are not called by the import API. No bucket, KMS key, IAM role, scanner daemon, network policy, worker deployment or credentials exist yet. The ClamAV signature database date is interpreted as UTC; the deployment must explicitly set the daemon runtime timezone to UTC. An adapter unit test is not proof that a live cloud bucket or malware scanner is configured securely.
 
 CI covers adapter behavior using synthetic fixtures and mocked provider/daemon responses. The next integration layer must be a separately deployed worker that claims the PostgreSQL lease, reads the exact object version, scans it, validates the evidence, and calls the lease-fenced database function before acknowledging the job. The ordinary API process must not receive scanner or bucket credentials.
+
+
+## 10. Bounded retry behavior
+
+Migration `database/poc/022_bounded_scanner_retries.sql` adds a terminal `dead_letter` status. The lease-fenced failure routine increments no counters itself; it uses the claim routine's authoritative `attempt_count` and transitions to `dead_letter` at five claimed attempts. Dead-letter jobs are excluded from future claims. CI asserts the five-attempt boundary and verifies that a sixth claim cannot retrieve the terminal job. Operational alerting and a human-approved replay process are still deployment requirements.
