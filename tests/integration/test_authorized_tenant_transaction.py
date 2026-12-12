@@ -363,3 +363,54 @@ def test_fastapi_dependency_maps_unmapped_identity_to_forbidden(
             await pool.close()
 
     asyncio.run(scenario())
+
+
+def test_suspended_or_closed_organization_cannot_authorize_members(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    "UPDATE finance_helper_poc.organizations SET status = 'suspended' WHERE id = %s",
+                    (ORG_A,),
+                )
+            try:
+                with pytest.raises(ActiveMembershipRequiredError):
+                    async with authorized_tenant_transaction(
+                        pool,
+                        identity=VerifiedIdentity("atomic-user-a", ISSUER),
+                        organization_id=ORG_A,
+                        required_permission="clients.read",
+                    ):
+                        pytest.fail("suspended organization must not yield an authorized context")
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                        (ORG_A,),
+                    )
+
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    "UPDATE finance_helper_poc.organizations SET status = 'closed' WHERE id = %s",
+                    (ORG_A,),
+                )
+            try:
+                with pytest.raises(ActiveMembershipRequiredError):
+                    async with authorized_tenant_transaction(
+                        pool,
+                        identity=VerifiedIdentity("atomic-user-a", ISSUER),
+                        organization_id=ORG_A,
+                        required_permission="clients.read",
+                    ):
+                        pytest.fail("closed organization must not yield an authorized context")
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                        (ORG_A,),
+                    )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())

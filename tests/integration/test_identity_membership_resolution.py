@@ -152,3 +152,49 @@ def test_repository_rejects_unverified_or_malformed_identity_and_user_id(databas
             await pool.close()
 
     asyncio.run(scenario())
+
+
+def test_membership_listing_hides_suspended_and_closed_organizations(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    "UPDATE finance_helper_poc.organizations SET status = 'suspended' WHERE id = %s",
+                    (ORG_B,),
+                )
+            try:
+                memberships = await list_active_memberships(pool, internal_user_id=USER_A)
+                assert [(item.organization_id, item.role) for item in memberships] == [
+                    (ORG_A, "owner"),
+                ]
+                assert await get_active_membership(
+                    pool, internal_user_id=USER_A, organization_id=ORG_B
+                ) is None
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                        (ORG_B,),
+                    )
+
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    "UPDATE finance_helper_poc.organizations SET status = 'closed' WHERE id = %s",
+                    (ORG_B,),
+                )
+            try:
+                memberships = await list_active_memberships(pool, internal_user_id=USER_A)
+                assert [(item.organization_id, item.role) for item in memberships] == [
+                    (ORG_A, "owner"),
+                ]
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                        (ORG_B,),
+                    )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())

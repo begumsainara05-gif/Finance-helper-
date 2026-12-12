@@ -145,11 +145,14 @@ async def authorized_tenant_transaction(
 
             cursor = await connection.execute(
                 """
-                SELECT role
-                FROM finance_helper_poc.memberships
-                WHERE user_id = %s
-                  AND organization_id = %s
-                  AND status = 'active'
+                SELECT membership.role
+                FROM finance_helper_poc.memberships AS membership
+                JOIN finance_helper_poc.organizations AS organization
+                  ON organization.id = membership.organization_id
+                 AND organization.status = 'active'
+                WHERE membership.user_id = %s
+                  AND membership.organization_id = %s
+                  AND membership.status = 'active'
                 """,
                 (internal_user_id, org_id),
             )
