@@ -76,6 +76,12 @@ def settings():
     return S3QuarantineSettings(bucket=BUCKET, region=REGION, kms_key_id=KMS)
 
 
+def ready_storage(client):
+    storage = S3QuarantineStorage(settings(), client)
+    storage.validate_bucket_security()
+    return storage
+
+
 def test_s3_settings_require_explicit_provider_and_workload_identity(monkeypatch):
     monkeypatch.delenv("FINANCE_HELPER_STORAGE_PROVIDER", raising=False)
     with pytest.raises(StorageConfigurationError, match="disabled"):
@@ -131,7 +137,7 @@ def test_bucket_security_rejects_missing_controls(method, response):
 
 def test_upload_uses_random_quarantine_key_kms_and_requires_version():
     client = good_s3_client()
-    storage = S3QuarantineStorage(settings(), client)
+    storage = ready_storage(client)
     source_id = uuid4()
     content = b"synthetic csv bytes"
     digest = hashlib.sha256(content).hexdigest()
@@ -155,7 +161,7 @@ def test_upload_uses_random_quarantine_key_kms_and_requires_version():
 def test_upload_rejects_digest_mismatch_before_provider_call():
     client = good_s3_client()
     with pytest.raises(StorageIntegrityError):
-        S3QuarantineStorage(settings(), client).put_quarantined_object(
+        ready_storage(client).put_quarantined_object(
             source_file_id=uuid4(), content=b"synthetic", expected_sha256="0" * 64
         )
     client.put_object.assert_not_called()
@@ -164,7 +170,7 @@ def test_upload_rejects_digest_mismatch_before_provider_call():
 def test_upload_rejects_missing_immutable_version():
     client = good_s3_client(version="null")
     with pytest.raises(StorageIntegrityError, match="immutable"):
-        S3QuarantineStorage(settings(), client).put_quarantined_object(
+        ready_storage(client).put_quarantined_object(
             source_file_id=uuid4(), content=b"synthetic"
         )
 
@@ -173,7 +179,7 @@ def test_read_requests_exact_version_and_verifies_bytes():
     content = b"synthetic csv bytes"
     client = good_s3_client(content=content)
     digest = hashlib.sha256(content).hexdigest()
-    result = S3QuarantineStorage(settings(), client).read_exact_version(
+    result = ready_storage(client).read_exact_version(
         object_key="quarantine/test/object",
         version_id="v-17",
         expected_sha256=digest,
@@ -188,7 +194,7 @@ def test_read_requests_exact_version_and_verifies_bytes():
 def test_read_rejects_version_size_and_digest_mismatches():
     content = b"synthetic csv bytes"
     client = good_s3_client(content=content, version="v-18")
-    storage = S3QuarantineStorage(settings(), client)
+    storage = ready_storage(client)
     with pytest.raises(StorageIntegrityError, match="different object version"):
         storage.read_exact_version(
             object_key="key", version_id="v-17",
@@ -198,7 +204,7 @@ def test_read_rejects_version_size_and_digest_mismatches():
 
     client = good_s3_client(content=content)
     with pytest.raises(StorageIntegrityError, match="SHA-256"):
-        S3QuarantineStorage(settings(), client).read_exact_version(
+        ready_storage(client).read_exact_version(
             object_key="key", version_id="v-17",
             expected_sha256="b" * 64, expected_size=len(content),
         )
@@ -206,7 +212,7 @@ def test_read_rejects_version_size_and_digest_mismatches():
 
 def test_delete_requires_exact_version_receipt():
     client = good_s3_client()
-    receipt = S3QuarantineStorage(settings(), client).delete_exact_version(
+    receipt = ready_storage(client).delete_exact_version(
         object_key="quarantine/test/object", version_id="v-17"
     )
     assert receipt["version_id"] == "v-17"
@@ -217,7 +223,7 @@ def test_delete_requires_exact_version_receipt():
 
     client.delete_object.return_value = {"VersionId": "another-version"}
     with pytest.raises(StorageIntegrityError, match="receipt"):
-        S3QuarantineStorage(settings(), client).delete_exact_version(
+        ready_storage(client).delete_exact_version(
             object_key="key", version_id="v-17"
         )
 
@@ -339,3 +345,11 @@ def test_clamav_unavailable_service_fails_closed():
     content = b"synthetic scanner fixture"
     with pytest.raises(ScannerUnavailableError, match="unavailable"):
         scanner.scan(scanner_identity(content), content, correlation_id=uuid4())
+
+
+def test_object_operations_are_blocked_until_bucket_controls_are_verified():
+    client = good_s3_client()
+    storage = S3QuarantineStorage(settings(), client)
+    with pytest.raises(StorageConfigurationError, match="Validate private bucket"):
+        storage.put_quarantined_object(source_file_id=uuid4(), content=b"synthetic")
+    client.put_object.assert_not_called()
