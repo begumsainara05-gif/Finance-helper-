@@ -185,7 +185,7 @@ $$;
 SET LOCAL ROLE finance_helper_app;
 SELECT set_config('app.current_user_id', '12000000-0000-4000-8000-000000000004', true);
 SELECT set_config('app.current_organization_id', '11000000-0000-4000-8000-000000000001', true);
-DO $
+DO $$
 BEGIN
     BEGIN
         INSERT INTO finance_helper_poc.source_files (
