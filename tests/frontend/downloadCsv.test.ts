@@ -52,7 +52,7 @@ describe("escapeCsvCell", () => {
 
   it("quotes cells and doubles embedded quotes without changing ordinary text", () => {
     expect(escapeCsvCell('Supplier "North"')).toBe('"Supplier ""North"""');
-    expect(escapeCsvCell("INV-001")).toBe('"\'INV-001"');
+    expect(escapeCsvCell("INV-001")).toBe('"INV-001"');
     expect(escapeCsvCell("18AABCA1234F1Z5")).toBe('"18AABCA1234F1Z5"');
     expect(escapeCsvCell(null)).toBe('""');
   });
