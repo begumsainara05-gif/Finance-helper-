@@ -6,6 +6,18 @@ ALTER TABLE finance_helper_poc.source_files
         FOREIGN KEY (organization_id, uploaded_by_user_id)
         REFERENCES finance_helper_poc.memberships (organization_id, user_id);
 
+-- Bind the recorded uploader to the verified transaction identity; the API
+-- cannot attribute a file to another tenant member.
+DROP POLICY source_files_insert ON finance_helper_poc.source_files;
+CREATE POLICY source_files_insert ON finance_helper_poc.source_files
+    FOR INSERT TO finance_helper_app
+    WITH CHECK (
+        organization_id = NULLIF(current_setting('app.current_organization_id', true), '')::uuid
+        AND finance_helper_poc.has_permission('imports.create')
+        AND scan_state = 'quarantined'
+        AND uploaded_by_user_id = NULLIF(current_setting('app.current_user_id', true), '')::uuid
+    );
+
 CREATE UNIQUE INDEX import_jobs_source_file_unique_idx
     ON finance_helper_poc.import_jobs (organization_id, source_file_id)
     WHERE source_file_id IS NOT NULL;
