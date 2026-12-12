@@ -74,3 +74,5 @@ The `database/poc/` folder contains disposable, synthetic-data-only PostgreSQL e
 ## Governance
 
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
+| [74 File Scan Evidence Policy](74-file-scan-evidence-policy.md) | Implemented fail-closed evidence validation core and remaining scanner/storage integration gates |
+| [75 Production Infrastructure Control Plane](75-production-infrastructure-control-plane.md) | Environment isolation, deployment controls, infrastructure acceptance and release evidence |
