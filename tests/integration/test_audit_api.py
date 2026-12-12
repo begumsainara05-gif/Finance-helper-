@@ -57,6 +57,15 @@ def seed_audit_fixtures(database_url: str) -> None:
             )
             connection.execute(
                 """
+                INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status)
+                VALUES (%s, %s, 'owner', 'active')
+                ON CONFLICT (organization_id, user_id)
+                DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status
+                """,
+                (ORG_B, OWNER),
+            )
+            connection.execute(
+                """
                 INSERT INTO finance_helper_poc.external_identities (user_id, issuer, subject)
                 VALUES (%s, %s, 'audit-owner'), (%s, %s, 'audit-viewer')
                 ON CONFLICT (issuer, subject) DO UPDATE SET user_id = EXCLUDED.user_id
