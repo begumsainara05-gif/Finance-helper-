@@ -53,3 +53,8 @@ The PostgreSQL 16 CI pipeline applies migrations 020â€“022 after migrations 001â
 - Intake-only enqueue, scanner-only claim/result submission, exact object metadata, lease fencing and scanner retry state.
 
 Passing these assertions is a synthetic POC regression signal, not independent security review or production approval.
+
+
+## Worker adapter status
+
+The optional S3, ClamAV and one-job orchestration code is in `backend/app/storage/` and `backend/app/workers/file_scan_worker.py`. The worker commits a lease before network calls, verifies exact object version and digest, and persists the result through the lease-fenced database function. Migration 022 moves jobs to terminal `dead_letter` after five claimed attempts. These components are covered by synthetic unit tests; no cloud or daemon is live.
