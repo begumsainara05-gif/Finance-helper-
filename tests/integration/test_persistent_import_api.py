@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from fastapi import HTTPException
 
-from backend.app.api.routes.imports import persist_csv_import
+from backend.app.api.routes.imports import get_import, list_imports, persist_csv_import
 from backend.app.auth.authorization import authorized_tenant_transaction
 from backend.app.auth.models import VerifiedIdentity
 from backend.app.db.postgres import PostgresSettings, open_postgres_pool
@@ -302,6 +302,19 @@ def test_import_rows_are_invisible_to_a_different_active_tenant(database_url: st
                     (created["id"],),
                 )
                 assert (await hidden_rows.fetchone())[0] == 0
+
+                # Exercise the actual read operations as well as direct RLS visibility.
+                history = await list_imports(
+                    client_id=None, limit=1, offset=0, context=other_context
+                )
+                later_page = await list_imports(
+                    client_id=None, limit=1, offset=10_000, context=other_context
+                )
+                assert created["id"] not in {item["id"] for item in history["items"]}
+                assert later_page["items"] == []
+                with pytest.raises(HTTPException) as hidden_detail:
+                    await get_import(UUID(created["id"]), other_context)
+                assert hidden_detail.value.status_code == 404
 
         finally:
             await pool.close()
