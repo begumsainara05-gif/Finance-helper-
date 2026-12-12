@@ -20,6 +20,11 @@ from backend.app.auth.models import VerifiedIdentity
 bearer_scheme = HTTPBearer(auto_error=False)
 ALLOWED_ALGORITHMS = ("RS256", "ES256")
 CLOCK_SKEW_SECONDS = 30
+MAX_ACCESS_TOKEN_LENGTH = 16 * 1024
+MAX_JWKS_URL_LENGTH = 2048
+MAX_ISSUER_LENGTH = 500
+MAX_AUDIENCE_LENGTH = 255
+MAX_KEY_ID_LENGTH = 256
 
 
 def _auth_configuration() -> tuple[str, str, str]:
@@ -30,6 +35,15 @@ def _auth_configuration() -> tuple[str, str, str]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication is not configured.",
+        )
+    if (
+        len(jwks_url) > MAX_JWKS_URL_LENGTH
+        or len(issuer) > MAX_ISSUER_LENGTH
+        or len(audience) > MAX_AUDIENCE_LENGTH
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication configuration is invalid.",
         )
 
     parsed = urlparse(jwks_url)
@@ -47,11 +61,21 @@ def _auth_configuration() -> tuple[str, str, str]:
         os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
         and issuer_url.hostname in {"localhost", "127.0.0.1"}
     )
+    try:
+        # Accessing .port validates malformed and out-of-range port values.
+        jwks_port = parsed.port
+        issuer_port = issuer_url.port
+    except ValueError:
+        jwks_port = issuer_port = -1
+
     if (
-        not parsed.hostname or parsed.username or parsed.password or parsed.fragment
+        parsed.scheme not in {"https", "http"}
+        or not parsed.hostname or parsed.username or parsed.password or parsed.fragment
         or not issuer_url.hostname or issuer_url.username or issuer_url.password
-        or issuer_url.fragment
+        or issuer_url.query or issuer_url.fragment
         or (issuer_url.scheme != "https" and not issuer_is_local_development)
+        or (parsed.scheme != "https" and not is_local_development)
+        or jwks_port == -1 or issuer_port == -1
     ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -68,6 +92,12 @@ def _jwks_client(jwks_url: str) -> PyJWKClient:
 
 def verify_access_token(token: str) -> VerifiedIdentity:
     """Verify a signed access token against configured issuer/audience/JWKS."""
+    if not isinstance(token, str) or not token or len(token) > MAX_ACCESS_TOKEN_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     jwks_url, issuer, audience = _auth_configuration()
     try:
         header = jwt.get_unverified_header(token)
@@ -76,6 +106,7 @@ def verify_access_token(token: str) -> VerifiedIdentity:
             algorithm not in ALLOWED_ALGORITHMS
             or not isinstance(header.get("kid"), str)
             or not header.get("kid")
+            or len(header["kid"]) > MAX_KEY_ID_LENGTH
             or "crit" in header
             or "jku" in header
             or "x5u" in header
