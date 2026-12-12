@@ -9,7 +9,7 @@
 
 The current persistent import endpoint is `POST /api/v1/imports`. It requires an authorized tenant context, a client ID, a source type, an idempotency key and `text/csv`. The request body is capped at 4 MiB even when Content-Length is absent or inaccurate. The parser accepts the exact Finance Helper CSV template, limits rows to 5,000, validates UTF-8/CSV structure and stores normalized rows plus import metadata in the synthetic PostgreSQL POC. Original file bytes are not retained. The endpoint is explicitly disabled outside `FINANCE_HELPER_ENV=development`.
 
-The database POC already contains a `source_files` metadata table with a `scan_state` field, but no object-storage adapter, upload-to-quarantine flow, scanner worker, scan evidence, or authorized file retrieval service is implemented. A status column is not proof that a file was scanned.
+The database POC already contains a `source_files` metadata table with a `scan_state` field. Migration `018_source_file_quarantine_guard.sql` now enforces a fail-closed rule: every row must remain `quarantined`; inserts or updates that attempt another state are rejected, and CI asserts that the application role cannot promote a file to `clean` or `pending_scan`. This is a defensive guard, not a scanner. No object-storage adapter, upload-to-quarantine flow, scanner worker, immutable scan evidence, or authorized file retrieval service is implemented. A status column is not proof that a file was scanned.
 
 **No malware scanner, private object-storage provider, encryption configuration, retention service or production deployment has been selected or verified.** Do not mark an upload clean based on a client claim, MIME header, file extension, successful CSV parse, test double or manually edited database row.
 
