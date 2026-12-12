@@ -227,3 +227,19 @@ def test_request_validation_errors_do_not_echo_submitted_values() -> None:
     assert "synthetic request body" not in response.text
     assert '"input"' not in response.text
     assert '"ctx"' not in response.text
+
+
+def test_csv_template_errors_do_not_echo_untrusted_header_names() -> None:
+    sensitive_header = "SENSITIVE-TAXPAYER-HEADER-DO-NOT-ECHO"
+    header = CSV_HEADER.rstrip("\\n") + "," + sensitive_header + "\\n"
+    row = VALID_ROW.rstrip("\\n") + ",synthetic-value\\n"
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(header + row).encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV columns do not match the supported template."
+    assert sensitive_header not in response.text
+    assert "synthetic-value" not in response.text
