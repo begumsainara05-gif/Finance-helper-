@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import asyncio
 import os
 from urllib.parse import urlparse
 
@@ -17,6 +18,7 @@ from backend.app.api.routes.imports import router as imports_router
 from backend.app.api.routes.reconciliation_runs import router as reconciliation_runs_router
 from backend.app.api.routes.reconciliation import router as reconciliation_router
 from backend.app.db.postgres import open_postgres_pool
+from backend.app.storage.aws_s3 import S3QuarantineSettings, S3QuarantineStorage
 from backend.app.security.rate_limit import (
     InMemorySlidingWindowRateLimiter,
     RedisSlidingWindowRateLimiter,
@@ -42,6 +44,17 @@ async def lifespan(application: FastAPI):
     development aborts startup. The pool is always closed on shutdown.
     """
     application.state.postgres_pool = None
+    application.state.quarantine_storage = None
+    storage_provider = os.getenv("FINANCE_HELPER_STORAGE_PROVIDER", "").strip()
+    if _is_development_poc() and storage_provider:
+        try:
+            quarantine_storage = S3QuarantineStorage(S3QuarantineSettings.from_env())
+            await asyncio.to_thread(quarantine_storage.validate_bucket_security)
+            application.state.quarantine_storage = quarantine_storage
+        except Exception:
+            raise RuntimeError(
+                "Private quarantine storage initialization failed; application startup aborted."
+            ) from None
     application.state.rate_limiter = (
         InMemorySlidingWindowRateLimiter() if _is_development_poc() else None
     )
