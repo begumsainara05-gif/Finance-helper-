@@ -10,6 +10,36 @@ UPDATE finance_helper_poc.source_files
 SET storage_object_version = 'synthetic-version-1'
 WHERE id = '16000000-0000-4000-8000-000000000001';
 
+-- Evidence must not be accepted while intake has no immutable version.
+UPDATE finance_helper_poc.source_files
+SET storage_object_version = NULL
+WHERE id = '16000000-0000-4000-8000-000000000001';
+DO $
+BEGIN
+    BEGIN
+        INSERT INTO finance_helper_poc.source_file_scan_attempts (
+            organization_id, client_id, source_file_id, attempt_number,
+            object_version, object_sha256, scanned_object_version, scanned_sha256,
+            scanner_product, scanner_version, signature_database_version,
+            verdict, started_at, completed_at, correlation_id
+        ) VALUES (
+            '11000000-0000-4000-8000-000000000001',
+            '13000000-0000-4000-8000-000000000001',
+            '16000000-0000-4000-8000-000000000001',
+            1, 'synthetic-version-1', repeat('a', 64),
+            'synthetic-version-1', repeat('a', 64),
+            'synthetic-test-scanner', '1.0-test', 'synthetic-signatures-1',
+            'clean', now(), now(), gen_random_uuid()
+        );
+        RAISE EXCEPTION 'FAIL: scan evidence accepted without intake object version';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE 'PASS: scan evidence requires an authoritative intake object version';
+    END;
+END $;
+UPDATE finance_helper_poc.source_files
+SET storage_object_version = 'synthetic-version-1'
+WHERE id = '16000000-0000-4000-8000-000000000001';
+
 -- A valid clean attempt must bind the scanner's result to the exact stored
 -- immutable version and digest.
 INSERT INTO finance_helper_poc.source_file_scan_attempts (
@@ -56,6 +86,26 @@ BEGIN
         RAISE EXCEPTION 'FAIL: scan evidence detached from authoritative source-file version';
     EXCEPTION WHEN check_violation THEN
         RAISE NOTICE 'PASS: scan evidence must match authoritative source-file version and digest';
+    END;
+
+    BEGIN
+        INSERT INTO finance_helper_poc.source_file_scan_attempts (
+            organization_id, client_id, source_file_id, attempt_number,
+            object_version, object_sha256, scanned_object_version, scanned_sha256,
+            scanner_product, scanner_version, signature_database_version,
+            verdict, failure_code, started_at, completed_at, correlation_id
+        ) VALUES (
+            '11000000-0000-4000-8000-000000000001',
+            '13000000-0000-4000-8000-000000000001',
+            '16000000-0000-4000-8000-000000000001',
+            2, 'synthetic-version-1', repeat('b', 64),
+            'synthetic-version-1', repeat('b', 64),
+            'synthetic-test-scanner', '1.0-test', 'synthetic-signatures-1',
+            'clean', NULL, now() - interval '2 seconds', now(), gen_random_uuid()
+        );
+        RAISE EXCEPTION 'FAIL: scan evidence detached from authoritative source-file digest';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE 'PASS: scan evidence must match authoritative source-file digest';
     END;
 
     BEGIN
