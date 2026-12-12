@@ -304,6 +304,12 @@ def test_organization_directory_is_disabled_outside_development_before_pool_acce
     monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
     token = make_token(rsa_keys)
 
+    class AllowRateLimit:
+        async def check(self, scope, *, client_host, limit, window_seconds):
+            return SimpleNamespace(allowed=True, retry_after_seconds=0)
+
+    monkeypatch.setattr(__import__("backend.app.main", fromlist=["app"]).app.state, "rate_limiter", AllowRateLimit())
+
     def unexpected_pool_access(request):
         raise AssertionError("database pool must not be accessed outside the development POC")
 
