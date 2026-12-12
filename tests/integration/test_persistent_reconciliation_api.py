@@ -14,6 +14,7 @@ from backend.app.api.routes.reconciliation_runs import (
     ReconciliationRunCreate,
     create_persistent_reconciliation_run,
     get_reconciliation_run,
+    list_reconciliation_runs,
 )
 from backend.app.auth.authorization import authorized_tenant_transaction
 from backend.app.auth.models import VerifiedIdentity
@@ -21,6 +22,10 @@ from backend.app.db.postgres import PostgresSettings, open_postgres_pool
 
 ISSUER = "https://persistent-run.example.test/"
 ORG = "b1000000-0000-4000-8000-000000000001"
+OTHER_ORG = "b1000000-0000-4000-8000-000000000002"
+OTHER_USER = "b2000000-0000-4000-8000-000000000002"
+OTHER_CLIENT = "b3000000-0000-4000-8000-000000000002"
+OTHER_SUBJECT = "persistent-run-other-tenant"
 USER = "b2000000-0000-4000-8000-000000000001"
 CLIENT = "b3000000-0000-4000-8000-000000000001"
 SUBJECT = "persistent-run-preparer"
@@ -43,8 +48,12 @@ def seed_run_fixtures(database_url: str) -> None:
                 (ORG,),
             )
             connection.execute(
-                "INSERT INTO finance_helper_poc.users (id) VALUES (%s) ON CONFLICT DO NOTHING",
-                (USER,),
+                "INSERT INTO finance_helper_poc.organizations (id, name) VALUES (%s, 'Persistent Run Other Org') ON CONFLICT DO NOTHING",
+                (OTHER_ORG,),
+            )
+            connection.execute(
+                "INSERT INTO finance_helper_poc.users (id) VALUES (%s), (%s) ON CONFLICT DO NOTHING",
+                (USER, OTHER_USER),
             )
             connection.execute(
                 """
@@ -57,6 +66,15 @@ def seed_run_fixtures(database_url: str) -> None:
             )
             connection.execute(
                 """
+                INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status)
+                VALUES (%s, %s, 'reviewer', 'active')
+                ON CONFLICT (organization_id, user_id)
+                DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status
+                """,
+                (OTHER_ORG, OTHER_USER),
+            )
+            connection.execute(
+                """
                 INSERT INTO finance_helper_poc.external_identities (user_id, issuer, subject)
                 VALUES (%s, %s, %s)
                 ON CONFLICT (issuer, subject) DO UPDATE SET user_id = EXCLUDED.user_id
@@ -65,11 +83,27 @@ def seed_run_fixtures(database_url: str) -> None:
             )
             connection.execute(
                 """
+                INSERT INTO finance_helper_poc.external_identities (user_id, issuer, subject)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (issuer, subject) DO UPDATE SET user_id = EXCLUDED.user_id
+                """,
+                (OTHER_USER, ISSUER, OTHER_SUBJECT),
+            )
+            connection.execute(
+                """
                 INSERT INTO finance_helper_poc.clients (id, organization_id, display_name, status)
                 VALUES (%s, %s, 'Persistent Run Client', 'active')
                 ON CONFLICT (id) DO UPDATE SET status = 'active'
                 """,
                 (CLIENT, ORG),
+            )
+            connection.execute(
+                """
+                INSERT INTO finance_helper_poc.clients (id, organization_id, display_name, status)
+                VALUES (%s, %s, 'Persistent Run Other Client', 'active')
+                ON CONFLICT (id) DO UPDATE SET status = 'active'
+                """,
+                (OTHER_CLIENT, OTHER_ORG),
             )
 
 
@@ -150,6 +184,27 @@ def test_reconciliation_persists_results_exceptions_and_idempotent_replay(databa
                 )
                 assert len(detail["matches"]) == 2
                 assert all(item["difference_summary"]["gstr2b_source_record_ids"] for item in detail["matches"])
+
+            # A separate active tenant must not see the run in any page or by UUID.
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(OTHER_SUBJECT, ISSUER),
+                organization_id=OTHER_ORG,
+                required_permission="reconciliation.read",
+            ) as other_context:
+                foreign_history = await list_reconciliation_runs(
+                    client_id=None, limit=1, offset=0, context=other_context
+                )
+                foreign_later_page = await list_reconciliation_runs(
+                    client_id=None, limit=1, offset=10_000, context=other_context
+                )
+                assert first["id"] not in {item["id"] for item in foreign_history["items"]}
+                assert foreign_later_page["items"] == []
+                with pytest.raises(HTTPException) as hidden_run:
+                    await get_reconciliation_run(
+                        UUID(first["id"]), limit=100, offset=0, context=other_context
+                    )
+                assert hidden_run.value.status_code == 404
 
                 with pytest.raises(HTTPException) as conflict:
                     await create_persistent_reconciliation_run(
