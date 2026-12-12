@@ -1,4 +1,5 @@
 """Verified identity status and restricted organization directory endpoints."""
+import time
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -47,6 +48,28 @@ async def _resolve_user(pool: AsyncConnectionPool, identity: VerifiedIdentity) -
             detail="This verified identity is not linked to a Finance Helper account.",
         )
     return user_id
+
+
+@router.post("/logout", summary="Revoke the current access token")
+async def logout(
+    request: Request,
+    identity: VerifiedIdentity = Depends(require_verified_identity),
+) -> dict[str, bool]:
+    store = getattr(request.app.state, "token_revocation_store", None)
+    if store is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Token revocation protection is not configured.",
+        )
+    ttl_seconds = max(1, identity.expires_at - int(time.time()))
+    try:
+        await store.revoke(identity.token_fingerprint, ttl_seconds=ttl_seconds)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Token revocation is temporarily unavailable.",
+        ) from None
+    return {"logged_out": True}
 
 
 @router.get("/session", summary="Verify the current access-token identity")
