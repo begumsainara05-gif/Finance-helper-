@@ -44,19 +44,41 @@ $$;
 BEGIN;
 SET LOCAL ROLE finance_helper_api;
 
-DO $$
+DO $
+DECLARE
+    clients_oid OID;
+    identities_oid OID;
 BEGIN
     IF current_user <> 'finance_helper_api' THEN
         RAISE EXCEPTION 'FAIL: connection did not begin as the dedicated API login';
     END IF;
-    IF has_table_privilege(current_user, 'finance_helper_poc.clients', 'SELECT') THEN
+
+    -- Resolve catalog OIDs directly: the login intentionally has no schema USAGE
+    -- grant, so parsing schema-qualified relation names as this role must fail.
+    SELECT relation.oid INTO clients_oid
+      FROM pg_catalog.pg_class AS relation
+      JOIN pg_catalog.pg_namespace AS namespace
+        ON namespace.oid = relation.relnamespace
+     WHERE namespace.nspname = 'finance_helper_poc'
+       AND relation.relname = 'clients';
+    SELECT relation.oid INTO identities_oid
+      FROM pg_catalog.pg_class AS relation
+      JOIN pg_catalog.pg_namespace AS namespace
+        ON namespace.oid = relation.relnamespace
+     WHERE namespace.nspname = 'finance_helper_poc'
+       AND relation.relname = 'external_identities';
+
+    IF clients_oid IS NULL OR identities_oid IS NULL THEN
+        RAISE EXCEPTION 'FAIL: required catalog objects are missing';
+    END IF;
+    IF has_table_privilege(current_user, clients_oid, 'SELECT') THEN
         RAISE EXCEPTION 'FAIL: login principal inherited direct tenant-table privileges';
     END IF;
-    IF has_table_privilege(current_user, 'finance_helper_poc.external_identities', 'SELECT') THEN
+    IF has_table_privilege(current_user, identities_oid, 'SELECT') THEN
         RAISE EXCEPTION 'FAIL: login principal inherited identity-table privileges';
     END IF;
 END
-$$;
+$;
 
 SET LOCAL ROLE finance_helper_identity_resolver;
 DO $$
