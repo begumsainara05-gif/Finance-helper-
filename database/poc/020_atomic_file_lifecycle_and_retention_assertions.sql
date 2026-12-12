@@ -101,10 +101,14 @@ INSERT INTO finance_helper_poc.source_files (
 );
 
 SET LOCAL ROLE finance_helper_compliance_officer;
-SELECT finance_helper_poc.place_source_file_legal_hold(
-    '11000000-0000-4000-8000-000000000001',
-    '16000000-0000-4000-8000-000000000002',
-    repeat('e', 64)
+SELECT set_config(
+    'app.synthetic_test_hold_id',
+    finance_helper_poc.place_source_file_legal_hold(
+        '11000000-0000-4000-8000-000000000001',
+        '16000000-0000-4000-8000-000000000002',
+        repeat('e', 64)
+    )::text,
+    true
 );
 RESET ROLE;
 
@@ -181,12 +185,8 @@ $deletion_state$;
 -- Releasing the hold re-queues the blocked job; it does not falsely complete it.
 SET LOCAL ROLE finance_helper_compliance_officer;
 DO $release$
-DECLARE hold_id UUID;
+DECLARE hold_id UUID := current_setting('app.synthetic_test_hold_id')::uuid;
 BEGIN
-    SELECT id INTO hold_id
-      FROM finance_helper_poc.source_file_legal_holds
-     WHERE source_file_id = '16000000-0000-4000-8000-000000000002'
-       AND status = 'active';
     IF NOT finance_helper_poc.release_source_file_legal_hold(
         '11000000-0000-4000-8000-000000000001', hold_id
     ) THEN
