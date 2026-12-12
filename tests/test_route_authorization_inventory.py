@@ -204,7 +204,7 @@ def test_paginated_read_routes_reject_out_of_range_query_values(
 @pytest.mark.parametrize(
     ("path", "query"),
     (
-        ("/api/v1/audit-events", "event_type=bad%20event"),
+        ("/api/v1/audit-events", "event_type=" + "x".repeat(97)),
         ("/api/v1/audit-events", "entity_type=unknown"),
         ("/api/v1/exceptions", "status=unknown"),
         ("/api/v1/exceptions", "client_id=not-a-uuid"),
