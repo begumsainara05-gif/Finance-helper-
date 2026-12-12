@@ -69,8 +69,8 @@ def test_revocation_updates_only_the_assignment_for_the_requested_case(monkeypat
     assert result["status"] == "revoked"
     assert result["assigned_user_id"] == ASSIGNEE_ID
     update_query, params = connection.statements[1]
-    assert "WHERE id = %s AND exception_case_id = %s AND status = 'active'" in update_query
-    assert params == (str(ASSIGNMENT_ID), str(CASE_ID))
+    assert "WHERE id = %s AND exception_case_id = %s AND organization_id = %s AND status = 'active'" in update_query
+    assert params == (str(ASSIGNMENT_ID), str(CASE_ID), "22000000-0000-4000-8000-000000000001")
     audit_query, audit_params = connection.statements[2]
     assert "INSERT INTO finance_helper_poc.audit_events" in audit_query
     assert audit_params[2] == "exception.assignment_revoked"
@@ -159,8 +159,8 @@ def test_assignment_history_is_tenant_scoped_and_paginated(monkeypatch):
     assert result["limit"] == 1
     assert result["offset"] == 1
     assert result["items"][0]["status"] == "revoked"
-    assert connection.statements[1][1] == (str(CASE_ID),)
-    assert connection.statements[2][1] == (str(CASE_ID), 1, 1)
+    assert connection.statements[1][1] == (str(CASE_ID), "22000000-0000-4000-8000-000000000001")
+    assert connection.statements[2][1] == (str(CASE_ID), "22000000-0000-4000-8000-000000000001", 1, 1)
     assert "ORDER BY assigned_at DESC, id DESC" in connection.statements[2][0]
 
 

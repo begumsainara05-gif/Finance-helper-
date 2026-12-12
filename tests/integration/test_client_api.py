@@ -12,6 +12,7 @@ from uuid import UUID
 
 import psycopg
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from backend.app.auth.authorization import (
@@ -241,3 +242,79 @@ def test_client_input_rejects_blank_and_extra_fields() -> None:
             "display_name": "Valid",
             "organization_id": ORG_B,
         })
+
+
+def test_foreign_tenant_client_id_is_hidden_from_list_and_archive(database_url: str) -> None:
+    """A valid client UUID from another organization must not become an IDOR."""
+    async def scenario() -> None:
+        pool = await open_test_pool(database_url)
+        try:
+            identity = VerifiedIdentity("client-api-owner-a", ISSUER)
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                listed = await list_clients(
+                    limit=50, offset=0, search=None, client_status=None, context=context
+                )
+                assert CLIENT_B not in {item["id"] for item in listed["items"]}
+
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.manage",
+            ) as context:
+                with pytest.raises(HTTPException) as hidden:
+                    await archive_client(UUID(CLIENT_B), context)
+                assert hidden.value.status_code == 404
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_membership_revocation_blocks_subsequent_client_api_access(database_url: str) -> None:
+    """A previously valid member loses access on the next authorized API transaction."""
+    async def scenario() -> None:
+        pool = await open_test_pool(database_url)
+        identity = VerifiedIdentity("client-api-owner-a", ISSUER)
+        try:
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                listed = await list_clients(
+                    limit=50, offset=0, search=None, client_status=None, context=context
+                )
+                assert isinstance(listed["items"], list)
+
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    """
+                    UPDATE finance_helper_poc.memberships
+                    SET status = 'revoked'
+                    WHERE organization_id = %s AND user_id = %s
+                    """,
+                    (ORG_A, OWNER_A),
+                )
+
+            with pytest.raises(ActiveMembershipRequiredError):
+                async with authorized_tenant_transaction(
+                    pool, identity=identity, organization_id=ORG_A,
+                    required_permission="clients.read",
+                ) as context:
+                    await list_clients(
+                        limit=50, offset=0, search=None, client_status=None, context=context
+                    )
+        finally:
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    """
+                    UPDATE finance_helper_poc.memberships
+                    SET status = 'active'
+                    WHERE organization_id = %s AND user_id = %s
+                    """,
+                    (ORG_A, OWNER_A),
+                )
+            await pool.close()
+
+    asyncio.run(scenario())

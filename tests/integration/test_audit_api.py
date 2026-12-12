@@ -15,6 +15,8 @@ from backend.app.db.postgres import PostgresSettings, open_postgres_pool
 
 ISSUER = "https://audit-api.example.test/"
 ORG = "91000000-0000-4000-8000-000000000001"
+ORG_B = "91000000-0000-4000-8000-000000000002"
+CLIENT_B = "93000000-0000-4000-8000-000000000002"
 OWNER = "92000000-0000-4000-8000-000000000001"
 VIEWER = "92000000-0000-4000-8000-000000000002"
 CLIENT = "93000000-0000-4000-8000-000000000001"
@@ -37,6 +39,10 @@ def seed_audit_fixtures(database_url: str) -> None:
                 (ORG,),
             )
             connection.execute(
+                "INSERT INTO finance_helper_poc.organizations (id, name) VALUES (%s, 'Audit API Other Org') ON CONFLICT DO NOTHING",
+                (ORG_B,),
+            )
+            connection.execute(
                 "INSERT INTO finance_helper_poc.users (id) VALUES (%s), (%s) ON CONFLICT DO NOTHING",
                 (OWNER, VIEWER),
             )
@@ -51,6 +57,15 @@ def seed_audit_fixtures(database_url: str) -> None:
             )
             connection.execute(
                 """
+                INSERT INTO finance_helper_poc.memberships (organization_id, user_id, role, status)
+                VALUES (%s, %s, 'owner', 'active')
+                ON CONFLICT (organization_id, user_id)
+                DO UPDATE SET role = EXCLUDED.role, status = EXCLUDED.status
+                """,
+                (ORG_B, OWNER),
+            )
+            connection.execute(
+                """
                 INSERT INTO finance_helper_poc.external_identities (user_id, issuer, subject)
                 VALUES (%s, %s, 'audit-owner'), (%s, %s, 'audit-viewer')
                 ON CONFLICT (issuer, subject) DO UPDATE SET user_id = EXCLUDED.user_id
@@ -60,6 +75,18 @@ def seed_audit_fixtures(database_url: str) -> None:
             connection.execute(
                 "INSERT INTO finance_helper_poc.clients (id, organization_id, display_name) VALUES (%s, %s, 'Audit Client') ON CONFLICT DO NOTHING",
                 (CLIENT, ORG),
+            )
+            connection.execute(
+                "INSERT INTO finance_helper_poc.clients (id, organization_id, display_name) VALUES (%s, %s, 'Other Tenant Audit Client') ON CONFLICT DO NOTHING",
+                (CLIENT_B, ORG_B),
+            )
+            connection.execute(
+                """
+                INSERT INTO finance_helper_poc.audit_events
+                    (organization_id, actor_user_id, event_type, entity_type, entity_id, event_data)
+                VALUES (%s, %s, 'audit.foreign_synthetic', 'client', %s, '{"fixture":true}'::jsonb)
+                """,
+                (ORG_B, OWNER, CLIENT_B),
             )
 
 
@@ -144,3 +171,35 @@ async def open_pool(database_url: str):
     return await open_postgres_pool(
         PostgresSettings(conninfo=database_url, min_size=1, max_size=3, timeout=5.0)
     )
+
+
+def test_audit_history_and_pagination_never_expose_another_tenant(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity("audit-owner", ISSUER),
+                organization_id=ORG,
+                required_permission="audit.read",
+            ) as context:
+                foreign_event = await list_audit_events(
+                    event_type="audit.foreign_synthetic",
+                    entity_type="client",
+                    limit=1,
+                    offset=0,
+                    context=context,
+                )
+                later_page = await list_audit_events(
+                    event_type=None,
+                    entity_type=None,
+                    limit=1,
+                    offset=10_000,
+                    context=context,
+                )
+                assert foreign_event["items"] == []
+                assert all(item["entity_id"] != CLIENT_B for item in later_page["items"])
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())

@@ -134,8 +134,8 @@ async def persist_csv_import(
     )
     job_id = (await cursor.fetchone())[0]
     await context.connection.execute(
-        "UPDATE finance_helper_poc.import_jobs SET status = 'processing', started_at = now() WHERE id = %s",
-        (job_id,),
+        "UPDATE finance_helper_poc.import_jobs SET status = 'processing', started_at = now() WHERE id = %s AND organization_id = %s",
+        (job_id, str(context.organization_id)),
     )
 
     if valid_rows:
@@ -168,12 +168,12 @@ async def persist_csv_import(
             invalid_record_count = %s,
             failure_code = %s,
             completed_at = CASE WHEN %s = 'completed' THEN now() ELSE NULL END
-        WHERE id = %s
+        WHERE id = %s AND organization_id = %s
         RETURNING id::text, client_id::text, source_type, status,
                   valid_record_count, invalid_record_count, created_at,
                   started_at, completed_at, failure_code, validation_summary
         """,
-        (final_status, len(valid_rows), len(errors), failure_code, final_status, job_id),
+        (final_status, len(valid_rows), len(errors), failure_code, final_status, job_id, str(context.organization_id)),
     )
     row = await cursor.fetchone()
     await context.connection.execute(
@@ -244,11 +244,18 @@ async def list_imports(
                valid_record_count, invalid_record_count, created_at,
                started_at, completed_at, failure_code, validation_summary
         FROM finance_helper_poc.import_jobs
-        WHERE (%s::uuid IS NULL OR client_id = %s::uuid)
+        WHERE organization_id = %s
+          AND (%s::uuid IS NULL OR client_id = %s::uuid)
         ORDER BY created_at DESC, id DESC
         LIMIT %s OFFSET %s
         """,
-        (str(client_id) if client_id else None, str(client_id) if client_id else None, limit, offset),
+        (
+            str(context.organization_id),
+            str(client_id) if client_id else None,
+            str(client_id) if client_id else None,
+            limit,
+            offset,
+        ),
     )
     return {
         "items": [_import_response(row) for row in await cursor.fetchall()],
@@ -269,9 +276,9 @@ async def get_import(
                valid_record_count, invalid_record_count, created_at,
                started_at, completed_at, failure_code, validation_summary
         FROM finance_helper_poc.import_jobs
-        WHERE id = %s
+        WHERE id = %s AND organization_id = %s
         """,
-        (str(job_id),),
+        (str(job_id), str(context.organization_id)),
     )
     row = await cursor.fetchone()
     if row is None:

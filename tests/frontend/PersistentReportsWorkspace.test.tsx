@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PersistentReportsWorkspace } from "../../src/components/PersistentReportsWorkspace";
 import { financeApi } from "../../src/api/financeApi";
+import { downloadCsvFile } from "../../src/utils/downloadCsv";
+
+vi.mock("../../src/utils/downloadCsv", () => ({ downloadCsvFile: vi.fn() }));
 
 const session = {
   accessToken: "synthetic-reports-token",
@@ -120,6 +123,40 @@ describe("persistent reports and audit workspace", () => {
     resolveOldDetail?.(oldDetail);
     await waitFor(() => expect(screen.queryByText("OLD-TENANT-INVOICE")).toBeNull());
     expect(screen.getByText("NEW-TENANT-INVOICE")).toBeInTheDocument();
+  });
+
+
+  it("exports only the selected tenant run through authenticated paginated API reads", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/v1/clients?")) return response({ items: [{
+        id: run.client_id, display_name: "Synthetic Co", status: "active", created_at: run.created_at
+      }], total_count: 1, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [run], limit: 100, offset: 0 });
+      if (url === "/api/v1/audit-events?limit=50&offset=0") return response({ items: [] });
+      if (url.startsWith(`/api/v1/reconciliation/runs/${run.id}?`)) return response(detail);
+      return response({ detail: "Unexpected request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PersistentReportsWorkspace session={session}/>);
+    expect(await screen.findByText("SYN-001")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(downloadCsvFile).toHaveBeenCalledTimes(1));
+
+    const runReads = fetchMock.mock.calls.filter(call =>
+      String(call[0]).startsWith(`/api/v1/reconciliation/runs/${run.id}?`)
+    );
+    expect(runReads.length).toBeGreaterThanOrEqual(2);
+    for (const call of runReads) {
+      const headers = new Headers((call[1] as RequestInit | undefined)?.headers);
+      expect(headers.get("Authorization")).toBe("Bearer synthetic-reports-token");
+      expect(headers.get("X-Organization-ID")).toBe(session.organizationId);
+    }
+    expect(downloadCsvFile).toHaveBeenCalledWith(
+      expect.any(Array),
+      `finance-helper-run-${run.id.slice(0, 8)}.csv`
+    );
   });
 
 });
