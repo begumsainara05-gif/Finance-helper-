@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FinanceAuthControls, FinanceAuthProvider, useFinanceAuth } from "../../src/auth/FinanceAuthProvider";
+import { FinanceAuthControls, FinanceAuthProvider, extractBearerAccessToken, validateOidcUrl, useFinanceAuth } from "../../src/auth/FinanceAuthProvider";
 import { FINANCE_SESSION_INVALID_EVENT } from "../../src/api/financeApi";
 
 const STATE_KEY = "finance-helper.oauth.state";
@@ -124,5 +124,39 @@ describe("Finance Helper browser session and OIDC callback handling", () => {
 
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+});
+
+
+describe("OIDC provider URL and token response validation", () => {
+  it("accepts HTTPS issuer and endpoint URLs", () => {
+    expect(validateOidcUrl("https://identity.example/tenant", false).protocol).toBe("https:");
+    expect(validateOidcUrl("https://identity.example/oauth/token", false).hostname).toBe("identity.example");
+  });
+
+  it.each([
+    "http://identity.example/.well-known/openid-configuration",
+    "javascript:alert(1)",
+    "https://user:password@identity.example/token",
+    "https://identity.example/token#fragment",
+    "not a URL"
+  ])("rejects an unsafe or malformed provider URL: %s", value => {
+    expect(() => validateOidcUrl(value, false)).toThrow();
+  });
+
+  it("allows HTTP only for explicitly local development endpoints", () => {
+    expect(validateOidcUrl("http://localhost:9000/token", true).protocol).toBe("http:");
+    expect(() => validateOidcUrl("http://identity.example/token", true)).toThrow();
+    expect(() => validateOidcUrl("http://localhost:9000/token", false)).toThrow();
+  });
+
+  it("requires a non-empty bounded Bearer access token", () => {
+    expect(extractBearerAccessToken({ access_token: "synthetic.jwt.value", token_type: "Bearer" })).toBe("synthetic.jwt.value");
+    expect(extractBearerAccessToken({ access_token: "synthetic.jwt.value", token_type: "bearer" })).toBe("synthetic.jwt.value");
+    expect(() => extractBearerAccessToken({ access_token: "token" })).toThrow();
+    expect(() => extractBearerAccessToken({ access_token: "token", token_type: "MAC" })).toThrow();
+    expect(() => extractBearerAccessToken({ access_token: "", token_type: "Bearer" })).toThrow();
+    expect(() => extractBearerAccessToken({ access_token: "x".repeat(16 * 1024 + 1), token_type: "Bearer" })).toThrow();
+    expect(() => extractBearerAccessToken(null)).toThrow();
   });
 });
