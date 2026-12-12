@@ -184,3 +184,6 @@ The CI workflow now applies migrations 020–022 after migrations 001–019 and 
 
 
 The current scanner code milestone includes an optional AWS S3 private-quarantine adapter, ClamAV INSTREAM client and one-job worker orchestration library. The worker is not a deployed service. A real least-privilege login, AWS workload role, private bucket/KMS key, ClamAV deployment/network policy, monitoring and restore/replay operations remain unprovisioned. Migration 022 bounds scanner retries to five attempts and dead-letters exhausted jobs.
+
+
+A dedicated scanner process entrypoint now exists at `backend/app/workers/run_file_scanner.py`. It validates and assumes the restricted scanner database role, validates private S3 bucket controls, checks ClamAV health and polls the leased queue. It remains unconfigured and undeployed. See `docs/77-private-scanner-worker-deployment-runbook.md` for environment, IAM, network and operations requirements.
