@@ -23,8 +23,7 @@ BEGIN
       FROM finance_helper_poc.memberships
      WHERE organization_id = current_org
        AND user_id = target_user_id
-       AND status = 'active'
-;
+       AND status = 'active';
 
     RETURN COALESCE(member_found, FALSE);
 END;
