@@ -11,6 +11,7 @@ from backend.app.api.routes.health import router as health_router
 from backend.app.api.routes.imports import router as imports_router
 from backend.app.api.routes.reconciliation import router as preview_router
 from backend.app.api.routes.reconciliation_runs import router as runs_router
+from backend.app.auth.dependencies import require_authorized_tenant
 from backend.app.auth.identity import require_verified_identity
 from backend.app.main import app
 
@@ -129,3 +130,16 @@ def test_public_routes_are_only_health_and_development_preview_operations() -> N
             getattr(call, "required_permission", None) is not None
             for call in calls
         ), operation
+
+
+def test_every_protected_route_uses_the_same_fail_closed_tenant_dependency() -> None:
+    routes = _api_routes()
+    expected_code = require_authorized_tenant("clients.read").__code__
+    for operation in PROTECTED_PERMISSIONS:
+        calls = list(_dependency_calls(routes[operation]))
+        tenant_dependencies = [
+            call for call in calls
+            if getattr(call, "required_permission", None) is not None
+        ]
+        assert len(tenant_dependencies) == 1, operation
+        assert tenant_dependencies[0].__code__ is expected_code, operation
