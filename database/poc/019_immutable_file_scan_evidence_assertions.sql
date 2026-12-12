@@ -4,8 +4,14 @@
 
 BEGIN;
 
--- 014 creates this quarantined synthetic file. A valid clean attempt must bind
--- the scanner's result to the exact stored immutable version and digest.
+-- 014 creates this quarantined synthetic file. Simulate the immutable
+-- version returned by an intake provider before recording any scan attempt.
+UPDATE finance_helper_poc.source_files
+SET storage_object_version = 'synthetic-version-1'
+WHERE id = '16000000-0000-4000-8000-000000000001';
+
+-- A valid clean attempt must bind the scanner's result to the exact stored
+-- immutable version and digest.
 INSERT INTO finance_helper_poc.source_file_scan_attempts (
     organization_id, client_id, source_file_id, attempt_number,
     object_version, object_sha256, scanned_object_version, scanned_sha256,
@@ -31,6 +37,26 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'FAIL: exact-version synthetic clean evidence was not recorded';
     END IF;
+
+    BEGIN
+        INSERT INTO finance_helper_poc.source_file_scan_attempts (
+            organization_id, client_id, source_file_id, attempt_number,
+            object_version, object_sha256, scanned_object_version, scanned_sha256,
+            scanner_product, scanner_version, signature_database_version,
+            verdict, failure_code, started_at, completed_at, correlation_id
+        ) VALUES (
+            '11000000-0000-4000-8000-000000000001',
+            '13000000-0000-4000-8000-000000000001',
+            '16000000-0000-4000-8000-000000000001',
+            2, 'forged-intake-version', repeat('a', 64),
+            'forged-intake-version', repeat('a', 64),
+            'synthetic-test-scanner', '1.0-test', 'synthetic-signatures-1',
+            'clean', NULL, now() - interval '2 seconds', now(), gen_random_uuid()
+        );
+        RAISE EXCEPTION 'FAIL: scan evidence detached from authoritative source-file version';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE 'PASS: scan evidence must match authoritative source-file version and digest';
+    END;
 
     BEGIN
         INSERT INTO finance_helper_poc.source_file_scan_attempts (
@@ -95,6 +121,19 @@ BEGIN
         RAISE NOTICE 'PASS: scan evidence deletes are rejected';
     END;
 END $$;
+
+-- Once evidence exists, authoritative object identity cannot be rewritten.
+DO $
+BEGIN
+    BEGIN
+        UPDATE finance_helper_poc.source_files
+        SET storage_object_version = 'replacement-version'
+        WHERE id = '16000000-0000-4000-8000-000000000001';
+        RAISE EXCEPTION 'FAIL: source-file object identity changed after scan evidence';
+    EXCEPTION WHEN SQLSTATE '55000' THEN
+        RAISE NOTICE 'PASS: source-file object identity is immutable after scan evidence';
+    END;
+END $;
 
 -- Normal app role must not even read or insert scanner evidence.
 SET LOCAL ROLE finance_helper_app;
