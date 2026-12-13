@@ -1,6 +1,5 @@
 # Documentation Index
 
-
 This folder is the product and engineering source of truth for Finance Helper.
 
 | Document | Scope |
