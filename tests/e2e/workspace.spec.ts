@@ -208,20 +208,25 @@ test("welcome actions update for the selected workspace", async ({ page }) => {
 });
 
 
-test("Practice overview month selector exposes every 2026 month and updates selection", async ({ page }) => {
+test("Practice overview month selector exposes a rolling range and updates selection", async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await mockPreviewApi(page);
   await page.goto("/");
   const month = page.getByRole("combobox", { name: "Practice overview month" });
-  await expect(month.locator("option")).toHaveCount(12);
-  await expect(month.locator("option").first()).toHaveText("January 2026");
-  await expect(month.locator("option").last()).toHaveText("December 2026");
-  await expect(month).toHaveValue("2026-12");
-  await month.selectOption("2026-10");
-  await expect(month).toHaveValue("2026-10");
-  await month.selectOption("2026-12");
-  await expect(month).toHaveValue("2026-12");
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit"
+  }).formatToParts(new Date());
+  const currentYear = Number(parts.find(part => part.type === "year")?.value);
+  const currentMonth = parts.find(part => part.type === "month")?.value;
+  await expect(month.locator("option")).toHaveCount(48);
+  await expect(month.locator("option").first()).toHaveText(`January ${currentYear - 2}`);
+  await expect(month.locator("option").last()).toHaveText(`December ${currentYear + 1}`);
+  await expect(month).toHaveValue(`${currentYear}-${currentMonth}`);
+  await month.selectOption(`${currentYear}-10`);
+  await expect(month).toHaveValue(`${currentYear}-10`);
+  await month.selectOption(`${currentYear}-12`);
+  await expect(month).toHaveValue(`${currentYear}-12`);
   expect(pageErrors).toEqual([]);
 });
 
