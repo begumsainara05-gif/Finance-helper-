@@ -576,3 +576,29 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 .assignment-history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .assignment-history-row > div { min-width: 0; }
 .assignment-history-row .text-action { flex: 0 0 auto; }
+
+
+/* Keyboard users can bypass repeated workspace navigation. */
+.skip-link {
+  position: absolute;
+  z-index: 1000;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-160%);
+  padding: 10px 14px;
+  border: 2px solid #173f3a;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: #173f3a;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip-link:focus {
+  transform: translateY(0);
+  outline: 3px solid #c8a256;
+  outline-offset: 3px;
+}
+#workspace-content:focus {
+  outline: none;
+}
