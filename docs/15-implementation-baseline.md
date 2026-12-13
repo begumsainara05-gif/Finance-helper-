@@ -130,3 +130,11 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - This is identity verification only. It does not map external subjects to internal users, authorize organizations/clients/roles, issue or refresh tokens, implement email/password or Google OAuth, or protect the existing reconciliation preview endpoints.
 - The provider remains unselected. No credentials, identity-provider account, email service, database, production deployment or real customer data was added.
 - Next gates: run CI; review the implementation against the selected provider's official access-token format; then implement internal subject mapping and active membership authorization with database/RLS context before protecting persisted business workflows.
+
+
+## API security, performance and scalability baseline
+
+- Added [22 API Security & Performance](22-api-security-performance-and-scalability.md) as a requirements and acceptance-test baseline for access/refresh sessions, distributed rate limiting, database pooling/query discipline, latency measurement, observability and later horizontal scaling.
+- The existing JWT/JWKS verifier is an access-token verification foundation only. Refresh sessions, internal subject mapping, membership/role authorization on business routes and revocation are not complete.
+- The PostgreSQL pool/RLS integration tests exercise synthetic infrastructure paths; they do not mean business APIs are database-backed or tenant-protected.
+- No distributed rate limiter, production telemetry, load-balancer deployment or load-test evidence is currently claimed. These remain release gates; all current API use remains development-only and synthetic-data-only.
