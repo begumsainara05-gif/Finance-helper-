@@ -78,7 +78,20 @@ BEGIN
         RAISE EXCEPTION 'FAIL: login principal inherited identity-table privileges';
     END IF;
 END
-$$;
+$;
+
+-- The API login may enter only its two explicitly granted group roles.
+DO $
+BEGIN
+    BEGIN
+        EXECUTE 'SET LOCAL ROLE finance_helper_file_lifecycle_owner';
+        RAISE EXCEPTION 'FAIL: API login unexpectedly assumed the file lifecycle worker role';
+    EXCEPTION
+        WHEN insufficient_privilege THEN
+            NULL;
+    END;
+END
+$;
 
 SET LOCAL ROLE finance_helper_identity_resolver;
 DO $$
@@ -120,3 +133,13 @@ BEGIN
 END
 $$;
 COMMIT;
+
+-- SET LOCAL ROLE must not leak into the next transaction on a pooled session.
+DO $$
+BEGIN
+    IF current_user <> session_user THEN
+        RAISE EXCEPTION 'FAIL: transaction-local role leaked after commit';
+    END IF;
+END
+$$;
+
