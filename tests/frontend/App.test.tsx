@@ -256,6 +256,8 @@ describe("Finance Helper workspace interactions", () => {
 
     await user.click(screen.getByRole("button", { name: "Reconciliation" }));
     expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Start a reconciliation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Validate & reconcile/ })).toBeDisabled();
     expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reconciliation");
     expect(screen.getByRole("button", { name: "View clients" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View reports" })).toBeInTheDocument();
