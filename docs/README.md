@@ -18,16 +18,18 @@ This folder is the product and engineering source of truth for Finance Helper.
 - [Official References](REFERENCES.md)
 
 ## Engineering and release evidence
-- [95 v0.1 Release Gate Matrix](95-v0.1-release-gate-matrix.md) — single source of truth for NO-GO blockers and evidence.
-- [96 CA Reconciliation Validation Workbook](96-ca-reconciliation-validation-workbook.md) — independent tax-domain review template.
-- [97 Data Protection & Retention Register](97-data-protection-and-retention-register.md) — data inventory and privacy-review record.
+- [75 Production Infrastructure Control Plane](75-production-infrastructure-control-plane.md) — target architecture and provider acceptance boundaries.
+- [95 v0.1 Release Gate Matrix](95-v0.1-release-gate-matrix.md) — authoritative NO-GO gate register and evidence status.
+- [96 CA Reconciliation Validation Workbook](96-ca-reconciliation-validation-workbook.md) — source schema, matching-rule and synthetic-corpus review for an independent practicing CA.
+- [97 Data Protection & Retention Register](97-data-protection-and-retention-register.md) — data inventory, purposes, retention and privacy approval record.
 - [98 Backup, Restore & Incident Runbook](98-backup-restore-and-incident-runbook.md) — recovery procedure and evidence record.
 - [99 API Liveness and Readiness Probes](99-readiness-and-deployment-probes.md) — liveness/readiness semantics and dependency checks.
-- [100 API Observability and Log Redaction](100-observability-and-log-redaction.md) — access-event fields and redaction boundaries.
+- [100 API Observability and Log Redaction](100-observability-and-log-redaction.md) — application access-event fields and redaction boundaries.
 - [101 Manual Accessibility and Device QA](101-manual-accessibility-and-device-qa.md) — keyboard, screen-reader, zoom and Android QA record.
 - [102 Production Monitoring and Incident Operations](102-production-monitoring-and-incident-operations.md) — metrics, log-sink, alert and on-call acceptance.
 - [103 Production Release Operator Checklist](103-production-release-operator-checklist.md) — controlled release procedure and authorization record.
-- [75 Production Infrastructure Control Plane](75-production-infrastructure-control-plane.md) — target isolation and provider acceptance plan.
+- [104 v0.1 Evidence Closure Ledger](104-v0.1-evidence-closure-ledger.md) — accountable owners and exact evidence needed to close each gate.
+- [105 Synthetic Staging Acceptance Plan](105-synthetic-staging-acceptance-plan.md) — isolated tenant, file, dependency, reconciliation and recovery tests.
 
 ## Experimental engineering artifacts
 
@@ -37,4 +39,4 @@ The `database/poc/` folder contains disposable, synthetic-data-only PostgreSQL e
 
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
 
-The documentation is not legal, tax or security certification. Independent review and actual operational evidence are required before production.
+Documentation is not legal, tax or security certification. Independent review and actual operational evidence are required before production. Until all applicable release gates are signed off, use synthetic data only and do not deploy or onboard customers.
