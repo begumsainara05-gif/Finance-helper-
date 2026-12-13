@@ -56,7 +56,10 @@ VERIFIED_IDENTITY_ROUTES = {
 }
 
 INTENTIONALLY_PUBLIC_DEVELOPMENT_ROUTES = {
+    # Infrastructure probes are intentionally unauthenticated; responses expose
+    # only process/dependency status and never tenant or customer information.
     ("/api/v1/health", "GET"),
+    ("/api/v1/ready", "GET"),
     ("/api/v1/reconciliation/imports/preview", "POST"),
     ("/api/v1/reconciliation/preview", "POST"),
 }
@@ -123,7 +126,7 @@ def test_identity_routes_require_a_verified_access_token() -> None:
         ), operation
 
 
-def test_public_routes_are_only_health_and_development_preview_operations() -> None:
+def test_public_routes_are_only_operational_probes_and_development_previews() -> None:
     routes = _api_routes()
     for operation in INTENTIONALLY_PUBLIC_DEVELOPMENT_ROUTES:
         calls = list(_dependency_calls(routes[operation]))
