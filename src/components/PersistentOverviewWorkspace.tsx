@@ -21,6 +21,24 @@ function statusLabel(value: string): string {
   return value.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
+const PAGE_SIZE = 100;
+const MAX_HISTORY_ITEMS = 10_100;
+
+async function loadAllPages<T>(
+  fetchPage: (offset: number) => Promise<{ items: T[]; total_count: number }>
+): Promise<{ items: T[]; totalCount: number; truncated: boolean }> {
+  const first = await fetchPage(0);
+  const items = [...first.items];
+  const totalCount = Number.isFinite(first.total_count) ? first.total_count : items.length;
+  const target = Math.min(totalCount, MAX_HISTORY_ITEMS);
+  for (let offset = PAGE_SIZE; offset < target && items.length >= offset; offset += PAGE_SIZE) {
+    const page = await fetchPage(offset);
+    items.push(...page.items);
+    if (page.items.length < PAGE_SIZE) break;
+  }
+  return { items, totalCount, truncated: totalCount > items.length && items.length >= MAX_HISTORY_ITEMS };
+}
+
 export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth = DEFAULT_PRACTICE_MONTH, onMonthChange = () => {} }: {
   session: ApiSession;
   onNavigate: (section: Section) => void;
@@ -34,6 +52,7 @@ export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth
   const [latestDetail, setLatestDetail] = useState<ApiRun | null>(null);
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
+  const [historyTruncated, setHistoryTruncated] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -45,22 +64,32 @@ export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth
     setRuns([]);
     setOpenCases([]);
     setLatestDetail(null);
+    setHistoryTruncated(false);
     void Promise.allSettled([
-      financeApi.listClients(session, { limit: 100, offset: 0, status: "active" }),
-      financeApi.listRuns(session),
-      financeApi.listExceptions(session, { status: "open", limit: 100, offset: 0 })
-    ]).then(async ([clientResult, runResult, caseResult]) => {
+      loadAllPages(offset => financeApi.listClients(session, { limit: PAGE_SIZE, offset, status: "active" })),
+      loadAllPages(offset => financeApi.listRuns(session, undefined, { limit: PAGE_SIZE, offset })),
+      loadAllPages(offset => financeApi.listExceptions(session, { status: "open", limit: PAGE_SIZE, offset }))
+    ]).then(([clientResult, runResult, caseResult]) => {
       if (!active) return;
       const nextErrors: string[] = [];
+      let truncated = false;
       if (clientResult.status === "fulfilled") {
         setClients(clientResult.value.items);
-        setClientTotal(clientResult.value.total_count);
+        setClientTotal(clientResult.value.totalCount);
+        truncated ||= clientResult.value.truncated;
       } else nextErrors.push(clientResult.reason instanceof Error ? clientResult.reason.message : "Client metrics are unavailable.");
-      if (runResult.status === "fulfilled") setRuns(runResult.value.items);
-      else nextErrors.push(runResult.reason instanceof Error ? runResult.reason.message : "Saved runs are unavailable.");
-      if (caseResult.status === "fulfilled") setOpenCases(caseResult.value.items);
-      else nextErrors.push(caseResult.reason instanceof Error ? caseResult.reason.message : "Open exception cases are unavailable for this role.");
-      if (active) setErrors(nextErrors);
+      if (runResult.status === "fulfilled") {
+        setRuns(runResult.value.items);
+        truncated ||= runResult.value.truncated;
+      } else nextErrors.push(runResult.reason instanceof Error ? runResult.reason.message : "Saved runs are unavailable.");
+      if (caseResult.status === "fulfilled") {
+        setOpenCases(caseResult.value.items);
+        truncated ||= caseResult.value.truncated;
+      } else nextErrors.push(caseResult.reason instanceof Error ? caseResult.reason.message : "Open exception cases are unavailable for this role.");
+      if (active) {
+        setErrors(nextErrors);
+        setHistoryTruncated(truncated);
+      }
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [session.accessToken, session.organizationId, refreshKey]);
@@ -105,9 +134,9 @@ export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth
     {loading && <div className="muted-cell report-loading" role="status"><LoaderCircle className="spin-icon" size={15}/> Loading saved workspace data…</div>}
     <div className="stats-grid">
       {metric("Active clients", clientTotal === null ? "—" : clientTotal.toLocaleString("en-IN"), "Server-reported organization total · View clients", <BriefcaseBusiness size={18}/>, "Clients")}
-      {metric("Reconciliation runs · selected month", loading && runs.length === 0 ? "—" : monthRuns.length.toLocaleString("en-IN"), "From latest 100 saved runs · View reports", <FileSpreadsheet size={18}/>, "Reports")}
+      {metric("Reconciliation runs · selected month", loading && runs.length === 0 ? "—" : monthRuns.length.toLocaleString("en-IN"), "All available saved runs · View reports", <FileSpreadsheet size={18}/>, "Reports")}
       {metric("Exact matches · latest run", exactCount === null ? "—" : exactCount.toLocaleString("en-IN"), latestRun ? "From the latest saved run · View report" : "No saved run available · View reports", <FileSpreadsheet size={18}/>, "Reports")}
-      {metric("Open cases · selected month", loading && openCases.length === 0 ? "—" : monthOpenCases.length.toLocaleString("en-IN"), "From first 100 open cases loaded · Review exceptions", <Activity size={18}/>, "Exceptions")}
+      {metric("Open cases · selected month", loading && openCases.length === 0 ? "—" : monthOpenCases.length.toLocaleString("en-IN"), "All available open cases · Review exceptions", <Activity size={18}/>, "Exceptions")}
     </div>
 
     <section className="panel overview-actions-panel">
@@ -135,7 +164,8 @@ export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3>Recent saved runs</h3><p>Most recent organization-visible reconciliation history</p></div><span className="demo-tag-inline">{monthRuns.length} IN MONTH</span></div>
       {monthRuns.length > 0 ? <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>CREATED</th><th>STATUS</th><th>CLASSIFICATIONS</th><th>RULES</th></tr></thead><tbody>{monthRuns.slice(0, 5).map(run => <tr key={run.id}><td>{clientNames.get(run.client_id) || "Client unavailable"}</td><td>{dateLabel(run.created_at)}</td><td><span className={`overview-run-status ${run.status.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{statusLabel(run.status)}</span></td><td>{run.result_count.toLocaleString("en-IN")}</td><td>{run.rules_version}</td></tr>)}</tbody></table></div> : !loading && <p className="settings-preview-note">No saved runs were found for this reporting month in the latest 100 records.</p>}
-      <div className="overview-footer-row"><p className="settings-preview-note">Run and case counts are filtered by reporting month from the latest 100 records returned by the API. Active client total is organization-wide, not month-filtered. Development-only synthetic-data integration.</p><button type="button" className="text-action" onClick={() => onNavigate("Reports")}>View reports <ArrowRight size={14}/></button></div>
+      <div className="overview-footer-row"><p className="settings-preview-note">Run and open-case counts are filtered by reporting month using paginated organization records. Active client total is organization-wide, not month-filtered. Development-only synthetic-data integration.</p><button type="button" className="text-action" onClick={() => onNavigate("Reports")}>View reports <ArrowRight size={14}/></button></div>
+      {historyTruncated && <p className="settings-preview-note" role="status">This organization has more than 10,100 records in at least one history list. The overview is capped at 10,100 items for responsiveness; use Reports and Exceptions to browse individual records.</p>}
     </section>
   </div>;
 }
