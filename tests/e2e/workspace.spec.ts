@@ -229,7 +229,7 @@ test("all seven workspace sections render without browser runtime errors", async
   await mockPreviewApi(page);
   await page.goto("/");
   for (const section of ["Clients", "Reconciliation", "Exceptions", "Reports", "Team", "Settings", "Overview"]) {
-    await page.locator(".main-nav").getByRole("button", { name: new RegExp("^" + section) }).click();
+    await page.locator(".sidebar").getByRole("button", { name: new RegExp("^" + section) }).click();
     await expect(page.locator(".breadcrumb strong")).toHaveText(section);
     await expect(page.locator(".welcome-row h1")).toBeVisible();
   }
