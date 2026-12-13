@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../src/App";
@@ -13,6 +13,9 @@ function renderApp() {
 }
 
 describe("Finance Helper workspace interactions", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
   it("provides a skip link, named workspace navigation and current-page state", async () => {
     const user = userEvent.setup();
     renderApp();
@@ -141,6 +144,38 @@ describe("Finance Helper workspace interactions", () => {
     expect(compactToggle).toHaveAttribute("aria-checked", "false");
     await user.click(compactToggle);
     expect(compactToggle).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("restores device-local display and reminder preferences after a page reload", async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
+    const first = renderApp();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("switch", { name: "Compact table density" }));
+    await user.click(screen.getByRole("switch", { name: "Exception reminders" }));
+    await user.click(screen.getByRole("switch", { name: "Daily practice summary" }));
+
+    expect(JSON.parse(window.localStorage.getItem("finance-helper:workspace-preferences:v1") || "{}")).toMatchObject({
+      version: 1, compactDensity: true, exceptionAlerts: false, dailySummary: true
+    });
+
+    first.unmount();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("switch", { name: "Compact table density" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "Exception reminders" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("switch", { name: "Daily practice summary" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText(/Notification delivery is not connected in v0.1/)).toBeInTheDocument();
+    expect(screen.getByText(/stored locally on this device only/)).toBeInTheDocument();
+  });
+
+  it("ignores malformed or outdated local preference data and uses safe defaults", async () => {
+    window.localStorage.setItem("finance-helper:workspace-preferences:v1", "{not-json");
+    renderApp();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("switch", { name: "Compact table density" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("switch", { name: "Exception reminders" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "Daily practice summary" })).toHaveAttribute("aria-checked", "false");
   });
 
   it("keeps unavailable actions disabled instead of pretending they work", async () => {

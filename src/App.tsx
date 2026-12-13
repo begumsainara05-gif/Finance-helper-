@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { loadWorkspacePreferences, saveWorkspacePreferences } from "./utils/workspacePreferences";
 import { PersistentTeamWorkspace } from "./components/PersistentTeamWorkspace";
 import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
 import { downloadCsvFile } from "./utils/downloadCsv";
@@ -53,9 +54,13 @@ function App() {
   const [exceptionSearch, setExceptionSearch] = useState("");
   const [clientStatusFilter, setClientStatusFilter] = useState("All statuses");
   const [showNotice, setShowNotice] = useState(true);
-  const [compactDensity, setCompactDensity] = useState(false);
-  const [exceptionAlerts, setExceptionAlerts] = useState(true);
-  const [dailySummary, setDailySummary] = useState(false);
+  const [compactDensity, setCompactDensity] = useState(() => loadWorkspacePreferences().compactDensity);
+  const [exceptionAlerts, setExceptionAlerts] = useState(() => loadWorkspacePreferences().exceptionAlerts);
+  const [dailySummary, setDailySummary] = useState(() => loadWorkspacePreferences().dailySummary);
+
+  useEffect(() => {
+    saveWorkspacePreferences({ compactDensity, exceptionAlerts, dailySummary });
+  }, [compactDensity, exceptionAlerts, dailySummary]);
   const [liveResult, setLiveResult] = useState<ReconciliationResult | null>(null);
   const [exceptionStatuses, setExceptionStatuses] = useState<Record<string,string>>({});
   const [exceptionNotes, setExceptionNotes] = useState<Record<string,string[]>>({});
@@ -202,13 +207,13 @@ function App() {
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><LayoutGrid size={17}/></div><div><h3>Display preferences</h3><p>Adjust how the workspace looks</p></div></div>
                 <PreferenceToggle label="Compact table density" description="Reduce row spacing in data tables." checked={compactDensity} onChange={setCompactDensity}/>
-                <div className="settings-preview-note">Preview preference only. It resets when this page is refreshed.</div>
+                <div className="settings-preview-note">Saved on this device only. It is not synced to an account or server.</div>
               </section>
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><Bell size={17}/></div><div><h3>Notifications</h3><p>Choose which demo alerts are enabled</p></div></div>
                 <PreferenceToggle label="Exception reminders" description="Show reminders for items awaiting review." checked={exceptionAlerts} onChange={setExceptionAlerts}/>
                 <PreferenceToggle label="Daily practice summary" description="Preview a daily activity summary preference." checked={dailySummary} onChange={setDailySummary}/>
-                <div className="settings-preview-note">Notification delivery is not connected in v0.1.</div>
+                <div className="settings-preview-note">Your choices are saved on this device only. Notification delivery is not connected in v0.1.</div>
               </section>
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><ShieldCheck size={17}/></div><div><h3>Security &amp; access</h3><p>Production safeguards are not enabled yet</p></div></div>
@@ -216,7 +221,7 @@ function App() {
                 <div className="security-state"><span className="security-state-dot"/><div><strong>Development data boundary</strong><small>Use synthetic records only. Production identity operations, deployment controls and independent security review remain pending.</small></div></div>
               </section>
             </div>
-            <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
+            <div className="settings-footnote"><ShieldCheck size={15}/><span>Display and reminder preferences are stored locally on this device only. They are not synced to an account or server, and no notification delivery or production security service is connected.</span></div>
           </div>}
           {section === "Reports" && (accessToken && organizationId ? <PersistentReportsWorkspace session={{ accessToken, organizationId }}/> : <ReportsPanel result={liveResult}/>)}
           {section === "Team" && (accessToken && organizationId
