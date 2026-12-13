@@ -35,6 +35,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [29 Server-Side Identity & Membership Resolution](29-server-side-identity-membership-resolution.md) | Restricted resolver role, issuer+subject lookup and active organization membership repository |
 | [30 Same-Transaction Tenant Authorization](30-same-transaction-tenant-authorization.md) | Resolve identity, re-check active membership and enforce role permission in the same transaction as protected SQL |
 | [31 FastAPI Tenant Authorization Dependency](31-fastapi-tenant-authorization-dependency.md) | Reusable fail-closed FastAPI dependency; tested against synthetic PostgreSQL but not attached to business routes |
+| [32 Application Database Pool Lifecycle](32-application-database-pool-lifecycle.md) | Optional pool startup/shutdown ownership, no-DSN fail-closed behavior and safe startup errors |
 
 ## Experimental engineering artifacts
 

@@ -113,7 +113,16 @@ async def open_postgres_pool(settings: PostgresSettings | None = None) -> AsyncC
         open=False,
         kwargs={"application_name": "finance-helper-api"},
     )
-    await pool.open(wait=True)
+    try:
+        await pool.open(wait=True)
+    except BaseException:
+        # A failed or cancelled startup must not leave background pool workers.
+        try:
+            await pool.close()
+        except BaseException:
+            # Preserve the original startup/cancellation exception.
+            pass
+        raise
     return pool
 
 

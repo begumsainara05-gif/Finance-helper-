@@ -122,3 +122,34 @@ def test_tenant_context_rejects_non_uuid_before_acquiring_connection():
         connection.execute.assert_not_awaited()
 
     asyncio.run(scenario())
+
+
+def test_pool_startup_failure_closes_pool_workers(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from backend.app.db import postgres
+
+    class BrokenPool:
+        def __init__(self, **kwargs):
+            self.open = AsyncMock(side_effect=RuntimeError("synthetic connection failure"))
+            self.close = AsyncMock()
+
+    pool_holder = {}
+
+    def build_pool(**kwargs):
+        pool = BrokenPool(**kwargs)
+        pool_holder["pool"] = pool
+        return pool
+
+    monkeypatch.setattr(postgres, "AsyncConnectionPool", build_pool)
+
+    async def scenario():
+        settings = PostgresSettings(
+            conninfo="postgresql://synthetic:synthetic@db.example.test/finance?sslmode=require"
+        )
+        with pytest.raises(RuntimeError, match="synthetic connection failure"):
+            await postgres.open_postgres_pool(settings)
+        pool_holder["pool"].open.assert_awaited_once_with(wait=True)
+        pool_holder["pool"].close.assert_awaited_once_with()
+
+    asyncio.run(scenario())
