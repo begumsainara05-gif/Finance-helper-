@@ -31,6 +31,8 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [25 Premium Authentication UI](25-premium-auth-experience-design.md) | Approved cream-and-cocoa visual specification for future auth screens |
 | [26 Role-Based Authorization POC](26-role-based-authorization-poc.md) | Synthetic role-specific PostgreSQL policies and denied-action assertions |
 | [27 PostgreSQL Connection Foundation](27-postgresql-connection-foundation.md) | Explicit PostgreSQL pool configuration and transaction-local tenant context; not yet used by routes |
+| [28 Async PostgreSQL Pool Integration](28-async-postgres-pool-integration.md) | Real PostgreSQL 16 async pool, transaction context reset and concurrent tenant tests |
+| [29 Server-Side Identity & Membership Resolution](29-server-side-identity-membership-resolution.md) | Restricted resolver role, issuer+subject lookup and active organization membership repository |
 
 ## Experimental engineering artifacts
 
