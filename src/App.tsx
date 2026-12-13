@@ -160,7 +160,7 @@ function App() {
             </div>
           </div>
 
-          {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
+          {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{accessToken ? "Development workspace safety notice" : "You're exploring a demo workspace"}</strong><span>{accessToken ? "This is a development POC. Use synthetic data only; never upload real taxpayer records." : "Built-in records are synthetic. Upload synthetic CSV files only, never real taxpayer data."}</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
 
           {section === "Overview" && (accessToken && organizationId
             ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }} onNavigate={go} selectedMonth={selectedPracticeMonth} onMonthChange={setSelectedPracticeMonth}/>
