@@ -179,14 +179,20 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/004_tenant_rls_assertions.sql
-      - name: Apply synthetic review workflow schema
+      - name: Create isolated review workflow POC database
         env:
-          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/005_review_workflow_schema.sql
-      - name: Run review workflow and append-only audit assertions
+          PGPASSWORD: poc-only-password
+        run: createdb -h localhost -U finance_helper finance_helper_review_poc_test
+      - name: Apply isolated review workflow schema and assertions
         env:
-          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/006_review_workflow_assertions.sql
+          REVIEW_DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_review_poc_test
+        run: |
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/001_tenant_schema.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/002_tenant_constraint_checks.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/003_tenant_rls_policies.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/004_tenant_rls_assertions.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/005_review_workflow_schema.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/006_review_workflow_assertions.sql
       - name: Run role-based authorization assertions
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
