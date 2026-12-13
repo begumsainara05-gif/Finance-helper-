@@ -3,9 +3,11 @@ import { DEFAULT_PRACTICE_MONTH, PRACTICE_MONTHS, reportingMonthKey } from "../.
 
 describe("practice reporting months", () => {
   it("provides a rolling four-year calendar and defaults to the current India reporting month", () => {
-    const currentYear = Number(new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata", year: "numeric"
-    }).format(new Date()));
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit"
+    }).formatToParts(new Date());
+    const currentYear = Number(parts.find(part => part.type === "year")?.value);
+    const currentMonth = parts.find(part => part.type === "month")?.value;
     expect(PRACTICE_MONTHS).toHaveLength(48);
     expect(PRACTICE_MONTHS[0]).toEqual({
       value: `${currentYear - 2}-01`,
@@ -14,7 +16,7 @@ describe("practice reporting months", () => {
     });
     expect(PRACTICE_MONTHS[47].value).toBe(`${currentYear + 1}-12`);
     expect(PRACTICE_MONTHS.some(month => month.value === DEFAULT_PRACTICE_MONTH)).toBe(true);
-    expect(DEFAULT_PRACTICE_MONTH).toBe(reportingMonthKey(new Date().toISOString()));
+    expect(DEFAULT_PRACTICE_MONTH).toBe(`${currentYear}-${currentMonth}`);
   });
 
   it("uses India reporting time at month boundaries and rejects invalid dates", () => {
