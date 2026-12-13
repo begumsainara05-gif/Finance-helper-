@@ -82,3 +82,5 @@ The v0.1 scope is authoritative for the first release. Roadmap features are not 
 | [74 File Scan Evidence Policy](74-file-scan-evidence-policy.md) | Implemented fail-closed evidence validation core and remaining scanner/storage integration gates |
 | [75 Production Infrastructure Control Plane](75-production-infrastructure-control-plane.md) | Environment isolation, deployment controls, infrastructure acceptance and release evidence |
 | [76 Atomic File Lifecycle and Retention](76-atomic-file-lifecycle-and-retention.md) | Database-enforced scan transitions, least-privilege workers, retention deletion outbox, leases and legal holds (synthetic POC) |
+
+- [API liveness and readiness probes](99-readiness-and-deployment-probes.md)
