@@ -2,11 +2,19 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PRACTICE_MONTH, PRACTICE_MONTHS, reportingMonthKey } from "../../src/utils/practiceMonths";
 
 describe("practice reporting months", () => {
-  it("provides all twelve months in calendar order and defaults to the current 2026 month", () => {
-    expect(PRACTICE_MONTHS).toHaveLength(12);
-    expect(PRACTICE_MONTHS[0]).toEqual({ value: "2026-01", label: "January 2026" });
-    expect(PRACTICE_MONTHS[11]).toEqual({ value: "2026-12", label: "December 2026" });
-    expect(DEFAULT_PRACTICE_MONTH).toBe("2026-12");
+  it("provides a rolling four-year calendar and defaults to the current India reporting month", () => {
+    const currentYear = Number(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata", year: "numeric"
+    }).format(new Date()));
+    expect(PRACTICE_MONTHS).toHaveLength(48);
+    expect(PRACTICE_MONTHS[0]).toEqual({
+      value: `${currentYear - 2}-01`,
+      label: new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })
+        .format(new Date(Date.UTC(currentYear - 2, 0, 1)))
+    });
+    expect(PRACTICE_MONTHS[47].value).toBe(`${currentYear + 1}-12`);
+    expect(PRACTICE_MONTHS.some(month => month.value === DEFAULT_PRACTICE_MONTH)).toBe(true);
+    expect(DEFAULT_PRACTICE_MONTH).toBe(reportingMonthKey(new Date().toISOString()));
   });
 
   it("uses India reporting time at month boundaries and rejects invalid dates", () => {
