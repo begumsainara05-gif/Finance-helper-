@@ -148,8 +148,10 @@ describe("Finance Helper workspace interactions", () => {
     renderApp();
     await user.click(screen.getByRole("button", { name: "Clients" }));
     expect(screen.getByRole("button", { name: /Add client/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Notifications unavailable in demo" })).toBeDisabled();
-    expect(screen.getByTitle("Connect an account and select an organization in the top bar.")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Notifications unavailable in demo" })).toBeNull();
+    expect(screen.getByTitle("Notifications are not included in v0.1.")).toBeInTheDocument();
+    expect(screen.getByTitle("Use the workspace selector in the top bar to change organizations.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Current workspace/ })).toBeNull();
   });
 
   it("searches the exception queue and preserves review edits while navigating", async () => {
@@ -234,7 +236,7 @@ describe("Finance Helper workspace interactions", () => {
     const user = userEvent.setup();
     renderApp();
     const month = screen.getByRole("combobox", { name: "Practice overview month" });
-    expect(month).toHaveValue("2026-11");
+    expect(month).toHaveValue("2026-12");
     await user.selectOptions(month, "2026-10");
     expect(month).toHaveValue("2026-10");
     await user.selectOptions(month, "2026-12");
