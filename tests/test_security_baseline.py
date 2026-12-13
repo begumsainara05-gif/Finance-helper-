@@ -1,4 +1,7 @@
 import importlib
+import json
+import logging
+import re
 
 import pytest
 
@@ -243,3 +246,41 @@ def test_csv_template_errors_do_not_echo_untrusted_header_names() -> None:
     assert response.json()["detail"] == "CSV columns do not match the supported template."
     assert sensitive_header not in response.text
     assert "synthetic-value" not in response.text
+
+
+
+def test_access_log_uses_route_template_and_redacts_query_and_authorization(caplog) -> None:
+    caplog.set_level(logging.INFO, logger="finance_helper.access")
+    sensitive_query = "synthetic-private-query-value"
+    sensitive_bearer = "Bearer synthetic-private-access-token"
+    response = client.get(
+        f"/api/v1/health?access_token={sensitive_query}",
+        headers={
+            "authorization": sensitive_bearer,
+            "x-request-id": "caller-controlled-request-id",
+        },
+    )
+
+    request_id = response.headers["x-request-id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", request_id)
+    assert request_id != "caller-controlled-request-id"
+    records = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "finance_helper.access" and record.getMessage().startswith("api_request ")
+    ]
+    assert len(records) == 1
+    event = json.loads(records[0].removeprefix("api_request "))
+    assert event == {
+        "duration_ms": event["duration_ms"],
+        "event": "api_request",
+        "method": "GET",
+        "request_id": request_id,
+        "route": "/health",
+        "status_code": 200,
+    }
+    assert isinstance(event["duration_ms"], (int, float))
+    assert event["duration_ms"] >= 0
+    assert sensitive_query not in caplog.text
+    assert sensitive_bearer not in caplog.text
+    assert "access_token=" not in caplog.text
