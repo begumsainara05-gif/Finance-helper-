@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { financeApi, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
-import { PRACTICE_MONTHS, reportingMonthKey } from "../utils/practiceMonths";
+import { DEFAULT_PRACTICE_MONTH, PRACTICE_MONTHS, reportingMonthKey } from "../utils/practiceMonths";
 
 import { Activity, AlertCircle, ArrowRight, BriefcaseBusiness, ClipboardList, FileSpreadsheet, LoaderCircle, PlusCircle, RefreshCw } from "lucide-react";
 
@@ -21,7 +21,7 @@ function statusLabel(value: string): string {
   return value.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
-export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth = "2026-11", onMonthChange = () => {} }: {
+export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth = DEFAULT_PRACTICE_MONTH, onMonthChange = () => {} }: {
   session: ApiSession;
   onNavigate: (section: Section) => void;
   selectedMonth?: string;
