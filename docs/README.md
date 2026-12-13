@@ -30,6 +30,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [24 Provider Identity Mapping POC](24-provider-identity-mapping-poc.md) | Synthetic issuer+subject mapping constraints and account-linking boundaries |
 | [25 Premium Authentication UI](25-premium-auth-experience-design.md) | Approved cream-and-cocoa visual specification for future auth screens |
 | [26 Role-Based Authorization POC](26-role-based-authorization-poc.md) | Synthetic role-specific PostgreSQL policies and denied-action assertions |
+| [27 PostgreSQL Connection Foundation](27-postgresql-connection-foundation.md) | Explicit PostgreSQL pool configuration and transaction-local tenant context; not yet used by routes |
 
 ## Experimental engineering artifacts
 
