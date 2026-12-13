@@ -1,0 +1,81 @@
+"""Unit tests for the FastAPI tenant authorization dependency."""
+import asyncio
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from psycopg_pool import AsyncConnectionPool
+from starlette.requests import Request
+
+from backend.app.auth.dependencies import require_authorized_tenant
+from backend.app.auth.models import VerifiedIdentity
+
+IDENTITY = VerifiedIdentity(
+    subject="synthetic-subject",
+    issuer="https://identity.example.test/",
+)
+ORG_ID = "51000000-0000-4000-8000-000000000001"
+
+
+def make_request(*, pool=None) -> Request:
+    app = FastAPI()
+    if pool is not None:
+        app.state.postgres_pool = pool
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/synthetic-protected-test",
+        "raw_path": b"/synthetic-protected-test",
+        "query_string": b"",
+        "headers": [],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+        "app": app,
+    }
+    return Request(scope)
+
+
+def test_permission_must_be_a_server_supported_constant():
+    with pytest.raises(ValueError, match="supported server permission"):
+        require_authorized_tenant("permission.from.request")
+
+
+def test_dependency_fails_closed_when_database_pool_is_missing():
+    async def scenario():
+        dependency = require_authorized_tenant("clients.read")
+        generated = dependency(
+            request=make_request(),
+            organization_id=ORG_ID,
+            identity=IDENTITY,
+        )
+        with pytest.raises(HTTPException) as raised:
+            await anext(generated)
+        assert raised.value.status_code == 503
+        assert raised.value.detail == "Tenant data access is not configured."
+
+    asyncio.run(scenario())
+
+
+def test_invalid_organization_id_is_rejected_before_pool_acquisition():
+    async def scenario():
+        pool = AsyncConnectionPool(
+            conninfo="postgresql://synthetic:synthetic@localhost/synthetic",
+            open=False,
+        )
+        try:
+            dependency = require_authorized_tenant("clients.read")
+            generated = dependency(
+                request=make_request(pool=pool),
+                organization_id="not-a-uuid",
+                identity=IDENTITY,
+            )
+            with pytest.raises(HTTPException) as raised:
+                await anext(generated)
+            assert raised.value.status_code == 400
+            assert raised.value.detail == "The organization selection is invalid."
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())

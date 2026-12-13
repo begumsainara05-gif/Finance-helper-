@@ -6,7 +6,10 @@ import os
 
 import psycopg
 import pytest
+from fastapi import FastAPI, HTTPException
+from starlette.requests import Request
 
+from backend.app.auth.dependencies import require_authorized_tenant
 from backend.app.auth.authorization import (
     ActiveMembershipRequiredError,
     IdentityNotMappedError,
@@ -211,6 +214,77 @@ def test_concurrent_authorized_transactions_do_not_cross_tenants(database_url: s
             )
             assert result_a == [CLIENT_A]
             assert result_b == [CLIENT_B]
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+
+def _request_with_pool(pool) -> Request:
+    app = FastAPI()
+    app.state.postgres_pool = pool
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/synthetic-protected-test",
+        "raw_path": b"/synthetic-protected-test",
+        "query_string": b"",
+        "headers": [],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+        "app": app,
+    }
+    return Request(scope)
+
+
+def test_fastapi_dependency_yields_only_authorized_same_transaction_connection(
+    database_url: str,
+) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            dependency = require_authorized_tenant("clients.read")
+            generated = dependency(
+                request=_request_with_pool(pool),
+                organization_id=ORG_A,
+                identity=VerifiedIdentity("atomic-user-a", ISSUER),
+            )
+            context = await anext(generated)
+            assert context.internal_user_id == USER_A
+            assert context.organization_id == ORG_A
+            cursor = await context.connection.execute(
+                "SELECT id::text FROM finance_helper_poc.clients ORDER BY id"
+            )
+            assert [row[0] for row in await cursor.fetchall()] == [CLIENT_A]
+            # Closing a normally completed FastAPI dependency commits and releases
+            # the same transaction; endpoint exceptions instead roll it back.
+            await generated.aclose()
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_fastapi_dependency_maps_unmapped_identity_to_forbidden(
+    database_url: str,
+) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            dependency = require_authorized_tenant("clients.read")
+            generated = dependency(
+                request=_request_with_pool(pool),
+                organization_id=ORG_A,
+                identity=VerifiedIdentity("not-linked", ISSUER),
+            )
+            with pytest.raises(HTTPException) as raised:
+                await anext(generated)
+            assert raised.value.status_code == 403
+            assert raised.value.detail == "Organization access is not authorized."
         finally:
             await pool.close()
 
