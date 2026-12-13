@@ -206,3 +206,32 @@ test("welcome actions update for the selected workspace", async ({ page }) => {
   await expect(actions).toContainText("Overview");
   await expect(actions).toContainText("View clients");
 });
+
+test("Practice overview month selector exposes every 2026 month and updates selection", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await mockPreviewApi(page);
+  await page.goto("/");
+  const month = page.getByRole("combobox", { name: "Practice overview month" });
+  await expect(month.locator("option")).toHaveCount(12);
+  await expect(month.locator("option").first()).toHaveText("January 2026");
+  await expect(month.locator("option").last()).toHaveText("December 2026");
+  await month.selectOption("2026-10");
+  await expect(month).toHaveValue("2026-10");
+  await month.selectOption("2026-12");
+  await expect(month).toHaveValue("2026-12");
+  expect(pageErrors).toEqual([]);
+});
+
+test("all seven workspace sections render without browser runtime errors", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await mockPreviewApi(page);
+  await page.goto("/");
+  for (const section of ["Clients", "Reconciliation", "Exceptions", "Reports", "Team", "Settings", "Overview"]) {
+    await page.locator(".main-nav").getByRole("button", { name: new RegExp("^" + section) }).click();
+    await expect(page.locator(".breadcrumb strong")).toHaveText(section);
+    await expect(page.locator(".welcome-row h1")).toBeVisible();
+  }
+  expect(pageErrors).toEqual([]);
+});
