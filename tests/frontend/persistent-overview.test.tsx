@@ -107,7 +107,7 @@ describe("persistent overview workspace", () => {
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("offset=100"))).toBe(true));
     await waitFor(() => expect(container.querySelectorAll(".stat-card")[1]).toHaveTextContent("1"));
-    expect(container.querySelectorAll(".stat-card")[2]).toHaveTextContent("7");
+    await waitFor(() => expect(container.querySelectorAll(".stat-card")[2]).toHaveTextContent("7"));
     expect(container.querySelectorAll(".stat-card")[3]).toHaveTextContent("1");
     expect(screen.getByText(/paginated organization records/)).toBeInTheDocument();
   });
