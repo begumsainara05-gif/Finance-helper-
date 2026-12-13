@@ -190,7 +190,7 @@ test("welcome actions update for the selected workspace", async ({ page }) => {
   await expect(actions).toContainText("View reports");
   await expect(actions).not.toContainText("New reconciliation");
 
-  await page.getByRole("button", { name: "Exceptions", exact: true }).click();
+  await page.locator(".main-nav").getByRole("button", { name: /^Exceptions/ }).click();
   await expect(actions).toContainText("View clients");
   await expect(actions).toContainText("New reconciliation");
 
