@@ -38,7 +38,7 @@ describe("persistent overview workspace", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const onNavigate = vi.fn();
-    render(<PersistentOverviewWorkspace session={session} onNavigate={onNavigate}/>);
+    render(<PersistentOverviewWorkspace session={session} onNavigate={onNavigate} selectedMonth="2026-12"/>);
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect((await screen.findAllByText("Synthetic Practice Client")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("2")).toBeInTheDocument();
@@ -64,4 +64,38 @@ describe("persistent overview workspace", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Exception access denied.");
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
   });
+  it("filters saved runs and open cases by the selected reporting month", async () => {
+    const octoberRun = { ...run, id: "b3000000-0000-4000-8000-000000000010", created_at: "2026-10-10T08:00:00Z" };
+    const novemberRun = { ...run, id: "b3000000-0000-4000-8000-000000000011", created_at: "2026-11-10T08:00:00Z" };
+    const onMonthChange = vi.fn();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/v1/clients?")) return response({ items: [], total_count: 0, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [novemberRun, octoberRun], limit: 100, offset: 0 });
+      if (url === "/api/v1/exceptions?status=open&limit=100&offset=0") return response({ items: [
+        { id: "oct-case", client_id: run.client_id, client_name: "October Client", reconciliation_run_id: octoberRun.id, case_key: "oct", status: "open", created_at: "2026-10-12T08:00:00Z" },
+        { id: "nov-case", client_id: run.client_id, client_name: "November Client", reconciliation_run_id: novemberRun.id, case_key: "nov", status: "open", created_at: "2026-11-12T08:00:00Z" }
+      ], limit: 100, offset: 0 });
+      if (url.startsWith("/api/v1/reconciliation/runs/")) {
+        const isOctober = url.includes(octoberRun.id);
+        return response({ ...(isOctober ? octoberRun : novemberRun), category_counts: { exact: isOctober ? 1 : 2 }, exception_count: 1, matches: [] });
+      }
+      return response({ detail: "Unexpected request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container, rerender } = render(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-11" onMonthChange={onMonthChange}/>);
+    const selector = await screen.findByRole("combobox", { name: "Practice overview month" });
+    expect(selector).toHaveValue("2026-11");
+    expect(await screen.findByText("November Client")).toBeInTheDocument();
+    expect(screen.queryByText("October Client")).toBeNull();
+    fireEvent.change(selector, { target: { value: "2026-10" } });
+    expect(onMonthChange).toHaveBeenCalledWith("2026-10");
+    rerender(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-10" onMonthChange={onMonthChange}/>);
+    expect(await screen.findByText("October Client")).toBeInTheDocument();
+    expect(screen.queryByText("November Client")).toBeNull();
+    const cards = container.querySelectorAll(".stat-card");
+    expect(cards[1]).toHaveTextContent("1");
+    expect(cards[2]).toHaveTextContent("1");
+  });
+
 });
