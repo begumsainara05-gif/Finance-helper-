@@ -244,4 +244,32 @@ describe("Finance Helper workspace interactions", () => {
     expect(screen.getByText("Demo figures are illustrative; they are not filtered by month.")).toBeInTheDocument();
   });
 
+  it("keeps the page heading, breadcrumb and quick actions synchronized with navigation", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("button", { name: "Clients" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Clients");
+    expect(screen.getByRole("button", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New reconciliation" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reconciliation" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reconciliation");
+    expect(screen.getByRole("button", { name: "View clients" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View reports" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reports" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reports");
+    expect(screen.getByRole("button", { name: "View exceptions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New reconciliation" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Overview" }));
+    await user.click(screen.getByRole("button", { name: "New reconciliation" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reconciliation");
+  });
+
 });
