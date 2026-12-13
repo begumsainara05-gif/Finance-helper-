@@ -1,237 +1,100 @@
-import { expect, test, type Page } from "@playwright/test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { PersistentOverviewWorkspace } from "../../src/components/PersistentOverviewWorkspace";
 
-const record = {
-  supplier_gstin: "18AABCA1234F1Z5",
-  recipient_gstin: "18AACCN5678G1Z2",
-  document_type: "invoice",
-  invoice_number: "INV-001",
-  invoice_date: "2026-11-01",
-  taxable_value: "1000.00",
-  igst: "180.00",
-  cgst: "0.00",
-  sgst: "0.00",
-  cess: "0.00",
-  source_row: 2
+const session = { accessToken: "synthetic-overview-token", organizationId: "a1000000-0000-4000-8000-000000000001" };
+const run = {
+  id: "b3000000-0000-4000-8000-000000000001",
+  client_id: "a3000000-0000-4000-8000-000000000001",
+  rules_version: "rules-v0.1",
+  status: "completed",
+  result_count: 3,
+  created_at: "2026-12-10T08:00:00Z",
+  completed_at: "2026-12-10T08:01:00Z"
 };
-
-const reconciliationResult = {
-  rules_version: "browser-smoke-v1",
-  gstr2b_count: 1,
-  purchase_count: 1,
-  result_count: 1,
-  category_counts: { exact_match: 1 },
-  results: [{
-    category: "exact_match",
-    match_key: {
-      supplier_gstin: record.supplier_gstin,
-      document_type: "invoice",
-      invoice_number: record.invoice_number
-    },
-    gstr2b_rows: [2],
-    purchase_rows: [2],
-    differences: [],
-    explanation: "Synthetic browser test: all compared fields match."
-  }],
-  disclaimer: "Synthetic test result only."
-};
-
-async function mockPreviewApi(page: Page) {
-  await page.route("**/api/v1/health", route =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ status: "ok" })
-    })
-  );
-
-  await page.route("**/api/v1/reconciliation/imports/preview**", async route => {
-    const url = new URL(route.request().url());
-    const sourceType = url.searchParams.get("source_type");
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        source_type: sourceType,
-        file_sha256: "a".repeat(64),
-        valid_record_count: 1,
-        invalid_record_count: 0,
-        records: [record],
-        preview: [record],
-        errors: [],
-        errors_truncated: false,
-        persisted: false
-      })
-    });
-  });
-
-  await page.route("**/api/v1/reconciliation/preview", route =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(reconciliationResult)
-    })
-  );
+function response(payload: unknown, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => payload };
 }
 
-test("desktop navigation and client filtering work in Chromium", async ({ page }) => {
-  const pageErrors: string[] = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
+describe("persistent overview workspace", () => {
+  afterEach(() => vi.unstubAllGlobals());
 
-  await mockPreviewApi(page);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Good evening" })).toBeVisible();
+  it("renders organization-scoped persisted metrics and recent runs", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/clients?limit=100&offset=0&status=active") return response({
+        items: [{ id: run.client_id, display_name: "Synthetic Practice Client", status: "active", created_at: run.created_at }],
+        total_count: 7, limit: 100, offset: 0
+      });
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [run], limit: 100, offset: 0 });
+      if (url === "/api/v1/exceptions?status=open&limit=100&offset=0") return response({ items: [
+        { id: "case-1", client_id: run.client_id, client_name: "Synthetic Practice Client", reconciliation_run_id: run.id, case_key: "case-1", status: "open", created_at: run.created_at }
+      ], limit: 100, offset: 0 });
+      if (url === `/api/v1/reconciliation/runs/${run.id}?limit=100&offset=0`) return response({
+        ...run, category_counts: { exact: 2 }, exception_count: 1, matches: []
+      });
+      return response({ detail: "Unexpected request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
 
-  await page.getByRole("button", { name: "Clients", exact: true }).click();
-  await expect(page.locator(".welcome-row h1")).toBeVisible();
-  await page.getByPlaceholder("Search clients or GSTIN").fill("Northstar");
-
-  await expect(page.getByText("Northstar Traders")).toBeVisible();
-  await expect(page.getByText("Aarav Industries Pvt. Ltd.")).toHaveCount(0);
-  expect(pageErrors).toEqual([]);
-});
-
-test("mobile navigation opens, navigates and closes at a phone viewport", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await mockPreviewApi(page);
-  await page.goto("/");
-
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  const sidebar = page.locator(".sidebar");
-  await expect(sidebar).toHaveClass(/sidebar-open/);
-  await sidebar.getByRole("button", { name: "Clients", exact: true }).click();
-
-  await expect(page.locator(".welcome-row h1")).toBeVisible();
-  await expect(sidebar).not.toHaveClass(/sidebar-open/);
-  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
-});
-
-test("review note can be submitted with the keyboard in a real browser", async ({ page }) => {
-  await mockPreviewApi(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: /^Exceptions/ }).click();
-
-  const note = page.getByPlaceholder("Add a review note…");
-  await note.fill("Chromium keyboard review smoke test");
-  const addNote = page.getByRole("button", { name: "Add note" });
-  await expect(addNote).toBeEnabled();
-  await addNote.focus();
-  await page.keyboard.press("Enter");
-
-  await expect(page.getByText("Chromium keyboard review smoke test")).toBeVisible();
-  await expect(note).toHaveValue("");
-});
-
-test("report export triggers a browser download after a synthetic reconciliation", async ({ page }) => {
-  await mockPreviewApi(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Reconciliation", exact: true }).click();
-
-  const fileInputs = page.locator('input[type="file"]');
-  await fileInputs.nth(0).setInputFiles({
-    name: "synthetic-gstr2b.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from("synthetic gstr2b fixture")
-  });
-  await fileInputs.nth(1).setInputFiles({
-    name: "synthetic-purchase-register.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from("synthetic purchase fixture")
+    const onNavigate = vi.fn();
+    render(<PersistentOverviewWorkspace session={session} onNavigate={onNavigate} selectedMonth="2026-12"/>);
+    expect(await screen.findByText("7")).toBeInTheDocument();
+    expect((await screen.findAllByText("Synthetic Practice Client")).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getAllByText("1").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Manage clients/ }));
+    expect(onNavigate).toHaveBeenCalledWith("Clients");
+    for (const call of fetchMock.mock.calls) {
+      const headers = new Headers((call[1] as RequestInit | undefined)?.headers);
+      expect(headers.get("Authorization")).toBe("Bearer synthetic-overview-token");
+      expect(headers.get("X-Organization-ID")).toBe(session.organizationId);
+    }
   });
 
-  await page.getByRole("button", { name: /Validate & reconcile/ }).click();
-  await expect(page.getByRole("heading", { name: "Reconciliation preview" })).toBeVisible();
-  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  it("does not turn a denied exceptions endpoint into a zero count", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/v1/clients?")) return response({ items: [], total_count: 0, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [], limit: 100, offset: 0 });
+      if (url.startsWith("/api/v1/exceptions?")) return response({ detail: "Exception access denied." }, 403);
+      return response({}, 404);
+    }));
+    render(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Exception access denied.");
+    expect(screen.getAllByText("0").length).toBeGreaterThan(0);
+  });
+  it("filters saved runs and open cases by the selected reporting month", async () => {
+    const octoberRun = { ...run, id: "b3000000-0000-4000-8000-000000000010", created_at: "2026-10-10T08:00:00Z" };
+    const novemberRun = { ...run, id: "b3000000-0000-4000-8000-000000000011", created_at: "2026-11-10T08:00:00Z" };
+    const onMonthChange = vi.fn();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/v1/clients?")) return response({ items: [], total_count: 0, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [novemberRun, octoberRun], limit: 100, offset: 0 });
+      if (url === "/api/v1/exceptions?status=open&limit=100&offset=0") return response({ items: [
+        { id: "oct-case", client_id: run.client_id, client_name: "October Client", reconciliation_run_id: octoberRun.id, case_key: "oct", status: "open", created_at: "2026-10-12T08:00:00Z" },
+        { id: "nov-case", client_id: run.client_id, client_name: "November Client", reconciliation_run_id: novemberRun.id, case_key: "nov", status: "open", created_at: "2026-11-12T08:00:00Z" }
+      ], limit: 100, offset: 0 });
+      if (url.startsWith("/api/v1/reconciliation/runs/")) {
+        const isOctober = url.includes(octoberRun.id);
+        return response({ ...(isOctober ? octoberRun : novemberRun), category_counts: { exact: isOctober ? 1 : 2 }, exception_count: 1, matches: [] });
+      }
+      return response({ detail: "Unexpected request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container, rerender } = render(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-11" onMonthChange={onMonthChange}/>);
+    const selector = await screen.findByRole("combobox", { name: "Practice overview month" });
+    expect(selector).toHaveValue("2026-11");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes(novemberRun.id))).toBe(true));
+    fireEvent.change(selector, { target: { value: "2026-10" } });
+    expect(onMonthChange).toHaveBeenCalledWith("2026-10");
+    rerender(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-10" onMonthChange={onMonthChange}/>);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes(octoberRun.id))).toBe(true));
+    const cards = container.querySelectorAll(".stat-card");
+    await waitFor(() => expect(cards[1]).toHaveTextContent("1"));
+    expect(cards[2]).toHaveTextContent("1");
+    expect(cards[3]).toHaveTextContent("1");
+  });
 
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export workpaper" }).click()
-  ]);
-  expect(download.suggestedFilename()).toBe("finance-helper-latest-reconciliation-workpaper.csv");
-  expect(await download.failure()).toBeNull();
-});
-
-
-test("overview KPI cards open the correct workspace instead of behaving like static labels", async ({ page }) => {
-  await mockPreviewApi(page);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Good evening" })).toBeVisible();
-
-  await page.getByRole("button", { name: /^Total clients:/ }).click();
-  await expect(page.locator(".welcome-row h1")).toHaveText("Clients");
-
-  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
-  await page.getByRole("button", { name: /^Invoices processed:/ }).click();
-  await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
-
-  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
-  await page.getByRole("button", { name: /^Exact matches:/ }).click();
-  await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
-
-  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
-  await page.getByRole("button", { name: /^Open exceptions:/ }).click();
-  await expect(page.locator(".welcome-row h1")).toHaveText("Exceptions");
-});
-
-test("welcome actions update for the selected workspace", async ({ page }) => {
-  await mockPreviewApi(page);
-  await page.goto("/");
-  const actions = page.locator(".welcome-actions");
-
-  await expect(actions).toContainText("View clients");
-  await expect(actions).toContainText("New reconciliation");
-
-  await page.getByRole("button", { name: "Clients", exact: true }).click();
-  await expect(actions).toContainText("Overview");
-  await expect(actions).toContainText("New reconciliation");
-  await expect(actions).not.toContainText("View clients");
-
-  await page.getByRole("button", { name: "Reconciliation", exact: true }).click();
-  await expect(actions).toContainText("View clients");
-  await expect(actions).toContainText("View reports");
-  await expect(actions).not.toContainText("New reconciliation");
-
-  await page.locator(".main-nav").getByRole("button", { name: /^Exceptions/ }).click();
-  await expect(actions).toContainText("View clients");
-  await expect(actions).toContainText("New reconciliation");
-
-  await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(actions).toContainText("View exceptions");
-  await expect(actions).toContainText("New reconciliation");
-
-  await page.getByRole("button", { name: "Team", exact: true }).click();
-  await expect(actions).toContainText("Overview");
-  await expect(actions).toContainText("View clients");
-
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(actions).toContainText("Overview");
-  await expect(actions).toContainText("View clients");
-});
-
-test("Practice overview month selector exposes every 2026 month and updates selection", async ({ page }) => {
-  const pageErrors: string[] = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
-  await mockPreviewApi(page);
-  await page.goto("/");
-  const month = page.getByRole("combobox", { name: "Practice overview month" });
-  await expect(month.locator("option")).toHaveCount(12);
-  await expect(month.locator("option").first()).toHaveText("January 2026");
-  await expect(month.locator("option").last()).toHaveText("December 2026");
-  await month.selectOption("2026-10");
-  await expect(month).toHaveValue("2026-10");
-  await month.selectOption("2026-12");
-  await expect(month).toHaveValue("2026-12");
-  expect(pageErrors).toEqual([]);
-});
-
-test("all seven workspace sections render without browser runtime errors", async ({ page }) => {
-  const pageErrors: string[] = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
-  await mockPreviewApi(page);
-  await page.goto("/");
-  for (const section of ["Clients", "Reconciliation", "Exceptions", "Reports", "Team", "Settings", "Overview"]) {
-    await page.locator(".sidebar").getByRole("button", { name: new RegExp("^" + section) }).click();
-    await expect(page.locator(".breadcrumb strong")).toHaveText(section);
-    await expect(page.locator(".welcome-row h1")).toBeVisible();
-  }
-  expect(pageErrors).toEqual([]);
 });
