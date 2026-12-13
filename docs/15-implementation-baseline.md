@@ -119,3 +119,14 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Current free-tier comparison is not a production-readiness verdict: Supabase Free has no automatic backups and pauses projects after inactivity; Neon Free publishes a 6-hour instant-restore window. Restore/export drills and a documented recovery plan remain mandatory.
 - Supabase RLS requires explicit grants and operation policies; privileged secret/service-role access bypasses RLS. The FastAPI request path must verify tokens and use a least-privilege database role with transaction-safe tenant context.
 - No provider account, paid service, database project, credential, SDK or production persistence was created. The provider decision remains deferred; all future POC fixtures must be fabricated.
+
+
+## Verified identity foundation (2026-12-10)
+
+- Added a provider-neutral JWT/JWKS verifier in `backend/app/auth/identity.py` and protected `GET /api/v1/auth/session`.
+- Added tests for signed-token acceptance, missing bearer credentials, missing provider configuration, wrong issuer/audience, expiry, empty subject and unsigned-token rejection.
+- Added `PyJWT[crypto]` as the maintained JWT/JWK dependency.
+- The verifier requires explicit JWKS URL, issuer and API audience and fails closed if they are absent. It restricts accepted algorithms to RS256 and ES256 and rejects token-supplied key URLs and critical JOSE extensions.
+- This is identity verification only. It does not map external subjects to internal users, authorize organizations/clients/roles, issue or refresh tokens, implement email/password or Google OAuth, or protect the existing reconciliation preview endpoints.
+- The provider remains unselected. No credentials, identity-provider account, email service, database, production deployment or real customer data was added.
+- Next gates: run CI; review the implementation against the selected provider's official access-token format; then implement internal subject mapping and active membership authorization with database/RLS context before protecting persisted business workflows.

@@ -1,0 +1,127 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from backend.app.auth import identity
+from backend.app.main import app
+
+client = TestClient(app)
+
+
+@pytest.fixture
+def rsa_keys(monkeypatch):
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+
+    class FakeJwksClient:
+        def get_signing_key_from_jwt(self, token):
+            return SimpleNamespace(key=public_key)
+
+    monkeypatch.setattr(identity, "_jwks_client", lambda url: FakeJwksClient())
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_JWKS_URL", "https://identity.example/.well-known/jwks.json")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_ISSUER", "https://identity.example/")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_AUDIENCE", "finance-helper-api")
+    return private_key
+
+
+def make_token(private_key, **overrides):
+    now = datetime.now(timezone.utc)
+    claims = {
+        "sub": "provider-subject-123",
+        "iss": "https://identity.example/",
+        "aud": "finance-helper-api",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    claims.update(overrides)
+    return jwt.encode(claims, private_key, algorithm="RS256", headers={"kid": "test-key"})
+
+
+def test_session_endpoint_requires_bearer_token(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_JWKS_URL", "https://identity.example/jwks")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_ISSUER", "https://identity.example/")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_AUDIENCE", "finance-helper-api")
+
+    response = client.get("/api/v1/auth/session")
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_session_endpoint_fails_closed_when_provider_is_not_configured(monkeypatch):
+    monkeypatch.delenv("FINANCE_HELPER_AUTH_JWKS_URL", raising=False)
+    monkeypatch.delenv("FINANCE_HELPER_AUTH_ISSUER", raising=False)
+    monkeypatch.delenv("FINANCE_HELPER_AUTH_AUDIENCE", raising=False)
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": "Bearer syntactically.valid.but.untrusted"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Authentication is not configured."
+
+
+def test_valid_signed_access_token_is_verified(rsa_keys):
+    token = make_token(rsa_keys)
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"authenticated": True}
+
+
+@pytest.mark.parametrize(
+    "claim_override",
+    [
+        {"iss": "https://attacker.example/"},
+        {"aud": "different-api"},
+        {"exp": datetime.now(timezone.utc) - timedelta(minutes=1)},
+        {"sub": ""},
+    ],
+)
+def test_invalid_claims_are_rejected(rsa_keys, claim_override):
+    token = make_token(rsa_keys, **claim_override)
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token."
+
+
+def test_unsigned_token_is_rejected(monkeypatch, rsa_keys):
+    token = jwt.encode(
+        {"sub": "provider-subject-123", "iss": "https://identity.example/", "aud": "finance-helper-api"},
+        key="",
+        algorithm="none",
+        headers={"kid": "test-key"},
+    )
+
+    response = client.get(
+        "/api/v1/auth/session",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_identity_configuration_rejects_plain_http_in_production(monkeypatch):
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_JWKS_URL", "http://identity.example/jwks")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_ISSUER", "http://identity.example/")
+    monkeypatch.setenv("FINANCE_HELPER_AUTH_AUDIENCE", "finance-helper-api")
+
+    with pytest.raises(Exception) as raised:
+        identity.verify_access_token("not-a-jwt")
+
+    assert getattr(raised.value, "status_code", None) == 503

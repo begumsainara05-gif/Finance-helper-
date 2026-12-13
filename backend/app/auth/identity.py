@@ -1,0 +1,131 @@
+"""Provider-neutral OIDC/JWKS access-token verification.
+
+This module verifies cryptographic identity only. It does not establish an
+internal user, organization membership, role or tenant authorization.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+from urllib.parse import urlparse
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import PyJWKClient
+from jwt.exceptions import InvalidTokenError, PyJWKClientError
+
+bearer_scheme = HTTPBearer(auto_error=False)
+ALLOWED_ALGORITHMS = ("RS256", "ES256")
+CLOCK_SKEW_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class VerifiedIdentity:
+    """Minimal verified identity; subject is not an internal database user ID."""
+
+    subject: str
+    issuer: str
+
+
+def _auth_configuration() -> tuple[str, str, str]:
+    jwks_url = os.getenv("FINANCE_HELPER_AUTH_JWKS_URL", "").strip()
+    issuer = os.getenv("FINANCE_HELPER_AUTH_ISSUER", "").strip()
+    audience = os.getenv("FINANCE_HELPER_AUTH_AUDIENCE", "").strip()
+    if not jwks_url or not issuer or not audience:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured.",
+        )
+
+    parsed = urlparse(jwks_url)
+    is_local_development = (
+        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+        and parsed.hostname in {"localhost", "127.0.0.1"}
+    )
+    if parsed.scheme != "https" and not is_local_development:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication configuration is invalid.",
+        )
+    issuer_url = urlparse(issuer)
+    issuer_is_local_development = (
+        os.getenv("FINANCE_HELPER_ENV", "production").strip().lower() == "development"
+        and issuer_url.hostname in {"localhost", "127.0.0.1"}
+    )
+    if (
+        not parsed.hostname or parsed.username or parsed.password or parsed.fragment
+        or not issuer_url.hostname or issuer_url.username or issuer_url.password
+        or issuer_url.fragment
+        or (issuer_url.scheme != "https" and not issuer_is_local_development)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication configuration is invalid.",
+        )
+    return jwks_url, issuer, audience
+
+
+@lru_cache(maxsize=4)
+def _jwks_client(jwks_url: str) -> PyJWKClient:
+    # The URL is deployment configuration, never user-controlled request input.
+    return PyJWKClient(jwks_url, cache_jwk_set=True, lifespan=300, timeout=5)
+
+
+def verify_access_token(token: str) -> VerifiedIdentity:
+    """Verify a signed access token against configured issuer/audience/JWKS."""
+    jwks_url, issuer, audience = _auth_configuration()
+    try:
+        header = jwt.get_unverified_header(token)
+        algorithm = header.get("alg")
+        if (
+            algorithm not in ALLOWED_ALGORITHMS
+            or not isinstance(header.get("kid"), str)
+            or not header.get("kid")
+            or "crit" in header
+            or "jku" in header
+            or "x5u" in header
+        ):
+            raise InvalidTokenError("Unsupported token header.")
+
+        signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token)
+        claims = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=[algorithm],
+            issuer=issuer,
+            audience=audience,
+            leeway=CLOCK_SKEW_SECONDS,
+            options={
+                "require": ["exp", "iss", "aud", "sub"],
+                "verify_signature": True,
+                "verify_exp": True,
+                "verify_iss": True,
+                "verify_aud": True,
+                "verify_nbf": True,
+            },
+        )
+        subject = claims.get("sub")
+        if not isinstance(subject, str) or not subject.strip() or len(subject) > 255:
+            raise InvalidTokenError("Invalid subject.")
+        return VerifiedIdentity(subject=subject, issuer=issuer)
+    except (InvalidTokenError, PyJWKClientError, ValueError, TypeError) as exc:
+        # Do not leak token, claims, key IDs or provider response details.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+async def require_verified_identity(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> VerifiedIdentity:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Bearer authentication is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return verify_access_token(credentials.credentials)
