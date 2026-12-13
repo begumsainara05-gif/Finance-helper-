@@ -137,3 +137,10 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - Duplicate candidates remain unpaired; their source-row references are normalized to ascending numeric order for stable review output.
 - Added regression tests for duplicate ambiguity, exact-match rule metadata, partial-match review reasons and stable duplicate row ordering.
 - The new metadata is not a confidence score and does not establish CA approval, ITC eligibility or production readiness. The API remains stateless, development-only and synthetic-data-only.
+
+## API security, performance and scalability baseline
+
+- Added [22 API Security & Performance](22-api-security-performance-and-scalability.md) as a requirements and acceptance-test baseline for access/refresh sessions, distributed rate limiting, database pooling/query discipline, latency measurement, observability and later horizontal scaling.
+- The existing JWT/JWKS verifier is an access-token verification foundation only. Refresh sessions, internal subject mapping, membership/role authorization on business routes and revocation are not complete.
+- The PostgreSQL pool/RLS integration tests exercise synthetic infrastructure paths; they do not mean business APIs are database-backed or tenant-protected.
+- No distributed rate limiter, production telemetry, load-balancer deployment or load-test evidence is currently claimed. These remain release gates; all current API use remains development-only and synthetic-data-only.
