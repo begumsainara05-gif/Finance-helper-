@@ -43,6 +43,9 @@ const result = {
   category_counts: { exact_match: 1 },
   results: [{
     category: "exact_match",
+    rule_id: "exact-key-all-fields-v1",
+    requires_manual_review: false,
+    review_reason: null,
     match_key: { supplier_gstin: record.supplier_gstin, document_type: "invoice", invoice_number: "INV-001" },
     gstr2b_rows: [2],
     purchase_rows: [2],
@@ -82,6 +85,7 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(onResult).toHaveBeenLastCalledWith(result);
     expect(screen.getByText("All compared fields match.")).toBeInTheDocument();
+    expect(screen.getByText("exact-key-all-fields-v1")).toBeInTheDocument();
   });
 
   it("shows API validation errors and does not call reconciliation", async () => {
@@ -227,5 +231,40 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(contents[1]).toContain("DUP-100");
     expect(contents[2]).toContain("INV-004");
   });
+
+
+  it("shows the manual-review reason beside a partial match", async () => {
+    const user = userEvent.setup();
+    const partialResult = {
+      ...result,
+      category_counts: { partial_match: 1 },
+      results: [{
+        ...result.results[0],
+        category: "partial_match",
+        rule_id: "exact-key-field-differences-v1",
+        requires_manual_review: true,
+        review_reason: "Taxable value differs; verify the source documents.",
+        differences: [{ field: "taxable_value", gstr2b_value: "1000.00", purchase_value: "1050.00" }]
+      }]
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/v1/health")) return apiResponse({ status: "ok" });
+      if (url.includes("/imports/preview")) return apiResponse(preview(url.includes("source_type=gstr2b") ? "gstr2b" : "purchase_register"));
+      if (url === "/api/v1/reconciliation/preview") return apiResponse(partialResult);
+      return apiResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(<ReconciliationWorkspace onResult={vi.fn()} />);
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await user.upload(inputs[0], new File(["gstr"], "gstr.csv", { type: "text/csv" }));
+    await user.upload(inputs[1], new File(["purchase"], "purchase.csv", { type: "text/csv" }));
+    await user.click(screen.getByRole("button", { name: /Validate & reconcile/ }));
+
+    expect(await screen.findByText("exact-key-field-differences-v1")).toBeInTheDocument();
+    expect(screen.getByText("Taxable value differs; verify the source documents.")).toBeInTheDocument();
+  });
+
 
 });
