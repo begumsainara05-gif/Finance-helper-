@@ -78,7 +78,7 @@ BEGIN
         RAISE EXCEPTION 'FAIL: login principal inherited identity-table privileges';
     END IF;
 END
-$;
+$$;
 
 SET LOCAL ROLE finance_helper_identity_resolver;
 DO $$
