@@ -230,4 +230,16 @@ describe("Finance Helper workspace interactions", () => {
     expect(csv).not.toContain("\\\\r\\\\n");
   });
 
+  it("allows the Practice overview reporting month to change across the year", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const month = screen.getByRole("combobox", { name: "Practice overview month" });
+    expect(month).toHaveValue("2026-11");
+    await user.selectOptions(month, "2026-10");
+    expect(month).toHaveValue("2026-10");
+    await user.selectOptions(month, "2026-12");
+    expect(month).toHaveValue("2026-12");
+    expect(screen.getByText("Demo figures are illustrative; they are not filtered by month.")).toBeInTheDocument();
+  });
+
 });
