@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { PersistentTeamWorkspace } from "./components/PersistentTeamWorkspace";
 import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
 import { downloadCsvFile } from "./utils/downloadCsv";
+import { PRACTICE_MONTHS } from "./utils/practiceMonths";
 import { FinanceAuthControls, useFinanceAuth } from "./auth/FinanceAuthProvider";
 import { PersistentExceptionWorkspace } from "./components/PersistentExceptionWorkspace";
 import { PersistentClientWorkspace } from "./components/PersistentClientWorkspace";
@@ -33,10 +34,6 @@ const clients = [
 ];
 
 
-const practiceMonths = Array.from({ length: 12 }, (_, index) => {
-  const date = new Date(2026, index, 1);
-  return { value: `${date.getFullYear()}-${String(index + 1).padStart(2, "0")}`, label: new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(date) };
-});
 
 const exceptions = [
   { id: "EX-2048", client: "Aarav Industries", invoice: "INV-2026-0842", issue: "Taxable value differs", amount: "₹18,400", status: "Needs review", tone: "amber" },
@@ -103,7 +100,7 @@ function App() {
           <button className="icon-button close-nav" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button>
         </div>
 
-        <button className="workspace-switch" type="button" disabled title={activeOrganization ? "Change organization using the selector in the top bar." : "Connect an account and select an organization in the top bar."}>
+        <div className="workspace-switch" aria-label={activeOrganization ? `Current workspace: ${activeOrganization.name}` : "No workspace selected"} title="Use the workspace selector in the top bar to change organizations.">
           <div className="workspace-avatar">{activeOrganization?.name.split(/\\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase() || "FH"}</div>
           <div className="workspace-copy"><strong>{activeOrganization?.name || "No workspace selected"}</strong><span>{activeOrganization ? `${activeOrganization.role} · authenticated` : accessToken ? "Select an organization above" : "Demo workspace"}</span></div>
           <ChevronDown size={15} />
@@ -129,7 +126,7 @@ function App() {
       <main id="workspace-content" className="main-area" tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{section}</strong></div></div>
-          <div className="topbar-actions"><FinanceAuthControls/><div className="demo-pill"><span/> DEMO WORKSPACE</div><button className="icon-button notification" aria-label="Notifications unavailable in demo" disabled title="Notification delivery is not connected."><Bell size={18}/><i/></button><div className="topbar-avatar">SA</div></div>
+          <div className="topbar-actions"><FinanceAuthControls/><div className="demo-pill"><span/> {accessToken ? organizationId ? "WORKSPACE CONNECTED" : "SELECT WORKSPACE" : "DEMO WORKSPACE"}</div><div className="icon-button notification" aria-hidden="true" title="Notifications are not included in v0.1."><Bell size={18}/></div><div className="topbar-avatar">{accessToken ? "FH" : "SA"}</div></div>
         </header>
 
         <div className="page-content">
@@ -166,9 +163,9 @@ function App() {
           {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
 
           {section === "Overview" && (accessToken && organizationId
-            ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }} onNavigate={go}/>
+            ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }} onNavigate={go} selectedMonth={selectedPracticeMonth} onMonthChange={setSelectedPracticeMonth}/>
             : <>
-              <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><div className="period-tools"><label className="period-control" htmlFor="practice-overview-month"><span>Reporting month</span><select id="practice-overview-month" className="period-select" aria-label="Practice overview month" value={selectedPracticeMonth} onChange={event => setSelectedPracticeMonth(event.target.value)}>{practiceMonths.map(month => <option key={month.value} value={month.value}>{month.label}</option>)}</select></label><span className="period-context">Demo figures are illustrative; they are not filtered by month.</span></div></div>
+              <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><div className="period-tools"><label className="period-control" htmlFor="practice-overview-month"><span>Reporting month</span><select id="practice-overview-month" className="period-select" aria-label="Practice overview month" value={selectedPracticeMonth} onChange={event => setSelectedPracticeMonth(event.target.value)}>{PRACTICE_MONTHS.map(month => <option key={month.value} value={month.value}>{month.label}</option>)}</select></label><span className="period-context">Demo figures are illustrative; they are not filtered by month.</span></div></div>
               <div className="stats-grid">
                 <Stat title="Total clients" value="24" note="Synthetic demo workspaces · Open clients" icon={<BriefcaseBusiness size={18}/>} tone="violet" onClick={() => go("Clients")}/>
                 <Stat title="Invoices processed" value="1,284" note="Illustrative sample figure · Open reconciliation" icon={<FileSpreadsheet size={18}/>} tone="blue" onClick={() => go("Reconciliation")}/>
@@ -192,7 +189,7 @@ function App() {
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
               <div className="settings-profile-avatar">SA</div>
-              <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>S. Alam</h3><p>Practice admin · Demo account</p></div>
+              <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>{accessToken ? "Authenticated account" : "S. Alam"}</h3><p>{accessToken ? activeOrganization?.name || "Select an organization workspace" : "Practice admin · Demo account"}</p></div>
               <span className="settings-demo-tag">DEMO</span>
             </section>
             <div className="settings-grid">
