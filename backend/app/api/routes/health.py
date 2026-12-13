@@ -42,7 +42,7 @@ def readiness_check(request: Request) -> JSONResponse:
     revocations = getattr(state, "token_revocation_store", None)
     storage = getattr(state, "quarantine_storage", None)
     checks = {
-        "database": pool is not None,
+        "database": pool is not None and getattr(pool, "closed", True) is False,
         "distributed_rate_limit": isinstance(limiter, RedisSlidingWindowRateLimiter),
         "distributed_token_revocation": isinstance(revocations, RedisTokenRevocationStore),
         "private_quarantine_storage": (
