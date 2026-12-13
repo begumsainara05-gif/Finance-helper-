@@ -37,3 +37,11 @@ No production data while critical/high vulnerabilities, cross-tenant leakage, un
 - The endpoint returns only `authenticated: true`; it does not expose the provider subject or trust browser-supplied organization/role claims.
 - This does not implement registration, email verification, Google OAuth, password recovery, refresh sessions, internal-user mapping, membership/role authorization or protection of reconciliation routes. Provider selection and production integration remain deferred.
 - See [23 Authentication & Account Access](23-authentication-and-account-access.md). Do not onboard customers or use real data based on this foundation alone.
+
+## API session, abuse and performance gates
+
+- The access-token verification foundation is not a complete session system. Refresh-token rotation/reuse detection, logout/revocation, idle/absolute expiry and secure browser/native credential storage remain release blockers.
+- Before public API exposure, add trusted-edge and verified actor/tenant rate limits. A process-local limiter is not sufficient for multiple workers or replicas; forwarding headers must be trusted only from configured proxy hops.
+- Persistent business routes must use bounded pools, transaction-local tenant context, least-privilege roles, explicit tenant predicates, query/lock timeouts and safe idempotent retry behavior.
+- Establish synthetic load baselines for p50/p95/p99 latency, throughput, errors, pool wait/saturation and resource use before defining service objectives.
+- See [22 API Security & Performance](22-api-security-performance-and-scalability.md). These are requirements, not claims that runtime controls are deployed.
