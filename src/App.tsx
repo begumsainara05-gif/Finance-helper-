@@ -118,7 +118,7 @@ function App() {
         <div className="nav-label tools-label">PREFERENCES</div>
         <button className={`nav-item ${section === "Settings" ? "active" : ""}`} aria-current={section === "Settings" ? "page" : undefined} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
         <div className="sidebar-bottom">
-          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Demo safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
+          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Data safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
           <div className="profile-row"><div className="profile-avatar">{accessToken ? "FH" : "SA"}</div><div className="profile-copy"><strong>{accessToken ? "Signed-in account" : "S. Alam"}</strong><span>{accessToken ? activeOrganization?.role || "Choose workspace" : "Practice admin"}</span></div>{!accessToken && <span className="profile-demo-label">DEMO</span>}</div>
         </div>
       </aside>
@@ -188,9 +188,9 @@ function App() {
 
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
-              <div className="settings-profile-avatar">SA</div>
+              <div className="settings-profile-avatar">{accessToken ? "FH" : "SA"}</div>
               <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>{accessToken ? "Authenticated account" : "S. Alam"}</h3><p>{accessToken ? activeOrganization?.name || "Select an organization workspace" : "Practice admin · Demo account"}</p></div>
-              <span className="settings-demo-tag">DEMO</span>
+              <span className="settings-demo-tag">{accessToken ? "DEVELOPMENT" : "DEMO"}</span>
             </section>
             <div className="settings-grid">
               <section className="panel settings-card">
@@ -224,7 +224,7 @@ function App() {
             : accessToken
               ? <section className="panel full-panel placeholder-panel"><div className="placeholder-icon"><Users size={22}/></div><h3>Select an organization workspace</h3><p>Choose an active organization in the top bar to load its team directory.</p></section>
               : <TeamPanel items={reviewItems} assignments={teamAssignments} onAssign={(id,member)=>setTeamAssignments(current=>({...current,[id]:member}))}/>)}
-          <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
+          <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> {accessToken ? "Development environment" : "Demo environment"}</span></footer>
         </div>
       </main>
     </div>
