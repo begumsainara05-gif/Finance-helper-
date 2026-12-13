@@ -69,11 +69,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install backend dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -r requirements-test.txt
       - name: Audit Python dependencies
         run: |
           python -m pip install --disable-pip-version-check pip-audit
           pip-audit -r requirements.txt
+          pip-audit -r requirements-test.txt
       - name: Run API tests
         run: pytest -q
 
@@ -148,4 +149,4 @@ jobs:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_ENV: development
-        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py
+        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py tests/integration/test_postgres_rls_pool.py
