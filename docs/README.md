@@ -84,3 +84,5 @@ The v0.1 scope is authoritative for the first release. Roadmap features are not 
 | [76 Atomic File Lifecycle and Retention](76-atomic-file-lifecycle-and-retention.md) | Database-enforced scan transitions, least-privilege workers, retention deletion outbox, leases and legal holds (synthetic POC) |
 
 - [API liveness and readiness probes](99-readiness-and-deployment-probes.md)
+
+- [API observability and log redaction](100-observability-and-log-redaction.md)
