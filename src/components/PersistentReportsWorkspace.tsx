@@ -3,6 +3,8 @@ import { financeApi, type ApiAuditEvent, type ApiClient, type ApiRun, type ApiSe
 import { downloadCsvFile, escapeCsvCell } from "../utils/downloadCsv";
 import { Activity, AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Download, FileSpreadsheet, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 
+const MAX_RUN_OFFSET = 10_000;
+
 type RunSummary = {
   id: string; client_id: string; rules_version: string; status: string;
   result_count: number; created_at: string; completed_at: string | null;
@@ -126,7 +128,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   }, [session.accessToken, session.organizationId, selectedRun?.id]);
 
   const loadMoreRuns = async () => {
-    if (loadingMoreRuns || nextRunOffset >= runTotalCount) return;
+    if (loadingMoreRuns || nextRunOffset > MAX_RUN_OFFSET || nextRunOffset >= runTotalCount) return;
     const generation = sessionGeneration.current;
     const offset = nextRunOffset;
     setLoadingMoreRuns(true);
@@ -220,9 +222,10 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
             <span className="run-row-copy"><strong>{clientNames.get(run.client_id) || "Client unavailable"}</strong><small>{dateLabel(run.created_at)}</small><small>{run.result_count.toLocaleString("en-IN")} classifications · {run.rules_version}</small></span>
             <span className={`run-status ${run.status === "completed" ? "complete" : "pending"}`}>{run.status}</span>
           </button>)}
-          {nextRunOffset < runTotalCount && <button className="button button-secondary" type="button" onClick={() => void loadMoreRuns()} disabled={loadingMoreRuns}>
+          {nextRunOffset <= MAX_RUN_OFFSET && nextRunOffset < runTotalCount && <button className="button button-secondary" type="button" onClick={() => void loadMoreRuns()} disabled={loadingMoreRuns}>
             {loadingMoreRuns ? <><LoaderCircle className="spin-icon" size={14}/> Loading older runs…</> : `Load older runs (${(runTotalCount - nextRunOffset).toLocaleString("en-IN")} remaining)`}
           </button>}
+          {nextRunOffset > MAX_RUN_OFFSET && runs.length < runTotalCount && <p className="settings-preview-note" role="status">The report history display reached the API's 10,100-record paging limit.</p>}
         </div>
         <div className="persistent-run-detail">
           {!selectedRun ? <div className="report-empty">Select a saved run.</div> : <>
