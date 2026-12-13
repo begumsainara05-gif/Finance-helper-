@@ -130,3 +130,10 @@ Automated GST filing, AI agents, banking integrations, payment holds/execution, 
 - This is identity verification only. It does not map external subjects to internal users, authorize organizations/clients/roles, issue or refresh tokens, implement email/password or Google OAuth, or protect the existing reconciliation preview endpoints.
 - The provider remains unselected. No credentials, identity-provider account, email service, database, production deployment or real customer data was added.
 - Next gates: run CI; review the implementation against the selected provider's official access-token format; then implement internal subject mapping and active membership authorization with database/RLS context before protecting persisted business workflows.
+
+## Reconciliation explainability contract (2026-12-09)
+
+- Added per-classification rule identifiers and explicit manual-review metadata (`requires_manual_review`, `review_reason`) while preserving the conservative invoice key and existing classification behavior.
+- Duplicate candidates remain unpaired; their source-row references are normalized to ascending numeric order for stable review output.
+- Added regression tests for duplicate ambiguity, exact-match rule metadata, partial-match review reasons and stable duplicate row ordering.
+- The new metadata is not a confidence score and does not establish CA approval, ITC eligibility or production readiness. The API remains stateless, development-only and synthetic-data-only.
