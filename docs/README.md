@@ -39,6 +39,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [32 Application Database Pool Lifecycle](32-application-database-pool-lifecycle.md) | Optional pool startup/shutdown ownership, no-DSN fail-closed behavior and safe startup errors |
 | [33 Connection Pooler Compatibility](33-connection-pooler-compatibility.md) | Supabase pooling modes, transaction-local role safety, Psycopg settings and provider-selection gates |
 | [34 Review Workflow Schema POC](../database/poc/README.md) | Synthetic match-result, comments, assignment-event and append-only audit schema extension |
+| [35 API Security & Performance](22-api-security-performance-and-scalability.md) | Session lifecycle, rate limiting, bounded database access, performance and scaling acceptance gates |
 
 ## Experimental engineering artifacts
 
