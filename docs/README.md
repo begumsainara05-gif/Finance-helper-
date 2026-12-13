@@ -33,6 +33,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 - [106 Provider-Backed Staging Evidence](106-provider-backed-staging-evidence.md) — distinguishes local CI from live Supabase, OIDC, Redis, S3 and ClamAV acceptance; records operator-only prerequisites.
 - [107 CA Review Session Agenda](107-ca-review-session-agenda.md) — meeting agenda, required decisions, safe demonstration protocol and written outcome record.
 - [108 v0.1 QA Execution Record](108-v0.1-qa-execution-record.md) — exact CI evidence, newly added browser regression coverage and remaining manual device/accessibility gates.
+- [109 Release Operator Handoff](109-release-operator-handoff.md) — sequenced adult-owner, provider, legal, CA, security, recovery and device acceptance actions; no secrets or production changes are authorized.
 
 ## Experimental engineering artifacts
 
