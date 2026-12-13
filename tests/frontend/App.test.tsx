@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../src/App";
@@ -13,6 +13,9 @@ function renderApp() {
 }
 
 describe("Finance Helper workspace interactions", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
   it("provides a skip link, named workspace navigation and current-page state", async () => {
     const user = userEvent.setup();
     renderApp();
