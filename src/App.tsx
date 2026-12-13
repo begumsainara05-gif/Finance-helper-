@@ -32,6 +32,12 @@ const clients = [
   { name: "Bluepeak Technologies", initials: "BT", color: "blue", gstin: "18AAFCB3456J1Z4", period: "Oct 2026", status: "Completed", matched: "95%", count: "124" }
 ];
 
+
+const practiceMonths = Array.from({ length: 12 }, (_, index) => {
+  const date = new Date(2026, index, 1);
+  return { value: `${date.getFullYear()}-${String(index + 1).padStart(2, "0")}`, label: new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(date) };
+});
+
 const exceptions = [
   { id: "EX-2048", client: "Aarav Industries", invoice: "INV-2026-0842", issue: "Taxable value differs", amount: "₹18,400", status: "Needs review", tone: "amber" },
   { id: "EX-2047", client: "Mehta Retail Group", invoice: "MR/1198/26", issue: "Missing in GSTR-2B", amount: "₹42,750", status: "Open", tone: "red" },
@@ -45,6 +51,7 @@ function App() {
   const canManageClients = activeOrganization?.role === "owner" || activeOrganization?.role === "admin";
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [selectedPracticeMonth, setSelectedPracticeMonth] = useState("2026-11");
   const [clientSearch, setClientSearch] = useState("");
   const [exceptionSearch, setExceptionSearch] = useState("");
   const [clientStatusFilter, setClientStatusFilter] = useState("All statuses");
@@ -161,7 +168,7 @@ function App() {
           {section === "Overview" && (accessToken && organizationId
             ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }} onNavigate={go}/>
             : <>
-              <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><span className="period-select">Demo period</span></div>
+              <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><div className="period-tools"><label className="period-control" htmlFor="practice-overview-month"><span>Reporting month</span><select id="practice-overview-month" className="period-select" aria-label="Practice overview month" value={selectedPracticeMonth} onChange={event => setSelectedPracticeMonth(event.target.value)}>{practiceMonths.map(month => <option key={month.value} value={month.value}>{month.label}</option>)}</select></label><span className="period-context">Demo figures are illustrative; they are not filtered by month.</span></div></div>
               <div className="stats-grid">
                 <Stat title="Total clients" value="24" note="Synthetic demo workspaces · Open clients" icon={<BriefcaseBusiness size={18}/>} tone="violet" onClick={() => go("Clients")}/>
                 <Stat title="Invoices processed" value="1,284" note="Illustrative sample figure · Open reconciliation" icon={<FileSpreadsheet size={18}/>} tone="blue" onClick={() => go("Reconciliation")}/>
