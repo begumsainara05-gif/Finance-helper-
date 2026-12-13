@@ -14,6 +14,8 @@ type CaseItem = {
 type CommentItem = { id: string; author_user_id: string; body: string; created_at: string };
 type AuditItem = { id: string; event_type: string; entity_type: string; entity_id: string; event_data: Record<string, unknown>; occurred_at: string };
 
+const MAX_CASE_OFFSET = 10_000;
+
 const statusLabel: Record<CaseItem["status"], string> = {
   open: "Open", in_review: "In review", resolved: "Resolved", dismissed: "Dismissed"
 };
@@ -70,7 +72,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
       const cases = await financeApi.listExceptions(session, { limit: 50, offset: nextOffset });
       if (requestId !== requestSequence.current) return;
       setItems(current => append ? [...current, ...cases.items] : cases.items);
-      setHasMore(cases.items.length === 50);
+      setHasMore(cases.items.length === 50 && nextOffset + cases.items.length <= MAX_CASE_OFFSET);
       setOffset(nextOffset + cases.items.length);
       if (!append) setSelectedId(current => current && cases.items.some(item => item.id === current) ? current : (cases.items[0]?.id || ""));
       if (nextOffset === 0) {
