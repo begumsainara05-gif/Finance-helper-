@@ -167,3 +167,85 @@ def test_untrusted_forwarded_for_header_cannot_choose_rate_limit_identity(monkey
     assert client_host == "testclient"
     assert client_host != "203.0.113.99"
     assert (limit, window_seconds) == (30, 60)
+
+
+
+def test_redis_limiter_uses_atomic_script_and_opaque_client_key():
+    from backend.app.security.rate_limit import RedisSlidingWindowRateLimiter
+
+    class FakeRedis:
+        def __init__(self):
+            self.calls = []
+
+        async def eval(self, script, number_of_keys, *args):
+            self.calls.append((script, number_of_keys, args))
+            return [1, 0] if len(self.calls) == 1 else [0, 17]
+
+    redis = FakeRedis()
+    limiter = RedisSlidingWindowRateLimiter(
+        redis, b"synthetic-rate-limit-secret-material-32-bytes"
+    )
+
+    async def exercise():
+        allowed = await limiter.check(
+            "auth", client_host="203.0.113.44", limit=30, window_seconds=60
+        )
+        blocked = await limiter.check(
+            "auth", client_host="203.0.113.44", limit=30, window_seconds=60
+        )
+        return allowed, blocked
+
+    allowed, blocked = asyncio.run(exercise())
+    assert allowed == RateLimitResult(True, 0)
+    assert blocked == RateLimitResult(False, 17)
+    assert len(redis.calls) == 2
+    for script, number_of_keys, args in redis.calls:
+        assert number_of_keys == 1
+        key, window_ms, limit, member = args
+        assert key.startswith("finance-helper:ratelimit:auth:")
+        assert "203.0.113.44" not in key
+        assert window_ms == 60_000
+        assert limit == 30
+        assert member
+        assert "redis.call('TIME')" in script
+        assert "redis.call('PEXPIRE'" in script
+
+
+def test_redis_limiter_does_not_swallow_store_errors():
+    from backend.app.security.rate_limit import RedisSlidingWindowRateLimiter
+
+    class BrokenRedis:
+        async def eval(self, *args):
+            raise RuntimeError("synthetic Redis outage")
+
+    limiter = RedisSlidingWindowRateLimiter(
+        BrokenRedis(), b"synthetic-rate-limit-secret-material-32-bytes"
+    )
+
+    async def exercise():
+        with pytest.raises(RuntimeError, match="synthetic Redis outage"):
+            await limiter.check(
+                "writes", client_host="127.0.0.1", limit=120, window_seconds=60
+            )
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("secret", ["", "short", "é" * 15])
+def test_production_rate_limit_hmac_key_requires_at_least_32_utf8_bytes(
+    monkeypatch, secret
+):
+    from backend.app.security.rate_limit import rate_limit_hmac_key
+
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "production")
+    monkeypatch.setenv("FINANCE_HELPER_RATE_LIMIT_HMAC_KEY", secret)
+    with pytest.raises(ValueError):
+        rate_limit_hmac_key()
+
+
+def test_development_rate_limit_hmac_key_has_explicit_local_fallback(monkeypatch):
+    from backend.app.security.rate_limit import rate_limit_hmac_key
+
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    monkeypatch.delenv("FINANCE_HELPER_RATE_LIMIT_HMAC_KEY", raising=False)
+    assert len(rate_limit_hmac_key()) >= 32
