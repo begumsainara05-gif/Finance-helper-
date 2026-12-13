@@ -38,6 +38,9 @@ This folder is the product and engineering source of truth for Finance Helper.
 
 The `database/poc/` folder contains disposable, synthetic-data-only PostgreSQL experiments. They are not production migrations or proof of production readiness. Read each experiment's README before use.
 
+- [22 FastAPI PostgreSQL Security Test Harness](22-fastapi-postgres-security-test-harness.md) — pooled connection and transaction-local tenant RLS regression tests.
+- [22 API Security & Performance](22-api-security-performance-and-scalability.md) — session lifecycle, rate limiting, bounded database access and scaling acceptance gates.
+
 ## Governance
 
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
