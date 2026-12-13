@@ -642,3 +642,68 @@ body,.main-area{background:#f2f5f8;color:#17283d}.sidebar{background:#101d2e;bor
 
 /* Explainability metadata in reconciliation results */
 .result-review-reason { display:block; margin-top:4px; max-width:240px; color:var(--muted,#6b625a); font-size:.78rem; line-height:1.4; white-space:normal; }
+
+
+/* Consistent, high-visibility interaction feedback across the workspace. */
+button:not(:disabled), a, select, input, textarea {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
+}
+.nav-item.active {
+  background: linear-gradient(105deg, #f0efff 0%, #eaf4ff 100%);
+  color: #5146bd;
+  box-shadow: inset 3px 0 0 #6558d3;
+}
+.nav-item:hover:not(:disabled) {
+  background: linear-gradient(105deg, #f4f2ff 0%, #eef7ff 100%);
+  color: #5146bd;
+}
+.button-primary {
+  background: linear-gradient(120deg, #6257ce 0%, #477ed6 100%);
+  border-color: #6257ce;
+  box-shadow: 0 4px 12px #6558d333;
+}
+.button-primary:hover:not(:disabled) {
+  background: linear-gradient(120deg, #5146bd 0%, #356fc9 100%);
+  box-shadow: 0 6px 16px #6558d344;
+  transform: translateY(-1px);
+}
+.button-secondary:hover:not(:disabled) {
+  border-color: #c9c4f3;
+  background: #f7f6ff;
+  color: #5146bd;
+}
+.stat-card-action {
+  text-align: left;
+  cursor: pointer;
+}
+.stat-card-action:hover:not(:disabled) {
+  border-color: #c9c4f3;
+  box-shadow: 0 8px 22px #4d5c7a16;
+  transform: translateY(-2px);
+}
+.overview-action:hover:not(:disabled) {
+  border-color: #c9c4f3;
+  background: linear-gradient(105deg, #f8f7ff 0%, #f1f8ff 100%);
+  box-shadow: 0 5px 16px #4d5c7a12;
+}
+.period-select:hover, .filter-select:hover {
+  border-color: #aaa3e8;
+  background-color: #fbfaff;
+}
+button:focus-visible, a:focus-visible, select:focus-visible,
+input:focus-visible, textarea:focus-visible {
+  outline: 3px solid #8b83e8;
+  outline-offset: 2px;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled), a, select, input, textarea {
+    transition: none;
+  }
+  .button-primary:hover:not(:disabled), .stat-card-action:hover:not(:disabled) {
+    transform: none;
+  }
+}
