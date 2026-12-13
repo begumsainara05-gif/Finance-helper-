@@ -16,6 +16,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 RULES_VERSION = "conservative-key-match-v0.1"
 GSTIN_PATTERN = re.compile(r"^[0-9A-Z]{15}$")
 
+RULE_EXACT_MATCH = "exact-key-all-fields-v1"
+RULE_PARTIAL_MATCH = "exact-key-field-differences-v1"
+RULE_DUPLICATE_CANDIDATE = "duplicate-key-ambiguity-v1"
+RULE_MISSING_IN_GSTR2B = "no-gstr2b-key-candidate-v1"
+RULE_MISSING_IN_PURCHASE = "no-purchase-key-candidate-v1"
+
 
 class InvoiceRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -91,6 +97,35 @@ def _differences(left: InvoiceRecord, right: InvoiceRecord) -> list[dict[str, st
     return result
 
 
+def _classification(
+    *,
+    category: str,
+    rule_id: str,
+    key: tuple[str, str, str],
+    gstr2b_rows: list[int],
+    purchase_rows: list[int],
+    differences: list[dict[str, str]],
+    explanation: str,
+    review_reason: str | None = None,
+) -> dict:
+    """Build one stable, auditable result without inventing a confidence score."""
+    return {
+        "category": category,
+        "rule_id": rule_id,
+        "requires_manual_review": review_reason is not None,
+        "review_reason": review_reason,
+        "match_key": {
+            "supplier_gstin": key[0],
+            "document_type": key[1],
+            "invoice_number": key[2],
+        },
+        "gstr2b_rows": sorted(gstr2b_rows),
+        "purchase_rows": sorted(purchase_rows),
+        "differences": differences,
+        "explanation": explanation,
+    }
+
+
 def reconcile_records(
     gstr2b_records: list[InvoiceRecord],
     purchase_records: list[InvoiceRecord],
@@ -106,51 +141,67 @@ def reconcile_records(
 
     results: list[dict] = []
     for key in sorted(set(left) | set(right)):
-        left_rows = left.get(key, [])
-        right_rows = right.get(key, [])
+        left_rows = sorted(left.get(key, []), key=lambda row: row.source_row)
+        right_rows = sorted(right.get(key, []), key=lambda row: row.source_row)
+
         if len(left_rows) > 1 or len(right_rows) > 1:
-            results.append({
-                "category": "duplicate_candidate",
-                "match_key": {"supplier_gstin": key[0], "document_type": key[1], "invoice_number": key[2]},
-                "gstr2b_rows": [row.source_row for row in left_rows],
-                "purchase_rows": [row.source_row for row in right_rows],
-                "differences": [],
-                "explanation": "More than one source row shares the conservative invoice key; manual review is required.",
-            })
+            results.append(_classification(
+                category="duplicate_candidate",
+                rule_id=RULE_DUPLICATE_CANDIDATE,
+                key=key,
+                gstr2b_rows=[row.source_row for row in left_rows],
+                purchase_rows=[row.source_row for row in right_rows],
+                differences=[],
+                explanation="More than one source row shares the conservative invoice key; no automatic pairing was attempted.",
+                review_reason="Duplicate invoice-key candidates require manual resolution.",
+            ))
         elif not left_rows:
             row = right_rows[0]
-            results.append({
-                "category": "missing_in_gstr2b",
-                "match_key": {"supplier_gstin": key[0], "document_type": key[1], "invoice_number": key[2]},
-                "gstr2b_rows": [],
-                "purchase_rows": [row.source_row],
-                "differences": [],
-                "explanation": "A purchase-register row has no unique invoice-key candidate in the GSTR-2B input.",
-            })
+            results.append(_classification(
+                category="missing_in_gstr2b",
+                rule_id=RULE_MISSING_IN_GSTR2B,
+                key=key,
+                gstr2b_rows=[],
+                purchase_rows=[row.source_row],
+                differences=[],
+                explanation="A purchase-register row has no unique invoice-key candidate in the GSTR-2B input.",
+                review_reason="No GSTR-2B counterpart was found for this purchase-register row.",
+            ))
         elif not right_rows:
             row = left_rows[0]
-            results.append({
-                "category": "missing_in_purchase_register",
-                "match_key": {"supplier_gstin": key[0], "document_type": key[1], "invoice_number": key[2]},
-                "gstr2b_rows": [row.source_row],
-                "purchase_rows": [],
-                "differences": [],
-                "explanation": "A GSTR-2B row has no unique invoice-key candidate in the purchase-register input.",
-            })
+            results.append(_classification(
+                category="missing_in_purchase_register",
+                rule_id=RULE_MISSING_IN_PURCHASE,
+                key=key,
+                gstr2b_rows=[row.source_row],
+                purchase_rows=[],
+                differences=[],
+                explanation="A GSTR-2B row has no unique invoice-key candidate in the purchase-register input.",
+                review_reason="No purchase-register counterpart was found for this GSTR-2B row.",
+            ))
         else:
             differences = _differences(left_rows[0], right_rows[0])
-            results.append({
-                "category": "exact_match" if not differences else "partial_match",
-                "match_key": {"supplier_gstin": key[0], "document_type": key[1], "invoice_number": key[2]},
-                "gstr2b_rows": [left_rows[0].source_row],
-                "purchase_rows": [right_rows[0].source_row],
-                "differences": differences,
-                "explanation": (
-                    "The conservative invoice key and all compared fields match."
-                    if not differences
-                    else "The conservative invoice key matches, but one or more compared fields differ."
-                ),
-            })
+            if differences:
+                results.append(_classification(
+                    category="partial_match",
+                    rule_id=RULE_PARTIAL_MATCH,
+                    key=key,
+                    gstr2b_rows=[left_rows[0].source_row],
+                    purchase_rows=[right_rows[0].source_row],
+                    differences=differences,
+                    explanation="The conservative invoice key matches, but one or more compared fields differ.",
+                    review_reason="One or more compared fields differ; verify the source documents.",
+                ))
+            else:
+                results.append(_classification(
+                    category="exact_match",
+                    rule_id=RULE_EXACT_MATCH,
+                    key=key,
+                    gstr2b_rows=[left_rows[0].source_row],
+                    purchase_rows=[right_rows[0].source_row],
+                    differences=[],
+                    explanation="The conservative invoice key and all compared fields match.",
+                ))
 
     counts: dict[str, int] = defaultdict(int)
     for result in results:
