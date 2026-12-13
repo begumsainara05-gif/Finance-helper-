@@ -272,4 +272,24 @@ describe("Finance Helper workspace interactions", () => {
     expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reconciliation");
   });
 
+  it("routes each overview metric card to its matching workspace section", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("button", { name: /^Total clients:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
+
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(screen.getByRole("button", { name: /^Invoices processed:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(screen.getByRole("button", { name: /^Exact matches:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(screen.getByRole("button", { name: /^Open exceptions:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Exceptions" })).toBeInTheDocument();
+  });
+
 });
