@@ -149,3 +149,60 @@ test("report export triggers a browser download after a synthetic reconciliation
   expect(download.suggestedFilename()).toBe("finance-helper-latest-reconciliation-workpaper.csv");
   expect(await download.failure()).toBeNull();
 });
+
+
+test("overview KPI cards open the correct workspace instead of behaving like static labels", async ({ page }) => {
+  await mockPreviewApi(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Good evening" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Total clients:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Clients");
+
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /^Invoices processed:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
+
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /^Exact matches:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
+
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /^Open exceptions:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Exceptions");
+});
+
+test("welcome actions update for the selected workspace", async ({ page }) => {
+  await mockPreviewApi(page);
+  await page.goto("/");
+  const actions = page.locator(".welcome-actions");
+
+  await expect(actions).toContainText("View clients");
+  await expect(actions).toContainText("New reconciliation");
+
+  await page.getByRole("button", { name: "Clients", exact: true }).click();
+  await expect(actions).toContainText("Overview");
+  await expect(actions).toContainText("New reconciliation");
+  await expect(actions).not.toContainText("View clients");
+
+  await page.getByRole("button", { name: "Reconciliation", exact: true }).click();
+  await expect(actions).toContainText("View clients");
+  await expect(actions).toContainText("View reports");
+  await expect(actions).not.toContainText("New reconciliation");
+
+  await page.getByRole("button", { name: "Exceptions", exact: true }).click();
+  await expect(actions).toContainText("View clients");
+  await expect(actions).toContainText("New reconciliation");
+
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await expect(actions).toContainText("View exceptions");
+  await expect(actions).toContainText("New reconciliation");
+
+  await page.getByRole("button", { name: "Team", exact: true }).click();
+  await expect(actions).toContainText("Overview");
+  await expect(actions).toContainText("View clients");
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(actions).toContainText("Overview");
+  await expect(actions).toContainText("View clients");
+});
