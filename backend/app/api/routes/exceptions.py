@@ -105,6 +105,16 @@ async def list_exceptions(
         clauses.append("status = %s")
         params.append(case_status)
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    scoped_where = where.replace("client_id", "ec.client_id").replace("status =", "ec.status =")
+    count_cursor = await context.connection.execute(
+        f"""
+        SELECT count(*)
+        FROM finance_helper_poc.exception_cases AS ec
+        {scoped_where}
+        """,
+        tuple(params),
+    )
+    total_count = (await count_cursor.fetchone())[0]
     cursor = await context.connection.execute(
         f"""
         SELECT ec.id::text, ec.client_id::text, c.display_name,
@@ -115,7 +125,7 @@ async def list_exceptions(
         LEFT JOIN finance_helper_poc.match_results AS mr
           ON mr.reconciliation_run_id = ec.reconciliation_run_id
          AND mr.result_key = split_part(ec.case_key, ':', 2)
-        {where.replace("client_id", "ec.client_id").replace("status =", "ec.status =")}
+        {scoped_where}
         ORDER BY ec.created_at DESC, ec.id DESC
         LIMIT %s OFFSET %s
         """,
@@ -136,6 +146,7 @@ async def list_exceptions(
             }
             for row in rows
         ],
+        "total_count": total_count,
         "limit": limit,
         "offset": offset,
     }
