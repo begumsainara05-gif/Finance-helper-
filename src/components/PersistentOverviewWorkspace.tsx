@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { financeApi, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
+import { PRACTICE_MONTHS, reportingMonthKey } from "../utils/practiceMonths";
+
 import { Activity, AlertCircle, ArrowRight, BriefcaseBusiness, ClipboardList, FileSpreadsheet, LoaderCircle, PlusCircle, RefreshCw } from "lucide-react";
 
 type Section = "Overview" | "Clients" | "Reconciliation" | "Exceptions" | "Reports" | "Team";
@@ -19,9 +21,11 @@ function statusLabel(value: string): string {
   return value.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
-export function PersistentOverviewWorkspace({ session, onNavigate }: {
+export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth = "2026-11", onMonthChange = () => {} }: {
   session: ApiSession;
   onNavigate: (section: Section) => void;
+  selectedMonth?: string;
+  onMonthChange?: (month: string) => void;
 }) {
   const [clients, setClients] = useState<ApiClient[]>([]);
   const [clientTotal, setClientTotal] = useState<number | null>(null);
@@ -52,18 +56,8 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
         setClients(clientResult.value.items);
         setClientTotal(clientResult.value.total_count);
       } else nextErrors.push(clientResult.reason instanceof Error ? clientResult.reason.message : "Client metrics are unavailable.");
-      if (runResult.status === "fulfilled") {
-        setRuns(runResult.value.items);
-        const latest = runResult.value.items[0];
-        if (latest) {
-          try {
-            const detail = await financeApi.getRun(session, latest.id, 0);
-            if (active) setLatestDetail(detail);
-          } catch (caught) {
-            if (active) nextErrors.push(caught instanceof Error ? caught.message : "Latest run detail is unavailable.");
-          }
-        }
-      } else nextErrors.push(runResult.reason instanceof Error ? runResult.reason.message : "Saved runs are unavailable.");
+      if (runResult.status === "fulfilled") setRuns(runResult.value.items);
+      else nextErrors.push(runResult.reason instanceof Error ? runResult.reason.message : "Saved runs are unavailable.");
       if (caseResult.status === "fulfilled") setOpenCases(caseResult.value.items);
       else nextErrors.push(caseResult.reason instanceof Error ? caseResult.reason.message : "Open exception cases are unavailable for this role.");
       if (active) setErrors(nextErrors);
@@ -72,7 +66,22 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
   }, [session.accessToken, session.organizationId, refreshKey]);
 
   const clientNames = useMemo(() => new Map(clients.map(client => [client.id, client.display_name])), [clients]);
-  const latestRun = runs[0];
+  const monthRuns = useMemo(() => runs.filter(run => reportingMonthKey(run.created_at) === selectedMonth), [runs, selectedMonth]);
+  const monthOpenCases = useMemo(() => openCases.filter(item => reportingMonthKey(item.created_at) === selectedMonth), [openCases, selectedMonth]);
+  const latestRun = monthRuns[0];
+
+  useEffect(() => {
+    let active = true;
+    setLatestDetail(null);
+    if (!latestRun) return () => { active = false; };
+    void financeApi.getRun(session, latestRun.id, 0).then(detail => {
+      if (active) setLatestDetail(detail);
+    }).catch(caught => {
+      if (active) setErrors(current => [...current, caught instanceof Error ? caught.message : "Latest run detail is unavailable."]);
+    });
+    return () => { active = false; };
+  }, [session.accessToken, session.organizationId, latestRun?.id]);
+
   const exactCount = latestDetail?.category_counts.exact ?? latestDetail?.category_counts.exact_match ?? null;
   const reviewCount = latestDetail && exactCount !== null ? Math.max(0, latestDetail.result_count - exactCount) : null;
   const metric = (label: string, value: string, note: string, icon: ReactNode, destination: Section) =>
@@ -85,6 +94,7 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
   return <div className="workflow-page persistent-overview">
     <div className="section-heading">
       <div><h2>Practice overview</h2><p>Live, organization-scoped operational snapshot</p></div>
+      <label className="period-control" htmlFor="practice-overview-month"><span>Reporting month</span><select id="practice-overview-month" className="period-select" aria-label="Practice overview month" value={selectedMonth} onChange={event => onMonthChange(event.target.value)}>{PRACTICE_MONTHS.map(month => <option key={month.value} value={month.value}>{month.label}</option>)}</select></label>
       <button className="text-action overview-refresh" type="button" onClick={refresh} disabled={loading} aria-label="Refresh overview">
         <RefreshCw size={14} className={loading ? "spin-icon" : ""}/>{loading ? "Refreshing…" : "Refresh"}
       </button>
@@ -95,9 +105,9 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
     {loading && <div className="muted-cell report-loading" role="status"><LoaderCircle className="spin-icon" size={15}/> Loading saved workspace data…</div>}
     <div className="stats-grid">
       {metric("Active clients", clientTotal === null ? "—" : clientTotal.toLocaleString("en-IN"), "Server-reported organization total · View clients", <BriefcaseBusiness size={18}/>, "Clients")}
-      {metric("Saved reconciliation runs", loading && runs.length === 0 ? "—" : runs.length.toLocaleString("en-IN"), "Latest 100 runs loaded · View reports", <FileSpreadsheet size={18}/>, "Reports")}
+      {metric("Reconciliation runs · selected month", loading && runs.length === 0 ? "—" : monthRuns.length.toLocaleString("en-IN"), "From latest 100 saved runs · View reports", <FileSpreadsheet size={18}/>, "Reports")}
       {metric("Exact matches · latest run", exactCount === null ? "—" : exactCount.toLocaleString("en-IN"), latestRun ? "From the latest saved run · View report" : "No saved run available · View reports", <FileSpreadsheet size={18}/>, "Reports")}
-      {metric("Open cases loaded", loading && openCases.length === 0 ? "—" : openCases.length === 100 ? "100+" : openCases.length.toLocaleString("en-IN"), "First 100 open cases; not a global total · Review exceptions", <Activity size={18}/>, "Exceptions")}
+      {metric("Open cases · selected month", loading && openCases.length === 0 ? "—" : monthOpenCases.length.toLocaleString("en-IN"), "From first 100 open cases loaded · Review exceptions", <Activity size={18}/>, "Exceptions")}
     </div>
 
     <section className="panel overview-actions-panel">
@@ -111,7 +121,7 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
     </section>
 
     <section className="panel full-panel">
-      <div className="panel-heading"><div><h3>Latest reconciliation</h3><p>Most recent saved run visible to this organization</p></div><span className="demo-tag-inline">SERVER DATA</span></div>
+      <div className="panel-heading"><div><h3>Latest reconciliation</h3><p>Most recent saved run in {PRACTICE_MONTHS.find(month => month.value === selectedMonth)?.label || selectedMonth}</p></div><span className="demo-tag-inline">SERVER DATA</span></div>
       {!loading && !latestRun && <div className="report-empty"><FileSpreadsheet size={22}/><strong>No saved reconciliation runs</strong><span>Complete a supported reconciliation to populate this overview.</span><button type="button" className="button button-secondary" onClick={() => onNavigate("Reconciliation")}>Start a reconciliation <ArrowRight size={14}/></button></div>}
       {latestRun && <div className="report-metrics">
         <div className="report-metric"><span>Client</span><strong>{clientNames.get(latestRun.client_id) || "Client not in first 100 active clients"}</strong><small>Client ID {latestRun.client_id.slice(0, 8)}…</small></div>
@@ -123,9 +133,9 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
     </section>
 
     <section className="panel full-panel">
-      <div className="panel-heading"><div><h3>Recent saved runs</h3><p>Most recent organization-visible reconciliation history</p></div><span className="demo-tag-inline">{runs.length} LOADED</span></div>
-      {runs.length > 0 ? <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>CREATED</th><th>STATUS</th><th>CLASSIFICATIONS</th><th>RULES</th></tr></thead><tbody>{runs.slice(0, 5).map(run => <tr key={run.id}><td>{clientNames.get(run.client_id) || "Client unavailable"}</td><td>{dateLabel(run.created_at)}</td><td><span className={`overview-run-status ${run.status.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{statusLabel(run.status)}</span></td><td>{run.result_count.toLocaleString("en-IN")}</td><td>{run.rules_version}</td></tr>)}</tbody></table></div> : !loading && <p className="settings-preview-note">No recent saved runs to display.</p>}
-      <div className="overview-footer-row"><p className="settings-preview-note">Metrics reflect server responses for the selected organization. Open cases are capped at 100; no unsupported global total is inferred. Development-only synthetic-data integration.</p><button type="button" className="text-action" onClick={() => onNavigate("Reports")}>View reports <ArrowRight size={14}/></button></div>
+      <div className="panel-heading"><div><h3>Recent saved runs</h3><p>Most recent organization-visible reconciliation history</p></div><span className="demo-tag-inline">{monthRuns.length} IN MONTH</span></div>
+      {monthRuns.length > 0 ? <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>CREATED</th><th>STATUS</th><th>CLASSIFICATIONS</th><th>RULES</th></tr></thead><tbody>{monthRuns.slice(0, 5).map(run => <tr key={run.id}><td>{clientNames.get(run.client_id) || "Client unavailable"}</td><td>{dateLabel(run.created_at)}</td><td><span className={`overview-run-status ${run.status.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{statusLabel(run.status)}</span></td><td>{run.result_count.toLocaleString("en-IN")}</td><td>{run.rules_version}</td></tr>)}</tbody></table></div> : !loading && <p className="settings-preview-note">No saved runs were found for this reporting month in the latest 100 records.</p>}
+      <div className="overview-footer-row"><p className="settings-preview-note">Run and case counts are filtered by reporting month from the latest 100 records returned by the API. Active client total is organization-wide, not month-filtered. Development-only synthetic-data integration.</p><button type="button" className="text-action" onClick={() => onNavigate("Reports")}>View reports <ArrowRight size={14}/></button></div>
     </section>
   </div>;
 }
