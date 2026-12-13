@@ -1,9 +1,5 @@
 # Documentation Index
 
-| [95 v0.1 Release Gate Matrix](95-v0.1-release-gate-matrix.md) | Single source of truth for release blockers, required evidence and sign-off |
-| [96 CA Reconciliation Validation Workbook](96-ca-reconciliation-validation-workbook.md) | Independent tax-domain review checklist and synthetic edge-case corpus |
-| [97 Data Protection & Retention Register](97-data-protection-and-retention-register.md) | Data inventory, minimization, retention decisions and privacy-review record |
-| [98 Backup, Restore & Incident Runbook](98-backup-restore-and-incident-runbook.md) | Isolated restore drill, RPO/RTO and incident response procedure |
 
 This folder is the product and engineering source of truth for Finance Helper.
 
@@ -71,6 +67,11 @@ This folder is the product and engineering source of truth for Finance Helper.
 | [59 Persistent Import Upload Boundary Tests](59-persistent-import-upload-boundary-tests.md) | HTTP content-type, byte-limit, empty-body and idempotency-key boundary regression tests |
 
 | [60 Reconciliation Run Idempotency Concurrency](60-reconciliation-run-idempotency-concurrency.md) | Organization-scoped advisory locking and concurrent first-request regression tests for persistent reconciliation runs |
+
+| [95 v0.1 Release Gate Matrix](95-v0.1-release-gate-matrix.md) | Single source of truth for release blockers, required evidence and sign-off |
+| [96 CA Reconciliation Validation Workbook](96-ca-reconciliation-validation-workbook.md) | Independent tax-domain review checklist and synthetic edge-case corpus |
+| [97 Data Protection & Retention Register](97-data-protection-and-retention-register.md) | Data inventory, minimization, retention decisions and privacy-review record |
+| [98 Backup, Restore & Incident Runbook](98-backup-restore-and-incident-runbook.md) | Isolated restore drill, RPO/RTO and incident response procedure |
 
 ## Experimental engineering artifacts
 
