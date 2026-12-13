@@ -30,7 +30,7 @@ This folder is the product and engineering source of truth for Finance Helper.
 - [103 Production Release Operator Checklist](103-production-release-operator-checklist.md) — controlled release procedure and authorization record.
 - [104 v0.1 Evidence Closure Ledger](104-v0.1-evidence-closure-ledger.md) — accountable owners and exact evidence needed to close each gate.
 - [105 Synthetic Staging Acceptance Plan](105-synthetic-staging-acceptance-plan.md) — isolated tenant, file, dependency, reconciliation and recovery tests.
-- [22 CA Review Workbook](22-ca-review-workbook.md) — independent review agenda, unresolved domain decisions, synthetic edge cases and reviewer decision record.
+- [22 CA Review Workbook](22-ca-review-workbook.md) — independent review agenda, unresolved domain decisions, synthetic edge cases and reviewer decision record.\n- [106 Provider-Backed Staging Evidence](106-provider-backed-staging-evidence.md) — distinguishes local CI from live Supabase, OIDC, Redis, S3 and ClamAV acceptance; records operator-only prerequisites.\n- [107 CA Review Session Agenda](107-ca-review-session-agenda.md) — meeting agenda, required decisions, safe demonstration protocol and written outcome record.
 
 ## Experimental engineering artifacts
 
