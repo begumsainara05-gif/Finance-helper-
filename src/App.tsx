@@ -87,8 +87,9 @@ function App() {
 
   return (
     <div className={`app-shell ${compactDensity ? "compact-density" : ""}`}>
+      <a className="skip-link" href="#workspace-content">Skip to main content</a>
       {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+      <aside id="workspace-navigation" className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><span>F</span></div>
           <div><strong>finance<span>helper</span></strong><small>RECONCILIATION WORKSPACE</small></div>
@@ -102,23 +103,23 @@ function App() {
         </button>
 
         <div className="nav-label">WORKSPACE</div>
-        <nav className="main-nav">
+        <nav className="main-nav" aria-label="Workspace navigation">
           {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${section === label ? "active" : ""}`} onClick={() => go(label)}>
+            <button key={label} className={`nav-item ${section === label ? "active" : ""}`} aria-current={section === label ? "page" : undefined} onClick={() => go(label)}>
               <Icon size={18} strokeWidth={1.8}/><span>{label}</span>
               {label === "Exceptions" && <span className="nav-count">{liveResult ? reviewItems.length : 12}</span>}
             </button>
           ))}
         </nav>
         <div className="nav-label tools-label">PREFERENCES</div>
-        <button className={`nav-item ${section === "Settings" ? "active" : ""}`} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
+        <button className={`nav-item ${section === "Settings" ? "active" : ""}`} aria-current={section === "Settings" ? "page" : undefined} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Demo safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
           <div className="profile-row"><div className="profile-avatar">SA</div><div className="profile-copy"><strong>S. Alam</strong><span>Practice admin</span></div><span className="profile-demo-label">DEMO</span></div>
         </div>
       </aside>
 
-      <main className="main-area">
+      <main id="workspace-content" className="main-area" tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{section}</strong></div></div>
           <div className="topbar-actions"><FinanceAuthControls/><div className="demo-pill"><span/> DEMO WORKSPACE</div><button className="icon-button notification" aria-label="Notifications unavailable in demo" disabled title="Notification delivery is not connected."><Bell size={18}/><i/></button><div className="topbar-avatar">SA</div></div>
