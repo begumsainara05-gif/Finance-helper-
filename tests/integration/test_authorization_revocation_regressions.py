@@ -320,3 +320,50 @@ def test_audit_events_are_actor_attributed_and_append_only(database_url: str) ->
         with psycopg.connect(database_url) as connection:
             connection.execute("DELETE FROM finance_helper_poc.audit_events WHERE id = %s", (event_id,))
     assert delete_error.value.sqlstate == "55000"
+
+
+
+def test_cross_tenant_file_insert_is_rejected_and_foreign_metadata_stays_hidden(database_url: str) -> None:
+    """The application role cannot forge another tenant's file metadata."""
+    async def scenario() -> None:
+        pool = await open_test_pool(database_url)
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity("regression-admin-a", ISSUER),
+                organization_id=ORG_A,
+                required_permission="imports.manage",
+            ) as context:
+                foreign = await context.connection.execute(
+                    "SELECT id::text, storage_key FROM finance_helper_poc.source_files WHERE id = %s",
+                    (FILE_B,),
+                )
+                assert await foreign.fetchone() is None
+
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    async with context.connection.transaction():
+                        await context.connection.execute(
+                            """
+                            INSERT INTO finance_helper_poc.source_files
+                                (id, organization_id, client_id, storage_key, content_sha256,
+                                 byte_size, detected_content_type, scan_state)
+                            VALUES (%s, %s, %s, 'synthetic/forged/foreign.csv', %s, 64,
+                                    'text/csv', 'quarantined')
+                            """,
+                            (
+                                "75000000-0000-4000-8000-000000000003",
+                                ORG_B,
+                                CLIENT_B,
+                                "c" * 64,
+                            ),
+                        )
+
+                hidden_after_attempt = await context.connection.execute(
+                    "SELECT id FROM finance_helper_poc.source_files WHERE id = %s",
+                    (FILE_B,),
+                )
+                assert await hidden_after_attempt.fetchone() is None
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
