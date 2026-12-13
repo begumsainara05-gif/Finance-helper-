@@ -13,6 +13,21 @@ function renderApp() {
 }
 
 describe("Finance Helper workspace interactions", () => {
+  it("provides a skip link, named workspace navigation and current-page state", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skipLink).toHaveAttribute("href", "#workspace-content");
+    expect(document.getElementById("workspace-content")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Workspace navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+
+    await user.click(screen.getByRole("button", { name: "Reports" }));
+    expect(screen.getByRole("button", { name: "Reports" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Overview" })).not.toHaveAttribute("aria-current");
+  });
+
   it("navigates to the selected section and closes the mobile menu", async () => {
     const user = userEvent.setup();
     renderApp();
