@@ -127,7 +127,7 @@ function App() {
 
         <div className="page-content">
           <div className="welcome-row">
-            <div><div className="eyebrow">{todayLabel}</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Validate standard CSV files, compare records and review differences." : `Your practice's ${section.toLowerCase()} workspace.`}</p></div>
+            <div><div className="eyebrow">{todayLabel}</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Validate standard CSV files, compare records and review differences." : section === "Reports" ? "Review saved reconciliation runs and export workpapers." : section === "Team" ? "Review team workspace access and member activity." : "Manage workspace display, notifications and access preferences."}</p></div>
             <div className="welcome-actions" aria-label={`${section} quick actions`}>
               {section === "Overview" && <>
                 <button className="button button-secondary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
