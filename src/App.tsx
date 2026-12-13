@@ -128,7 +128,32 @@ function App() {
         <div className="page-content">
           <div className="welcome-row">
             <div><div className="eyebrow">{todayLabel}</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Validate standard CSV files, compare records and review differences." : `Your practice's ${section.toLowerCase()} workspace.`}</p></div>
-            <div className="welcome-actions"><button className="button button-secondary" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button><button className="button button-primary" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button></div>
+            <div className="welcome-actions" aria-label={`${section} quick actions`}>
+              {section === "Overview" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {section === "Clients" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Overview")}><Home size={16}/> Overview</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {section === "Reconciliation" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reports")}><ClipboardList size={16}/> View reports</button>
+              </>}
+              {section === "Exceptions" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {section === "Reports" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Exceptions")}><Activity size={16}/> View exceptions</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {(section === "Team" || section === "Settings") && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Overview")}><Home size={16}/> Overview</button>
+                <button className="button button-primary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+              </>}
+            </div>
           </div>
 
           {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
@@ -138,10 +163,10 @@ function App() {
             : <>
               <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><span className="period-select">Demo period</span></div>
               <div className="stats-grid">
-                <Stat title="Total clients" value="24" note="Synthetic demo workspaces" icon={<BriefcaseBusiness size={18}/>} tone="violet"/>
-                <Stat title="Invoices processed" value="1,284" note="Illustrative sample figure" icon={<FileSpreadsheet size={18}/>} tone="blue"/>
-                <Stat title="Exact matches" value="1,096" note="Synthetic sample figure" icon={<Check size={18}/>} tone="green"/>
-                <Stat title="Open exceptions" value="38" note="Synthetic sample figure" icon={<Activity size={18}/>} tone="orange"/>
+                <Stat title="Total clients" value="24" note="Synthetic demo workspaces · Open clients" icon={<BriefcaseBusiness size={18}/>} tone="violet" onClick={() => go("Clients")}/>
+                <Stat title="Invoices processed" value="1,284" note="Illustrative sample figure · Open reconciliation" icon={<FileSpreadsheet size={18}/>} tone="blue" onClick={() => go("Reconciliation")}/>
+                <Stat title="Exact matches" value="1,096" note="Synthetic sample figure · Open reconciliation" icon={<Check size={18}/>} tone="green" onClick={() => go("Reconciliation")}/>
+                <Stat title="Open exceptions" value="38" note="Synthetic sample figure · Review exceptions" icon={<Activity size={18}/>} tone="orange" onClick={() => go("Exceptions")}/>
               </div>
               <section className="panel full-panel"><div className="panel-heading"><div><h3>Demo data only</h3><p>Sign in and select an organization to see persisted workspace metrics.</p></div></div><p className="settings-preview-note">These figures are illustrative and are not connected to saved client or reconciliation records.</p></section>
             </>)}
@@ -305,8 +330,11 @@ function PreferenceToggle({label,description,checked,onChange}:{label:string;des
   return <div className="preference-toggle-row"><div><strong>{label}</strong><span>{description}</span></div><button type="button" role="switch" aria-checked={checked} aria-label={label} className={`preference-switch ${checked ? "is-on" : ""}`} onClick={()=>onChange(!checked)}><i/></button></div>;
 }
 
-function Stat({title,value,note,icon,tone,trend}:{title:string;value:string;note:string;icon:ReactNode;tone:string;trend?:"up"|"down"}) {
-  return <div className="stat-card"><div className="stat-top"><span>{title}</span><div className={`stat-icon ${tone}`}>{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{trend && (trend==="up"?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>)}{note}</div></div>;
+function Stat({title,value,note,icon,tone,trend,onClick}:{title:string;value:string;note:string;icon:ReactNode;tone:string;trend?:"up"|"down";onClick?:()=>void}) {
+  const content = <><div className="stat-top"><span>{title}</span><div className={`stat-icon ${tone}`}>{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{trend && (trend==="up"?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>)}{note}</div></>;
+  return onClick
+    ? <button className="stat-card stat-card-action" type="button" onClick={onClick} aria-label={`${title}: ${value}. ${note}`}>{content}</button>
+    : <div className="stat-card">{content}</div>;
 }
 function Status({value}:{value:string}) {
   const tone=value==="Completed"||value==="Resolved"?"green":value==="Open"||value==="Needs attention"?"red":value==="Assigned"?"blue":"amber";
