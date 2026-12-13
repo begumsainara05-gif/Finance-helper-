@@ -49,6 +49,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   const [clients, setClients] = useState<ApiClient[]>([]);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [runTotalCount, setRunTotalCount] = useState(0);
+  const [nextRunOffset, setNextRunOffset] = useState(0);
   const [loadingMoreRuns, setLoadingMoreRuns] = useState(false);
   const [events, setEvents] = useState<ApiAuditEvent[]>([]);
   const [selectedRun, setSelectedRun] = useState<RunSummary | null>(null);
@@ -74,6 +75,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     setClients([]);
     setRuns([]);
     setRunTotalCount(0);
+    setNextRunOffset(0);
     setLoadingMoreRuns(false);
     setEvents([]);
     setSelectedRun(null);
@@ -91,6 +93,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
       if (runResult.status === "fulfilled") {
         setRuns(runResult.value.items);
         setRunTotalCount(runResult.value.total_count ?? runResult.value.items.length);
+        setNextRunOffset(runResult.value.items.length);
         setSelectedRun(current => current && runResult.value.items.some(run => run.id === current.id) ? current : runResult.value.items[0] || null);
       } else {
         setError(runResult.reason instanceof Error ? runResult.reason.message : "Could not load saved reconciliation runs.");
@@ -123,9 +126,9 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
   }, [session.accessToken, session.organizationId, selectedRun?.id]);
 
   const loadMoreRuns = async () => {
-    if (loadingMoreRuns || runs.length >= runTotalCount) return;
+    if (loadingMoreRuns || nextRunOffset >= runTotalCount) return;
     const generation = sessionGeneration.current;
-    const offset = runs.length;
+    const offset = nextRunOffset;
     setLoadingMoreRuns(true);
     setError("");
     try {
@@ -135,7 +138,8 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
         const known = new Set(current.map(run => run.id));
         return [...current, ...page.items.filter(run => !known.has(run.id))];
       });
-      setRunTotalCount(page.total_count ?? runTotalCount);
+      setNextRunOffset(offset + page.items.length);
+      setRunTotalCount(page.items.length < 100 ? offset + page.items.length : (page.total_count ?? runTotalCount));
     } catch (caught) {
       if (generation === sessionGeneration.current) {
         setError(caught instanceof Error ? caught.message : "Could not load older reconciliation runs.");
@@ -216,8 +220,8 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
             <span className="run-row-copy"><strong>{clientNames.get(run.client_id) || "Client unavailable"}</strong><small>{dateLabel(run.created_at)}</small><small>{run.result_count.toLocaleString("en-IN")} classifications · {run.rules_version}</small></span>
             <span className={`run-status ${run.status === "completed" ? "complete" : "pending"}`}>{run.status}</span>
           </button>)}
-          {runs.length < runTotalCount && <button className="button button-secondary" type="button" onClick={() => void loadMoreRuns()} disabled={loadingMoreRuns}>
-            {loadingMoreRuns ? <><LoaderCircle className="spin-icon" size={14}/> Loading older runs…</> : `Load older runs (${(runTotalCount - runs.length).toLocaleString("en-IN")} remaining)`}
+          {nextRunOffset < runTotalCount && <button className="button button-secondary" type="button" onClick={() => void loadMoreRuns()} disabled={loadingMoreRuns}>
+            {loadingMoreRuns ? <><LoaderCircle className="spin-icon" size={14}/> Loading older runs…</> : `Load older runs (${(runTotalCount - nextRunOffset).toLocaleString("en-IN")} remaining)`}
           </button>}
         </div>
         <div className="persistent-run-detail">
