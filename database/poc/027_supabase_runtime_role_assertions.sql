@@ -44,7 +44,7 @@ $$;
 BEGIN;
 SET LOCAL ROLE finance_helper_api;
 
-DO $$
+DO $apicheck$
 DECLARE
     clients_oid OID;
     identities_oid OID;
@@ -78,10 +78,10 @@ BEGIN
         RAISE EXCEPTION 'FAIL: login principal inherited identity-table privileges';
     END IF;
 END
-$;
+$apicheck$;
 
 -- The API login may enter only its two explicitly granted group roles.
-DO $
+DO $workercheck$
 BEGIN
     BEGIN
         EXECUTE 'SET LOCAL ROLE finance_helper_file_lifecycle_owner';
@@ -91,7 +91,7 @@ BEGIN
             NULL;
     END;
 END
-$;
+$workercheck$;
 
 SET LOCAL ROLE finance_helper_identity_resolver;
 DO $$
