@@ -122,3 +122,10 @@ The `027_supabase_runtime_role.sql` and assertion pair model a dedicated API log
 This is a provider-role compatibility experiment against disposable PostgreSQL, not proof of successful login to the live Supabase project. Supabase documents custom roles and the shared-pooler username format; the exact live endpoint, role password, and network connection still require a separate project-specific check.
 
 The 027 role assertions are included in the PostgreSQL CI job after all schema/worker POC migrations and before the Python repository integration tests.
+
+
+## Review workflow and append-only audit extension
+
+The 005/006 scripts add run-scoped match results, case comments, append-only assignment events and append-only audit events. Composite organization/client/run/case references constrain related records to the same tenant and client. The ordinary application role receives SELECT/INSERT only on these new tables; the assertions verify that UPDATE and DELETE are unavailable on every table. Row-level security requires matching transaction-local organization and user context plus active membership.
+
+These scripts run after the initial tenant RLS assertions and before 007 replaces the initial single-subject user field with issuer-scoped external identities. All records and identities are fabricated. This remains a disposable schema experiment, not an application migration or production authorization implementation.
