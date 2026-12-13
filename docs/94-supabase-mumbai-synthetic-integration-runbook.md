@@ -1,13 +1,14 @@
 # Supabase Mumbai synthetic integration runbook
 
-- Status: **development preparation only — no live database connection or schema deployment**
+- Status: **Free-tier development POC target selected — no live database connection or schema deployment**
+- Cost ceiling: **₹0 / US$0 per month**; no upgrades, add-ons, payment methods, or paid external services
 - Intended project region: Mumbai (`ap-south-1`)
 - Data boundary: fabricated records only
 - Related architecture: [ADR-001](17-auth-database-architecture-decision.md), [PostgreSQL schema plan](19-postgresql-schema-and-tenant-safety-plan.md), [provider POC](20-provider-evaluation-and-synthetic-poc.md)
 
 ## 1. Scope and non-goals
 
-This runbook prepares the existing FastAPI/PostgreSQL infrastructure for a controlled Supabase proof-of-concept. It does not select Supabase for production, connect the application, create provider roles, run migrations, configure authentication, or authorize customer data.
+This runbook prepares the existing FastAPI/PostgreSQL infrastructure for a controlled Supabase Free-tier development proof-of-concept. The selected development target is the existing Mumbai project (`ap-south-1`). This is not production provider approval. It does not connect the application, create provider roles, run migrations, configure authentication, or authorize customer data. Follow `docs/111-supabase-free-tier-zero-cost-guardrails.md`; stop rather than upgrade if a feature exceeds the free allowance.
 
 The existing SQL under `database/poc/` is an experimental schema in the `finance_helper_poc` namespace. It is **not** a production migration set. Do not paste those scripts into the Supabase SQL editor or run them against the new project as a shortcut.
 
@@ -77,7 +78,8 @@ All fixtures must be fabricated. Never upload real GST exports, customer names, 
 ## 6. Operator checklist before a connection is attempted
 
 - [ ] Confirm the project overview shows Mumbai (`ap-south-1`).
-- [ ] Confirm the plan and compute selection in billing; do not upgrade or add payment details as part of this POC.
+- [ ] Confirm the Mumbai project is on the Free plan; do not upgrade, add payment details, or select paid compute/add-ons.
+- [ ] Keep the total project budget at ₹0 / US$0. If any screen requests payment or an upgrade, stop.
 - [ ] Obtain a backend-only connection string from the dashboard Connect panel.
 - [ ] Store it in a private backend runtime secret store, not in GitHub or frontend configuration.
 - [ ] Confirm the backend host supports IPv6; choose direct connection if it does, shared session pooler if IPv4-only, and transaction pooler only for short-lived/serverless workloads.
@@ -92,4 +94,4 @@ The current repository intentionally does not contain the project reference, dat
 
 ## 7. Current decision
 
-Supabase Mumbai is the **provisional development POC target**, not an approved production provider. No live connection, migration, Auth configuration, Storage bucket, or deployment has been performed by this change. The new 027 role bootstrap is exercised only in disposable PostgreSQL CI; it is not yet a full Supabase schema migration. Production remains **NO-GO** until the provider decision record in `docs/20-provider-evaluation-and-synthetic-poc.md` is complete and independently reviewed.
+Supabase Free Mumbai (`ap-south-1`) is the **selected development POC target** under a strict ₹0 / US$0 budget ceiling, not an approved production provider. No live connection, migration, Auth configuration, Storage bucket, or deployment has been performed by this change. Free-tier limits (including possible inactivity pause and lack of automatic backups/PITR/SLA) are accepted for synthetic development only; no upgrade is authorized. The new 027 role bootstrap is exercised only in disposable PostgreSQL CI; it is not yet a full Supabase schema migration. Production remains **NO-GO** until the provider decision record in `docs/20-provider-evaluation-and-synthetic-poc.md` is complete and independently reviewed.
