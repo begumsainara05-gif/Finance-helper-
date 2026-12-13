@@ -602,3 +602,30 @@ td { border-bottom-color: #f0ebe3; color: #75695e; }
 #workspace-content:focus {
   outline: none;
 }
+
+
+/* Accessible, visibly interactive dashboard metrics. */
+.stat-card-action {
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.stat-card-action:hover {
+  border-color: #c8a256;
+  box-shadow: 0 5px 16px #4a382018;
+  transform: translateY(-1px);
+}
+.stat-card-action:active { transform: translateY(0); }
+.stat-card-action:focus-visible {
+  outline: 3px solid #c8a256;
+  outline-offset: 3px;
+}
+.stat-card-action .stat-note { line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) {
+  .stat-card-action { transition: none; }
+  .stat-card-action:hover { transform: none; }
+}
