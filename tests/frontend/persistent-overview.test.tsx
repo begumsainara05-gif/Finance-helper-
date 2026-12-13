@@ -41,10 +41,16 @@ describe("persistent overview workspace", () => {
     render(<PersistentOverviewWorkspace session={session} onNavigate={onNavigate} selectedMonth="2026-12"/>);
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect((await screen.findAllByText("Synthetic Practice Client")).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getAllByText("1").length).toBeGreaterThan(0);
+    expect(await screen.findByRole("button", { name: /Exact matches · latest run: 2/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Open cases · selected month: 1/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Manage clients/ }));
     expect(onNavigate).toHaveBeenCalledWith("Clients");
+    fireEvent.click(screen.getByRole("button", { name: /Reconciliation runs/ }));
+    expect(onNavigate).toHaveBeenCalledWith("Reports");
+    fireEvent.click(screen.getByRole("button", { name: /Exact matches/ }));
+    expect(onNavigate).toHaveBeenCalledWith("Reports");
+    fireEvent.click(screen.getByRole("button", { name: /Open cases/ }));
+    expect(onNavigate).toHaveBeenCalledWith("Exceptions");
     for (const call of fetchMock.mock.calls) {
       const headers = new Headers((call[1] as RequestInit | undefined)?.headers);
       expect(headers.get("Authorization")).toBe("Bearer synthetic-overview-token");

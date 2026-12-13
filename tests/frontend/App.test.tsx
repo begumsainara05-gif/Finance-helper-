@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../src/App";
 
@@ -242,6 +242,56 @@ describe("Finance Helper workspace interactions", () => {
     await user.selectOptions(month, "2026-12");
     expect(month).toHaveValue("2026-12");
     expect(screen.getByText("Demo figures are illustrative; they are not filtered by month.")).toBeInTheDocument();
+  });
+
+  it("keeps the page heading, breadcrumb and quick actions synchronized with navigation", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("button", { name: "Clients" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Clients");
+    expect(within(document.querySelector(".welcome-actions") as HTMLElement).getByRole("button", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New reconciliation" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reconciliation" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Start a reconciliation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Validate & reconcile/ })).toBeDisabled();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reconciliation");
+    expect(screen.getByRole("button", { name: "View clients" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View reports" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reports" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reports");
+    expect(screen.getByRole("button", { name: "View exceptions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New reconciliation" })).toBeInTheDocument();
+
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(within(document.querySelector(".welcome-actions") as HTMLElement).getByRole("button", { name: "New reconciliation" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+    expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reconciliation");
+  });
+
+  it("routes each overview metric card to its matching workspace section", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole("button", { name: /^Total clients:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
+
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(screen.getByRole("button", { name: /^Invoices processed:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(screen.getByRole("button", { name: /^Exact matches:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
+
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(screen.getByRole("button", { name: /^Open exceptions:/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Exceptions" })).toBeInTheDocument();
   });
 
 });
