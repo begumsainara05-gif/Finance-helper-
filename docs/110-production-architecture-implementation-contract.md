@@ -5,7 +5,7 @@
 **Evidence:** [main CI run 49169170461](https://github.com/begumsainara05-gif/Finance-helper-/actions/runs/49169170461), all four jobs passed on the exact merged commit.  
 **Data policy:** fabricated/synthetic data only.
 
-This document converts the known production gaps into an implementation contract. It deliberately does not select a provider, provision accounts, create secrets, run migrations against a hosted database, or enable production persistence. Those actions require an accountable adult operator, provider/region approval, budget approval and independent architecture/security review.
+This document converts the known production gaps into an implementation contract. The selected **development-only** provider target is the existing Supabase Free project in Mumbai (`ap-south-1`), with a strict **₹0 / US$0 monthly ceiling**. This does not approve Supabase for production. No paid plan, compute, add-on, external service, payment method, hosted migration, or production persistence is authorized. See `docs/111-supabase-free-tier-zero-cost-guardrails.md`. Production provider selection and all production changes still require an accountable adult operator, budget approval and independent architecture/security review.
 
 ## 1. Current architecture boundary (verified in source)
 
@@ -57,8 +57,10 @@ The production login must be granted only the required non-login roles. It must 
 
 Implement these as separate reviewed changes, in order:
 
-### P0 — provider and migration decision (blocked on owner approval)
-- Select provider and region only after data-residency, processor, contract, cost, backup and operational review.
+### P0 — development target selected; production decision remains blocked
+- Development POC target: existing Supabase Free project, Mumbai (`ap-south-1`), ₹0 / US$0 monthly budget ceiling.
+- Verify the project remains on Free before any provider-side work. Do not add payment details, upgrade, enable add-ons, or create paid external services. Stop if a feature cannot fit the free allowance.
+- This selection is not production provider approval. Production provider and region require separate data-residency, processor, contract, cost, backup and operational review.
 - Define the supported connection mode and pooler behavior.
 - Establish migration ownership, immutable migration history, pre-deploy checks, rollback/forward-fix policy and schema compatibility rules.
 - Create a disposable synthetic staging environment separate from production. Never put credentials in GitHub or browser variables.
