@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../../src/App";
 
@@ -251,7 +251,7 @@ describe("Finance Helper workspace interactions", () => {
     await user.click(screen.getByRole("button", { name: "Clients" }));
     expect(screen.getByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
     expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Clients");
-    expect(screen.getByRole("button", { name: "Overview" })).toBeInTheDocument();
+    expect(within(document.querySelector(".welcome-actions") as HTMLElement).getByRole("button", { name: "Overview" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New reconciliation" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reconciliation" }));
@@ -266,8 +266,8 @@ describe("Finance Helper workspace interactions", () => {
     expect(screen.getByRole("button", { name: "View exceptions" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New reconciliation" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Overview" }));
-    await user.click(screen.getByRole("button", { name: "New reconciliation" }));
+    await user.click(within(document.querySelector(".sidebar") as HTMLElement).getByRole("button", { name: "Overview" }));
+    await user.click(within(document.querySelector(".welcome-actions") as HTMLElement).getByRole("button", { name: "New reconciliation" }));
     expect(screen.getByRole("heading", { level: 1, name: "Reconciliation" })).toBeInTheDocument();
     expect(document.querySelector(".breadcrumb")).toHaveTextContent("Workspace / Reconciliation");
   });
