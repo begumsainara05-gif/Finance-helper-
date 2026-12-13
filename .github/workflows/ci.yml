@@ -115,7 +115,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install backend dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -r requirements-test.txt
       - name: Audit Python runtime and test dependencies
         run: |
           python -m pip install --disable-pip-version-check pip-audit
@@ -179,6 +179,14 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/004_tenant_rls_assertions.sql
+      - name: Apply synthetic review workflow schema
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/005_review_workflow_schema.sql
+      - name: Run review workflow and append-only audit assertions
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/006_review_workflow_assertions.sql
       - name: Run role-based authorization assertions
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
@@ -325,4 +333,4 @@ jobs:
           FINANCE_HELPER_DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_ENV: development
           FINANCE_HELPER_REDIS_URL: redis://localhost:6379/0
-        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py tests/integration/test_client_api.py tests/integration/test_exception_api.py tests/integration/test_audit_api.py tests/integration/test_persistent_import_api.py tests/integration/test_persistent_reconciliation_api.py tests/integration/test_organization_directory.py tests/integration/test_redis_rate_limit.py tests/integration/test_quarantine_scan_import_pipeline.py tests/integration/test_authorization_revocation_regressions.py
+        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py tests/integration/test_client_api.py tests/integration/test_exception_api.py tests/integration/test_audit_api.py tests/integration/test_persistent_import_api.py tests/integration/test_persistent_reconciliation_api.py tests/integration/test_organization_directory.py tests/integration/test_redis_rate_limit.py tests/integration/test_quarantine_scan_import_pipeline.py tests/integration/test_authorization_revocation_regressions.py tests/integration/test_postgres_rls_pool.py
