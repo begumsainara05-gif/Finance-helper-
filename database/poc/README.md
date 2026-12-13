@@ -23,11 +23,13 @@ The CI PostgreSQL 16 job applies:
 3. `003_tenant_rls_policies.sql`
 4. `009_role_based_authorization.sql`
 5. `004_tenant_rls_assertions.sql`
-6. `010_role_based_authorization_assertions.sql`
-7. `007_provider_identity_mapping.sql`
-8. `008_provider_identity_mapping_assertions.sql`
-9. `011_identity_resolver_role.sql`
-10. `012_identity_resolver_assertions.sql`
+6. `005_review_workflow_schema.sql`
+7. `006_review_workflow_assertions.sql`
+8. `010_role_based_authorization_assertions.sql`
+9. `007_provider_identity_mapping.sql`
+10. `008_provider_identity_mapping_assertions.sql`
+11. `011_identity_resolver_role.sql`
+12. `012_identity_resolver_assertions.sql`
 
 All identities and records are synthetic.
 
@@ -63,3 +65,9 @@ This matrix is a provisional v0.1 access-control starting point, not a final pro
 The POC demonstrates PostgreSQL issuer-scoped identity constraints, exact identity resolver RLS, active-membership visibility, tenant visibility, membership revocation behavior and role-specific access to a small set of synthetic tables.
 
 It does **not** prove a live provider integration, email verification semantics, secure account linking, FastAPI route authorization, session lifecycle, invitation flows, production migration safety, backup restoration, or production tenant isolation. Those remain mandatory gates before any real data path is considered.
+
+## Review workflow and append-only audit extension
+
+The 005/006 scripts add run-scoped match results, case comments, append-only assignment events and append-only audit events. Composite organization/client/run/case references constrain related records to the same tenant and client. The ordinary application role receives SELECT/INSERT only on these new tables; the assertions verify that UPDATE and DELETE are unavailable on every table. Row-level security requires matching transaction-local organization and user context plus active membership.
+
+These scripts run after the initial tenant RLS assertions and before 007 replaces the initial single-subject user field with issuer-scoped external identities. All records and identities are fabricated. This remains a disposable schema experiment, not an application migration or production authorization implementation.
