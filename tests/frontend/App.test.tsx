@@ -13,6 +13,21 @@ function renderApp() {
 }
 
 describe("Finance Helper workspace interactions", () => {
+  it("provides a skip link, named workspace navigation and current-page state", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skipLink).toHaveAttribute("href", "#workspace-content");
+    expect(document.getElementById("workspace-content")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Workspace navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+
+    await user.click(screen.getByRole("button", { name: "Reports" }));
+    expect(screen.getByRole("button", { name: "Reports" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Overview" })).not.toHaveAttribute("aria-current");
+  });
+
   it("navigates to the selected section and closes the mobile menu", async () => {
     const user = userEvent.setup();
     renderApp();
@@ -104,7 +119,7 @@ describe("Finance Helper workspace interactions", () => {
     expect(screen.getByRole("heading", { name: "Notifications" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Security & access" })).toBeInTheDocument();
     expect(screen.getByText(/Notification delivery is not connected in v0.1/)).toBeInTheDocument();
-    expect(screen.getByText(/Authentication and role-based access are not implemented/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect an account to access protected organization workspaces/)).toBeInTheDocument();
 
     const reminders = screen.getByRole("switch", { name: "Exception reminders" });
     const summary = screen.getByRole("switch", { name: "Daily practice summary" });
@@ -133,8 +148,10 @@ describe("Finance Helper workspace interactions", () => {
     renderApp();
     await user.click(screen.getByRole("button", { name: "Clients" }));
     expect(screen.getByRole("button", { name: /Add client/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Notifications unavailable in demo" })).toBeDisabled();
-    expect(screen.getByTitle("Workspace switching requires authenticated organization access.")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Notifications unavailable in demo" })).toBeNull();
+    expect(screen.getByTitle("Notifications are not included in v0.1.")).toBeInTheDocument();
+    expect(screen.getByTitle("Use the workspace selector in the top bar to change organizations.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Current workspace/ })).toBeNull();
   });
 
   it("searches the exception queue and preserves review edits while navigating", async () => {
@@ -213,6 +230,18 @@ describe("Finance Helper workspace interactions", () => {
     expect(csv).toContain("\r\n");
     expect(csv).toContain("'=1+1");
     expect(csv).not.toContain("\\\\r\\\\n");
+  });
+
+  it("allows the Practice overview reporting month to change across the year", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const month = screen.getByRole("combobox", { name: "Practice overview month" });
+    expect(month).toHaveValue("2026-12");
+    await user.selectOptions(month, "2026-10");
+    expect(month).toHaveValue("2026-10");
+    await user.selectOptions(month, "2026-12");
+    expect(month).toHaveValue("2026-12");
+    expect(screen.getByText("Demo figures are illustrative; they are not filtered by month.")).toBeInTheDocument();
   });
 
 });

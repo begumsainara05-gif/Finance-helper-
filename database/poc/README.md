@@ -23,13 +23,16 @@ The CI PostgreSQL 16 job applies:
 3. `003_tenant_rls_policies.sql`
 4. `009_role_based_authorization.sql`
 5. `004_tenant_rls_assertions.sql`
-6. `005_review_workflow_schema.sql`
-7. `006_review_workflow_assertions.sql`
-8. `010_role_based_authorization_assertions.sql`
-9. `007_provider_identity_mapping.sql`
-10. `008_provider_identity_mapping_assertions.sql`
-11. `011_identity_resolver_role.sql`
-12. `012_identity_resolver_assertions.sql`
+6. `010_role_based_authorization_assertions.sql`
+7. `007_provider_identity_mapping.sql`
+8. `008_provider_identity_mapping_assertions.sql`
+9. `011_identity_resolver_role.sql`
+10. `012_identity_resolver_assertions.sql`
+11. `013_durable_workflow_schema.sql`
+12. `014_durable_workflow_assertions.sql`
+13. `015_active_membership_predicate.sql` and its assertions
+14. `016_persistent_import_reconciliation.sql` and its assertions
+15. `017_organization_member_directory.sql` and its assertions
 
 All identities and records are synthetic.
 
@@ -60,11 +63,66 @@ The permission lookup is a `SECURITY INVOKER` SQL function. It reads only the ac
 
 This matrix is a provisional v0.1 access-control starting point, not a final product authorization specification. Before application integration, review every endpoint/action, including file access, exports, invitations, billing, audit logs and background jobs. Do not infer that the current FastAPI API is protected by this POC.
 
+## Durable workflow schema experiment
+
+The 013/014 pair adds synthetic-only tables and assertions for source-file metadata (not file bytes), import lifecycle metadata, run-scoped match results, exception comments, assignment history and append-only audit events. New tenant-owned tables use forced RLS and the existing role-permission catalog. Audit events are restricted to owner/admin reads and reject UPDATE/DELETE through a trigger. See `docs/35-durable-workflow-schema-poc.md` for exact scope and limitations. These tables are not connected to FastAPI routes and do not provide durable app workflows, private object storage, malware scanning, or production migrations.
+
 ## What this proves—and does not prove
 
 The POC demonstrates PostgreSQL issuer-scoped identity constraints, exact identity resolver RLS, active-membership visibility, tenant visibility, membership revocation behavior and role-specific access to a small set of synthetic tables.
 
 It does **not** prove a live provider integration, email verification semantics, secure account linking, FastAPI route authorization, session lifecycle, invitation flows, production migration safety, backup restoration, or production tenant isolation. Those remain mandatory gates before any real data path is considered.
+
+
+## Restricted organization member directory experiment
+
+The 017 migration adds one narrowly scoped resolver policy. An active owner/admin can see active member IDs and roles within the selected organization; reviewers, preparers and viewers retain self-only membership visibility. The policy does not expose email addresses or provider identity subjects. The corresponding assertion script checks owner visibility, revoked-member exclusion and reviewer self-only visibility. The application route additionally resolves the verified issuer+subject and checks the requested organization's active owner/admin role before returning member identifiers.
+
+
+## Source-file metadata is not a quarantine implementation
+
+The `source_files` table introduced in the durable-workflow schema POC is metadata-only. Its `scan_state` column does not prove a scan occurred and there is no object-storage adapter, scanner worker, immutable scan evidence, or authorized raw-file retrieval path. See [`docs/64-secure-file-ingestion-design.md`](../../docs/64-secure-file-ingestion-design.md) for the required design and release gates. Keep all imports synthetic-only; never mark a file clean manually or expose the metadata state as a security claim.
+
+## Immutable scan-evidence ledger experiment
+
+Migration `019_immutable_file_scan_evidence.sql` adds a synthetic-only append-only record shape for future scanner attempts. It adds `source_files.storage_object_version`, requires each attempt's expected version and SHA-256 to match authoritative source-file metadata, and prevents changing that object identity after evidence exists. It also requires the scanner-reported version and digest to match the expected identity for a `clean` verdict, records scanner/signature versions and timing, and rejects evidence UPDATE/DELETE. The table has forced RLS, no application-facing policies and no grants to `finance_helper_app`. PostgreSQL CI exercises these invariants.
+
+Migration 020 adds the database-side atomic scan-result and retention lifecycle routines. Migration 021 adds a leased scanner outbox: an intake-only role enqueues quarantined files, the scanner worker claims bounded leases and receives exact immutable object metadata through a function, and result submission requires the current lease token. Evidence persistence and file-state transition occur in one transaction. Worker roles are NOLOGIN and receive no direct table privileges.
+
+This is still not an external scanner/provider integration. No storage adapter, malware engine, cloud queue, worker compute, workload identity, credentials or clean-object parser/download path has been provisioned. The scanner queue is a PostgreSQL outbox and its metadata response is not a signed provider attestation. Keep all data synthetic-only.
+
+Future scanner-worker contract: see `../../docs/65-scanner-worker-contract.md`. Migrations 019–025 are synthetic schema experiments and must not be applied to production.
+
+
+Optional Python adapter code is under `backend/app/storage/`; one-job orchestration is under `backend/app/workers/file_scan_worker.py`. It is not wired into the API or deployed. The AWS S3 adapter is explicitly opt-in, requires workload identity and validates bucket privacy/versioning/KMS controls. ClamAV scan results are committed only through the lease-fenced database function. Migration 022 dead-letters jobs after five claimed attempts.
+
+
+The dedicated scanner process entrypoint is `python -m backend.app.workers.run_file_scanner`. It must connect with a dedicated LOGIN service principal that can SET ROLE to the NOLOGIN scanner worker role; it verifies the effective role is not superuser/BYPASSRLS. See `../../docs/77-private-scanner-worker-deployment-runbook.md` for deployment gates. No service principal has been provisioned.
+
+
+Migration 023 adds organization-scoped idempotency/source-type metadata to `source_files`. The development-only quarantine API inserts only `quarantined` records under the existing app-role RLS/permission policy. The separate intake dispatcher uses `finance_helper_intake_worker` to enqueue eligible files; it has no object-store or scanner credentials. CI applies migration 023 and asserts duplicate-key rejection and reviewer denial.
+
+
+Migration 024 adds the orphan-reconciler NOLOGIN role and a SECURITY DEFINER predicate that checks whether an exact quarantine storage-key/object-version pair exists in `source_files`. The worker receives no direct table read access. PostgreSQL CI verifies the role boundary and exact-version matching.
+
+
+Migration 025 adds the separate parser-worker role and a lease-fenced queue for source files only after a verified clean scan. The worker receives exact object identity via a narrow claim function and submits normalized rows through a SECURITY DEFINER completion routine. Import job, source records and uploader-attributed audit evidence are committed atomically. PostgreSQL CI asserts no direct parser-role table access and restricted function grants.
+
+
+## Supabase-compatible runtime login role experiment
+
+The `027_supabase_runtime_role.sql` and assertion pair model a dedicated API login suitable for a managed Supabase Postgres project:
+
+- `finance_helper_api` is LOGIN but `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`, and `NOBYPASSRLS`.
+- It is a member of only `finance_helper_app` and `finance_helper_identity_resolver`; it is not a member of scanner, parser, lifecycle-owner, retention or compliance worker roles.
+- It receives no direct schema/table/sequence grants. The backend must explicitly use `SET LOCAL ROLE finance_helper_identity_resolver` for the verified identity lookup and `SET LOCAL ROLE finance_helper_app` for tenant operations.
+- The migration intentionally does not set a password. A runtime password must be generated and configured out-of-band; never place it in Git, chat, browser variables or logs.
+- The assertion checks role flags, NOINHERIT behavior, membership, and the resolver/application table privilege boundary.
+
+This is a provider-role compatibility experiment against disposable PostgreSQL, not proof of successful login to the live Supabase project. Supabase documents custom roles and the shared-pooler username format; the exact live endpoint, role password, and network connection still require a separate project-specific check.
+
+The 027 role assertions are included in the PostgreSQL CI job after all schema/worker POC migrations and before the Python repository integration tests.
+
 
 ## Review workflow and append-only audit extension
 

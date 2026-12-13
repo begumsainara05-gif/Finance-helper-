@@ -2,9 +2,9 @@
 
 ## Status and safety boundary
 
-The current API supports a bounded, stateless preview flow for a **Finance Helper standard CSV template**. It does not claim to parse native GST portal downloads or arbitrary accounting exports. No files, parsed records, reconciliation results or taxpayer information are written to a database or object store.
+The preview endpoints documented here support a bounded, stateless flow for a **Finance Helper standard CSV template**. They do not claim to parse native GST portal downloads or arbitrary accounting exports. For these preview endpoints, no files, parsed records or reconciliation results are written to a database or object store. A separate authenticated, tenant-authorized development persistence POC exists at `POST /api/v1/imports`; it stores normalized rows and import metadata in the synthetic PostgreSQL schema, but does not retain original file bytes. That POC is also development-only and is not approved for real taxpayer data.
 
-The preview endpoints are disabled when `FINANCE_HELPER_ENV=production`. They have no authentication or tenant isolation and are for local development with synthetic fixtures only. They are disabled by default; explicitly set `FINANCE_HELPER_ENV=development` to enable them. Interactive API docs and the OpenAPI schema are also hidden outside development mode. Do not expose them publicly or submit real client data.
+The two preview endpoints in this document are disabled when `FINANCE_HELPER_ENV=production`. They are stateless and do not perform authentication or tenant isolation; use them only in local development with synthetic fixtures. They are disabled by default; explicitly set `FINANCE_HELPER_ENV=development` to enable them. The separate `POST /api/v1/imports` persistence POC enforces token and tenant authorization and also requires development mode, but its identity/database architecture is not production-approved. Interactive API docs and the OpenAPI schema are hidden outside development mode. Do not expose any of these development endpoints publicly or submit real client data.
 
 ## Standard CSV template
 
@@ -25,7 +25,7 @@ Rules:
 - Tax fields may be zero; all ten columns are required.
 - Maximum file size: 4 MiB. Maximum data rows: 5,000.
 - Unsupported columns, duplicate headers, invalid encoding and malformed CSV are rejected.
-- Invalid rows are reported with their source line number; they are not silently accepted.
+- Invalid rows are reported with their physical starting line number in the uploaded CSV; quoted fields spanning multiple lines do not shift later source-row references. They are not silently accepted.
 
 ## Endpoints
 
@@ -73,3 +73,8 @@ Still required: CA-reviewed native source schemas and rules; authentication; org
 ## Strict JSON request parsing (2026-12-09)
 
 The reconciliation preview parser rejects duplicate object keys at every nesting level and rejects non-standard numeric constants (`NaN`, `Infinity`, and `-Infinity`). This avoids ambiguous payload interpretation and non-finite monetary inputs. Invalid strict JSON returns HTTP 422. Pydantic schema errors retain their structured validation details. This hardening does not add authentication, persistence or tenant isolation.
+
+
+## CSV parser boundary tests (2026-12-10)
+
+The parser now tracks physical CSV line positions independently from logical CSV records. A quoted field containing a newline therefore does not shift the source-row references for later records. The parser also converts malformed header quoting into a controlled HTTP 422 response. Automated tests cover UTF-8 BOM handling, invalid UTF-8, null bytes, duplicate/missing/extra headers, extra row values, invalid amounts, malformed quoting and the 5,000-record boundary. This is parser correctness hardening only; it does not expand the accepted template or establish tax correctness.

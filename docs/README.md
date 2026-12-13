@@ -2,49 +2,47 @@
 
 This folder is the product and engineering source of truth for Finance Helper.
 
-| Document | Scope |
-|---|---|
-| [01 Product Vision](01-product-vision.md) | Vision, customer hypothesis and principles |
-| [02 Product Requirements](02-product-requirements.md) | Users, journeys and requirements |
-| [03 Version 0.1 MVP](03-v0.1-mvp-scope.md) | Exact first-release scope and exclusions |
-| [04 Master Roadmap](04-master-roadmap.md) | Sequencing and dependencies for future capabilities |
-| [05 UX/UI Design System](05-ux-ui-design-system.md) | Familiar, accessible interaction design |
-| [06 System Architecture](06-system-architecture.md) | Modules, boundaries and processing flow |
-| [07 Data Model](07-data-model.md) | Core entities, tenancy and lifecycle |
-| [08 API & Integrations](08-api-and-integration-strategy.md) | API and provider strategy |
-| [09 Security & Privacy](09-security-privacy-and-compliance.md) | Security, privacy and compliance gates |
-| [10 Reconciliation Engine](10-reconciliation-engine.md) | Deterministic matching and explainability |
-| [11 Automation & AI](11-automation-and-ai.md) | Deferred AI capabilities and safeguards |
-| [12 QA & Release](12-quality-testing-and-release.md) | Test strategy and release gates |
-| [13 Business & GTM](13-business-model-and-go-to-market.md) | Pricing hypotheses and CA distribution |
-| [14 Decision Log](14-decision-log-and-open-questions.md) | Decisions and unresolved questions |
-| [Official References](REFERENCES.md) | Starting points for domain/legal verification |
-| [15 Implementation Baseline](15-implementation-baseline.md) | Stack decision, current code status and next steps |
-| [16 Import & Reconciliation Preview](16-import-and-reconciliation-preview.md) | Development CSV contract, limits, deterministic rules and safety boundary |
-| [17 Auth & Database ADR](17-auth-database-architecture-decision.md) | Provider comparison, provisional Postgres direction and tenant-isolation invariants |
-| [18 Interaction Quality Gates](18-interaction-quality-gates.md) | Functional-control inventory, UI test expectations and current audit findings |
-| [19 PostgreSQL Schema & Tenant Safety](19-postgresql-schema-and-tenant-safety-plan.md) | Provider-neutral relational schema, tenant constraints, authorization flow and migration gates |
-| [20 Provider Evaluation & Synthetic POC](20-provider-evaluation-and-synthetic-poc.md) | Current Supabase/Neon comparison, region and cost evidence, and mandatory synthetic-only acceptance gates |
-| [21 Tenant RLS Experiment](../database/poc/RLS-POC.md) | Synthetic-only PostgreSQL row-level security policies, isolation tests and limitations |
-| [22 FastAPI/PostgreSQL Security Harness](22-fastapi-postgres-security-test-harness.md) | Synthetic pooled-connection, concurrency and membership-revocation integration tests |
-| [23 Authentication & Account Access](23-authentication-and-account-access.md) | Email/Google sign-in, account recovery, sessions, organization membership and roles |
-| [24 Provider Identity Mapping POC](24-provider-identity-mapping-poc.md) | Synthetic issuer+subject mapping constraints and account-linking boundaries |
-| [25 Premium Authentication UI](25-premium-auth-experience-design.md) | Approved cream-and-cocoa visual specification for future auth screens |
-| [26 Role-Based Authorization POC](26-role-based-authorization-poc.md) | Synthetic role-specific PostgreSQL policies and denied-action assertions |
-| [27 PostgreSQL Connection Foundation](27-postgresql-connection-foundation.md) | Explicit PostgreSQL pool configuration and transaction-local tenant context; not yet used by routes |
-| [28 Async PostgreSQL Pool Integration](28-async-postgres-pool-integration.md) | Real PostgreSQL 16 async pool, transaction context reset and concurrent tenant tests |
-| [29 Server-Side Identity & Membership Resolution](29-server-side-identity-membership-resolution.md) | Restricted resolver role, issuer+subject lookup and active organization membership repository |
-| [30 Same-Transaction Tenant Authorization](30-same-transaction-tenant-authorization.md) | Resolve identity, re-check active membership and enforce role permission in the same transaction as protected SQL |
-| [31 FastAPI Tenant Authorization Dependency](31-fastapi-tenant-authorization-dependency.md) | Reusable fail-closed FastAPI dependency; tested against synthetic PostgreSQL but not attached to business routes |
-| [32 Application Database Pool Lifecycle](32-application-database-pool-lifecycle.md) | Optional pool startup/shutdown ownership, no-DSN fail-closed behavior and safe startup errors |
-| [33 Connection Pooler Compatibility](33-connection-pooler-compatibility.md) | Supabase pooling modes, transaction-local role safety, Psycopg settings and provider-selection gates |
-| [34 Review Workflow Schema POC](../database/poc/README.md) | Synthetic match-result, comments, assignment-event and append-only audit schema extension |
-| [35 API Security & Performance](22-api-security-performance-and-scalability.md) | Session lifecycle, rate limiting, bounded database access, performance and scaling acceptance gates |
+## Core product and architecture
+- [01 Product Vision](01-product-vision.md)
+- [02 Product Requirements](02-product-requirements.md)
+- [03 Version 0.1 MVP](03-v0.1-mvp-scope.md)
+- [04 Master Roadmap](04-master-roadmap.md)
+- [05 UX/UI Design System](05-ux-ui-design-system.md)
+- [06 System Architecture](06-system-architecture.md)
+- [07 Data Model](07-data-model.md)
+- [08 API & Integrations](08-api-and-integration-strategy.md)
+- [09 Security & Privacy](09-security-privacy-and-compliance.md)
+- [10 Reconciliation Engine](10-reconciliation-engine.md)
+- [12 QA & Release](12-quality-testing-and-release.md)
+- [14 Decision Log](14-decision-log-and-open-questions.md)
+- [Official References](REFERENCES.md)
+
+## Engineering and release evidence
+- [75 Production Infrastructure Control Plane](75-production-infrastructure-control-plane.md) — target architecture and provider acceptance boundaries.
+- [95 v0.1 Release Gate Matrix](95-v0.1-release-gate-matrix.md) — authoritative NO-GO gate register and evidence status.
+- [96 CA Reconciliation Validation Workbook](96-ca-reconciliation-validation-workbook.md) — source schema, matching-rule and synthetic-corpus review for an independent practicing CA.
+- [97 Data Protection & Retention Register](97-data-protection-and-retention-register.md) — data inventory, purposes, retention and privacy approval record.
+- [98 Backup, Restore & Incident Runbook](98-backup-restore-and-incident-runbook.md) — recovery procedure and evidence record.
+- [99 API Liveness and Readiness Probes](99-readiness-and-deployment-probes.md) — liveness/readiness semantics and dependency checks.
+- [100 API Observability and Log Redaction](100-observability-and-log-redaction.md) — application access-event fields and redaction boundaries.
+- [101 Manual Accessibility and Device QA](101-manual-accessibility-and-device-qa.md) — keyboard, screen-reader, zoom and Android QA record.
+- [102 Production Monitoring and Incident Operations](102-production-monitoring-and-incident-operations.md) — metrics, log-sink, alert and on-call acceptance.
+- [103 Production Release Operator Checklist](103-production-release-operator-checklist.md) — controlled release procedure and authorization record.
+- [104 v0.1 Evidence Closure Ledger](104-v0.1-evidence-closure-ledger.md) — accountable owners and exact evidence needed to close each gate.
+- [105 Synthetic Staging Acceptance Plan](105-synthetic-staging-acceptance-plan.md) — isolated tenant, file, dependency, reconciliation and recovery tests.
+- [106 Provider-Backed Staging Evidence](106-provider-backed-staging-evidence.md) — distinguishes local CI from live Supabase, OIDC, Redis, S3 and ClamAV acceptance; records operator-only prerequisites.
+- [107 CA Review Session Agenda](107-ca-review-session-agenda.md) — meeting agenda, required decisions, safe demonstration protocol and written outcome record.
+- [108 v0.1 QA Execution Record](108-v0.1-qa-execution-record.md) — exact CI evidence, newly added browser regression coverage and remaining manual device/accessibility gates.
 
 ## Experimental engineering artifacts
 
-The `database/poc/` folder contains a disposable, synthetic-data-only PostgreSQL constraint experiment. It is not part of the application startup or production migration path. Read its README before using it.
+The `database/poc/` folder contains disposable, synthetic-data-only PostgreSQL experiments. They are not production migrations or proof of production readiness. Read each experiment's README before use.
+
+- [22 FastAPI PostgreSQL Security Test Harness](22-fastapi-postgres-security-test-harness.md) — pooled connection and transaction-local tenant RLS regression tests.
+- [22 API Security & Performance](22-api-security-performance-and-scalability.md) — session lifecycle, rate limiting, bounded database access and scaling acceptance gates.
 
 ## Governance
 
 The v0.1 scope is authoritative for the first release. Roadmap features are not approved for implementation until they have a separate feature brief, dependency analysis, security/privacy review, acceptance criteria and release approval. Record material changes in the decision log.
+
+Documentation is not legal, tax or security certification. Independent review and actual operational evidence are required before production. Until all applicable release gates are signed off, use synthetic data only and do not deploy or onboard customers.

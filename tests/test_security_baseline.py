@@ -1,4 +1,9 @@
 import importlib
+import json
+import logging
+import re
+
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -163,3 +168,119 @@ def test_production_cors_defaults_to_deny_all_origins(monkeypatch) -> None:
 
     assert cors.kwargs["allow_origins"] == []
     assert cors.kwargs["allow_credentials"] is False
+
+
+def test_production_cors_accepts_only_exact_https_origins() -> None:
+    assert main_module._parse_cors_origins(
+        "https://app.example.test,https://admin.example.test/",
+        development=False,
+    ) == ["https://app.example.test", "https://admin.example.test"]
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://app.example.test",
+        "https://app.example.test/path",
+        "https://app.example.test?tenant=1",
+        "https://user:password@app.example.test",
+        "https://app.example.test:99999",
+        "https://*.example.test",
+        "javascript://app.example.test",
+    ],
+)
+def test_production_cors_rejects_non_exact_or_insecure_origins(origin: str) -> None:
+    with pytest.raises(RuntimeError):
+        main_module._parse_cors_origins(origin, development=False)
+
+
+def test_local_http_cors_is_allowed_only_for_loopback_in_development() -> None:
+    assert main_module._parse_cors_origins(
+        "http://localhost:5173,http://127.0.0.1:5173,http://[::1]:5173",
+        development=True,
+    ) == [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://[::1]:5173",
+    ]
+    with pytest.raises(RuntimeError):
+        main_module._parse_cors_origins("http://app.example.test", development=True)
+    with pytest.raises(RuntimeError):
+        main_module._parse_cors_origins("http://localhost:5173", development=False)
+
+
+def test_cors_origin_duplicates_are_normalized() -> None:
+    assert main_module._parse_cors_origins(
+        "https://app.example.test, https://app.example.test/",
+        development=False,
+    ) == ["https://app.example.test"]
+
+
+def test_request_validation_errors_do_not_echo_submitted_values() -> None:
+    secret_value = "SENSITIVE-TAXPAYER-INPUT-DO-NOT-ECHO"
+    response = client.post(
+        f"/api/v1/reconciliation/imports/preview?source_type={secret_value}",
+        content=b"synthetic request body",
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Request validation failed."}
+    assert secret_value not in response.text
+    assert "synthetic request body" not in response.text
+    assert '"input"' not in response.text
+    assert '"ctx"' not in response.text
+
+
+def test_csv_template_errors_do_not_echo_untrusted_header_names() -> None:
+    sensitive_header = "sensitive-taxpayer-header-do-not-echo"
+    header = CSV_HEADER.rstrip() + "," + sensitive_header + "\n"
+    row = VALID_ROW.rstrip() + ",synthetic-value\n"
+    response = client.post(
+        "/api/v1/reconciliation/imports/preview?source_type=gstr2b",
+        content=(header + row).encode(),
+        headers={"content-type": "text/csv"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "CSV columns do not match the supported template."
+    assert sensitive_header not in response.text
+    assert "synthetic-value" not in response.text
+
+
+
+def test_access_log_uses_route_template_and_redacts_query_and_authorization(caplog) -> None:
+    caplog.set_level(logging.INFO, logger="finance_helper.access")
+    sensitive_query = "synthetic-private-query-value"
+    sensitive_bearer = "Bearer synthetic-private-access-token"
+    response = client.get(
+        f"/api/v1/health?access_token={sensitive_query}",
+        headers={
+            "authorization": sensitive_bearer,
+            "x-request-id": "caller-controlled-request-id",
+        },
+    )
+
+    request_id = response.headers["x-request-id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", request_id)
+    assert request_id != "caller-controlled-request-id"
+    records = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "finance_helper.access" and record.getMessage().startswith("api_request ")
+    ]
+    assert len(records) == 1
+    event = json.loads(records[0].removeprefix("api_request "))
+    assert event == {
+        "duration_ms": event["duration_ms"],
+        "event": "api_request",
+        "method": "GET",
+        "request_id": request_id,
+        "route": "/health",
+        "status_code": 200,
+    }
+    assert isinstance(event["duration_ms"], (int, float))
+    assert event["duration_ms"] >= 0
+    assert sensitive_query not in caplog.text
+    assert sensitive_bearer not in caplog.text
+    assert "access_token=" not in caplog.text

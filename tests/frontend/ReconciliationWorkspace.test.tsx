@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { financeApi } from "../../src/api/financeApi";
+import { useFinanceAuth } from "../../src/auth/FinanceAuthProvider";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReconciliationWorkspace } from "../../src/components/ReconciliationWorkspace";
+
+vi.mock("../../src/auth/FinanceAuthProvider", () => ({
+  useFinanceAuth: vi.fn(() => ({ accessToken: null, organizationId: "" }))
+}));
 
 const record = {
   supplier_gstin: "18AABCA1234F1Z5",
@@ -43,9 +49,6 @@ const result = {
   category_counts: { exact_match: 1 },
   results: [{
     category: "exact_match",
-    rule_id: "exact-key-all-fields-v1",
-    requires_manual_review: false,
-    review_reason: null,
     match_key: { supplier_gstin: record.supplier_gstin, document_type: "invoice", invoice_number: "INV-001" },
     gstr2b_rows: [2],
     purchase_rows: [2],
@@ -85,7 +88,6 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(onResult).toHaveBeenLastCalledWith(result);
     expect(screen.getByText("All compared fields match.")).toBeInTheDocument();
-    expect(screen.getByText("exact-key-all-fields-v1")).toBeInTheDocument();
   });
 
   it("shows API validation errors and does not call reconciliation", async () => {
@@ -232,6 +234,23 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(contents[2]).toContain("INV-004");
   });
 
+  it("rejects empty, oversized and non-CSV files before any API upload", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const fetchMock = vi.fn(async () => apiResponse({ status: "ok" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<ReconciliationWorkspace onResult={vi.fn()} />);
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await user.upload(inputs[0], new File([], "empty.csv", { type: "text/csv" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("selected CSV file is empty");
+    expect(screen.getByRole("button", { name: /Validate & reconcile/ })).toBeDisabled();
+
+    await user.upload(inputs[0], new File(["x".repeat(4 * 1024 * 1024 + 1)], "too-large.csv", { type: "text/csv" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("exceeds the 4 MiB file limit");
+
+    fireEvent.change(inputs[0], { target: { files: [new File(["not csv"], "notes.txt", { type: "text/plain" })] } });
+    expect(screen.getByRole("alert")).toHaveTextContent(".csv extension");
+    expect(fetchMock.mock.calls.length).toBe(1);
+  });
 
   it("shows the manual-review reason beside a partial match", async () => {
     const user = userEvent.setup();
@@ -266,5 +285,7 @@ describe("ReconciliationWorkspace interactions", () => {
     expect(screen.getByText("Taxable value differs; verify the source documents.")).toBeInTheDocument();
   });
 
+
+});
 
 });

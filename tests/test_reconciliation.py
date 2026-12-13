@@ -70,7 +70,7 @@ def test_csv_preview_rejects_unexpected_columns() -> None:
     )
 
     assert response.status_code == 422
-    assert "unexpected" in response.json()["detail"]
+    assert response.json()["detail"] == "CSV columns do not match the supported template."
 
 
 def test_csv_preview_rejects_wrong_content_type() -> None:

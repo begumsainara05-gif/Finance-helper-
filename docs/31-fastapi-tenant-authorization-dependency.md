@@ -21,9 +21,17 @@ The route must execute all protected SQL using `context.connection` from the yie
 - Missing or incorrectly typed application pool: HTTP 503.
 - Unmapped identity, missing/revoked membership or insufficient role: HTTP 403 with one generic response.
 - Invalid organization identifier: HTTP 400.
-- PostgreSQL or pool availability error while entering the authorization transaction: HTTP 503 without exposing database details.
+- PostgreSQL driver errors and pool closed, timeout or overload conditions while entering the authorization transaction: HTTP 503 without exposing database details.
 - The dependency permission must be one of the allowlisted permission identifiers; invalid server configuration fails during dependency construction.
-- Exceptions from the protected endpoint are passed into the transaction context so the transaction rolls back. Normal dependency completion commits and releases the connection.
+- Exceptions from the protected endpoint are passed into the transaction context so the transaction rolls back. Normal dependency completion commits and releases the connection. Generator closure is treated as normal completion; task cancellation and endpoint exceptions are forwarded to transaction cleanup.
+
+## Failure-mapping regression coverage
+
+Unit tests exercise unmapped identity, inactive membership and insufficient permission as generic HTTP 403 responses. PostgreSQL driver errors and pool closed, timeout and overload exceptions are mapped to a generic HTTP 503 response. The tests assert that synthetic internal exception messages are not returned to the caller.
+
+## Lifecycle regression coverage
+
+The dependency lifecycle unit suite uses a synthetic authorization context and an unopened pool object; it does not connect to PostgreSQL. It verifies that normal completion and generator closure exit cleanly, while endpoint exceptions and task cancellation reach the transaction context with their original exception type and object. PostgreSQL integration tests separately cover transaction-local tenant context reset after commit and rollback, connection reuse and concurrent tenant isolation.
 
 ## Deliberate non-integration
 

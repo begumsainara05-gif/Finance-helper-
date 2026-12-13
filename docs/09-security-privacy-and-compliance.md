@@ -38,6 +38,7 @@ No production data while critical/high vulnerabilities, cross-tenant leakage, un
 - This does not implement registration, email verification, Google OAuth, password recovery, refresh sessions, internal-user mapping, membership/role authorization or protection of reconciliation routes. Provider selection and production integration remain deferred.
 - See [23 Authentication & Account Access](23-authentication-and-account-access.md). Do not onboard customers or use real data based on this foundation alone.
 
+
 ## API session, abuse and performance gates
 
 - The access-token verification foundation is not a complete session system. Refresh-token rotation/reuse detection, logout/revocation, idle/absolute expiry and secure browser/native credential storage remain release blockers.

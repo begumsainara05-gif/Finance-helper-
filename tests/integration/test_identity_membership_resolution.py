@@ -7,10 +7,16 @@ import os
 import psycopg
 import pytest
 
+from backend.app.auth.authorization import (
+    ActiveMembershipRequiredError,
+    PermissionDeniedError,
+    authorized_tenant_transaction,
+)
 from backend.app.auth.models import VerifiedIdentity
 from backend.app.auth.repository import (
     get_active_membership,
     list_active_memberships,
+    list_active_organization_members,
     resolve_internal_user_id,
 )
 from backend.app.db.postgres import PostgresSettings, open_postgres_pool
@@ -148,6 +154,228 @@ def test_repository_rejects_unverified_or_malformed_identity_and_user_id(databas
                 await resolve_internal_user_id(pool, VerifiedIdentity("resolver-user-a", "http://identity.example.test/"))
             with pytest.raises(ValueError):
                 await list_active_memberships(pool, internal_user_id="not-a-uuid")
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_membership_listing_hides_suspended_and_closed_organizations(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    "UPDATE finance_helper_poc.organizations SET status = 'suspended' WHERE id = %s",
+                    (ORG_B,),
+                )
+            try:
+                memberships = await list_active_memberships(pool, internal_user_id=USER_A)
+                assert [(item.organization_id, item.role) for item in memberships] == [
+                    (ORG_A, "owner"),
+                ]
+                assert await get_active_membership(
+                    pool, internal_user_id=USER_A, organization_id=ORG_B
+                ) is None
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                        (ORG_B,),
+                    )
+
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    "UPDATE finance_helper_poc.organizations SET status = 'closed' WHERE id = %s",
+                    (ORG_B,),
+                )
+            try:
+                memberships = await list_active_memberships(pool, internal_user_id=USER_A)
+                assert [(item.organization_id, item.role) for item in memberships] == [
+                    (ORG_A, "owner"),
+                ]
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                        (ORG_B,),
+                    )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_member_directory_hides_members_when_organization_is_suspended_or_closed(
+    database_url: str,
+) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            for inactive_status in ("suspended", "closed"):
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        "UPDATE finance_helper_poc.organizations SET status = %s WHERE id = %s",
+                        (inactive_status, ORG_A),
+                    )
+                try:
+                    members = await list_active_organization_members(
+                        pool,
+                        internal_user_id=USER_A,
+                        organization_id=ORG_A,
+                    )
+                    assert members == []
+                finally:
+                    with psycopg.connect(database_url) as connection:
+                        connection.execute(
+                            "UPDATE finance_helper_poc.organizations SET status = 'active' WHERE id = %s",
+                            (ORG_A,),
+                        )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_member_directory_requires_current_owner_or_admin_membership(
+    database_url: str,
+) -> None:
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            owner_members = await list_active_organization_members(
+                pool, internal_user_id=USER_A, organization_id=ORG_A
+            )
+            assert {member.user_id for member in owner_members} == {USER_A}
+
+            # USER_A is a reviewer in ORG_B, so must not enumerate its members.
+            reviewer_members = await list_active_organization_members(
+                pool, internal_user_id=USER_A, organization_id=ORG_B
+            )
+            assert reviewer_members == []
+
+            # A revoked former admin must not retain directory access.
+            revoked_admin_members = await list_active_organization_members(
+                pool, internal_user_id=USER_REVOKED, organization_id=ORG_A
+            )
+            assert revoked_admin_members == []
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+
+def test_membership_revocation_blocks_the_next_protected_transaction(
+    database_url: str,
+) -> None:
+    """A previously valid identity loses tenant access after membership revocation."""
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            identity = VerifiedIdentity("resolver-user-a", ISSUER)
+            # Prove the synthetic account is initially authorized.
+            async with authorized_tenant_transaction(
+                pool,
+                identity=identity,
+                organization_id=ORG_A,
+                required_permission="clients.read",
+            ) as context:
+                assert context.internal_user_id == USER_A
+                assert context.role == "owner"
+
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    """
+                    UPDATE finance_helper_poc.memberships
+                    SET status = 'revoked'
+                    WHERE organization_id = %s AND user_id = %s
+                    """,
+                    (ORG_A, USER_A),
+                )
+            try:
+                with pytest.raises(ActiveMembershipRequiredError):
+                    async with authorized_tenant_transaction(
+                        pool,
+                        identity=identity,
+                        organization_id=ORG_A,
+                        required_permission="clients.read",
+                    ):
+                        pytest.fail("revoked membership unexpectedly authorized")
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        """
+                        UPDATE finance_helper_poc.memberships
+                        SET status = 'active', role = 'owner'
+                        WHERE organization_id = %s AND user_id = %s
+                        """,
+                        (ORG_A, USER_A),
+                    )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_role_demotion_blocks_previously_allowed_mutation(
+    database_url: str,
+) -> None:
+    """Permission is recalculated from the current role on every new transaction."""
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            identity = VerifiedIdentity("resolver-user-a", ISSUER)
+            with psycopg.connect(database_url) as connection:
+                connection.execute(
+                    """
+                    UPDATE finance_helper_poc.memberships
+                    SET role = 'viewer', status = 'active'
+                    WHERE organization_id = %s AND user_id = %s
+                    """,
+                    (ORG_A, USER_A),
+                )
+            try:
+                with pytest.raises(PermissionDeniedError):
+                    async with authorized_tenant_transaction(
+                        pool,
+                        identity=identity,
+                        organization_id=ORG_A,
+                        required_permission="clients.manage",
+                    ):
+                        pytest.fail("viewer unexpectedly retained client mutation permission")
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute(
+                        """
+                        UPDATE finance_helper_poc.memberships
+                        SET role = 'owner', status = 'active'
+                        WHERE organization_id = %s AND user_id = %s
+                        """,
+                        (ORG_A, USER_A),
+                    )
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_role_from_another_organization_cannot_escalate_current_tenant(
+    database_url: str,
+) -> None:
+    """An owner role in ORG_A does not transfer to reviewer membership in ORG_B."""
+    async def scenario() -> None:
+        pool = await _open_pool(database_url)
+        try:
+            identity = VerifiedIdentity("resolver-user-a", ISSUER)
+            with pytest.raises(PermissionDeniedError):
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=identity,
+                    organization_id=ORG_B,
+                    required_permission="clients.manage",
+                ):
+                    pytest.fail("ORG_A owner privilege leaked into ORG_B")
         finally:
             await pool.close()
 
