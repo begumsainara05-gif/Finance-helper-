@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
 
 from backend.app.api.routes.audit import router as audit_router
 from backend.app.api.routes.auth import router as auth_router
@@ -148,3 +152,72 @@ def test_every_protected_route_uses_the_same_fail_closed_tenant_dependency() -> 
         ]
         assert len(tenant_dependencies) == 1, operation
         assert tenant_dependencies[0].__code__ is expected_code, operation
+
+
+PAGINATED_READ_ROUTES = (
+    ("/api/v1/audit-events", "/api/v1/audit-events"),
+    ("/api/v1/exceptions", "/api/v1/exceptions"),
+    ("/api/v1/imports", "/api/v1/imports"),
+    ("/api/v1/reconciliation/runs", "/api/v1/reconciliation/runs"),
+    (
+        "/api/v1/exceptions/75000000-0000-4000-8000-000000000001/assignments",
+        "/api/v1/exceptions/{case_id}/assignments",
+    ),
+)
+
+
+@pytest.mark.parametrize(("request_path", "route_path"), PAGINATED_READ_ROUTES)
+@pytest.mark.parametrize("query", ("limit=0", "limit=101", "offset=-1", "offset=10001"))
+def test_paginated_read_routes_reject_out_of_range_query_values(
+    monkeypatch, request_path: str, route_path: str, query: str
+) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    route = _api_routes()[(route_path, "GET")]
+    tenant_dependency = next(
+        call for call in _dependency_calls(route)
+        if getattr(call, "required_permission", None) is not None
+    )
+    previous = app.dependency_overrides.get(tenant_dependency)
+    app.dependency_overrides[tenant_dependency] = lambda: SimpleNamespace()
+    try:
+        response = TestClient(app).get(f"{request_path}?{query}")
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(tenant_dependency, None)
+        else:
+            app.dependency_overrides[tenant_dependency] = previous
+    assert response.status_code == 422
+    assert response.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("path", "query"),
+    (
+        ("/api/v1/audit-events", "event_type=" + ("x" * 97)),
+        ("/api/v1/audit-events", "entity_type=unknown"),
+        ("/api/v1/exceptions", "status=unknown"),
+        ("/api/v1/exceptions", "client_id=not-a-uuid"),
+        ("/api/v1/imports", "client_id=not-a-uuid"),
+        ("/api/v1/reconciliation/runs", "client_id=not-a-uuid"),
+    ),
+)
+def test_protected_read_routes_reject_malformed_filters(
+    monkeypatch, path: str, query: str
+) -> None:
+    monkeypatch.setenv("FINANCE_HELPER_ENV", "development")
+    route = _api_routes()[(path, "GET")]
+    tenant_dependency = next(
+        call for call in _dependency_calls(route)
+        if getattr(call, "required_permission", None) is not None
+    )
+    previous = app.dependency_overrides.get(tenant_dependency)
+    app.dependency_overrides[tenant_dependency] = lambda: SimpleNamespace()
+    try:
+        response = TestClient(app).get(f"{path}?{query}")
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(tenant_dependency, None)
+        else:
+            app.dependency_overrides[tenant_dependency] = previous
+    assert response.status_code == 422
+    assert response.json()["detail"]
