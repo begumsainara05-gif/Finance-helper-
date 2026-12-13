@@ -1,7 +1,6 @@
 -- EXPERIMENTAL SYNTHETIC-DATA POC ONLY.
--- Do not use for production or real taxpayer data.
--- Run only in a disposable PostgreSQL database after reviewing database/poc/README.md.
--- This is a schema/constraint experiment, not an approved application migration.
+-- Role names are application policy labels, not proof of API authorization.
+-- This file is not a production migration.
 CREATE SCHEMA finance_helper_poc;
 
 CREATE TABLE finance_helper_poc.organizations (
@@ -12,7 +11,7 @@ CREATE TABLE finance_helper_poc.organizations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Stores only an opaque identity-provider subject; never passwords or tokens.
+-- This single-subject column is replaced by 007_provider_identity_mapping.sql.
 CREATE TABLE finance_helper_poc.users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     identity_subject TEXT NOT NULL UNIQUE CHECK (length(trim(identity_subject)) BETWEEN 1 AND 255),
@@ -22,7 +21,7 @@ CREATE TABLE finance_helper_poc.users (
 CREATE TABLE finance_helper_poc.memberships (
     organization_id UUID NOT NULL REFERENCES finance_helper_poc.organizations(id),
     user_id UUID NOT NULL REFERENCES finance_helper_poc.users(id),
-    role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'staff', 'viewer')),
+    role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'reviewer', 'preparer', 'viewer')),
     status TEXT NOT NULL DEFAULT 'active'
         CHECK (status IN ('invited', 'active', 'suspended', 'revoked')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
