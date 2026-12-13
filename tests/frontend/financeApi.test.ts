@@ -99,6 +99,21 @@ describe("authenticated Finance Helper API client", () => {
     }
   });
 
+  it("supports offset-paginated run and exception history with organization totals", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response({ items: [], total_count: 245, limit: 100, offset: 100 }))
+      .mockResolvedValueOnce(response({ items: [], total_count: 345, limit: 100, offset: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const runs = await financeApi.listRuns(session, undefined, { limit: 100, offset: 100 });
+    const cases = await financeApi.listExceptions(session, { status: "open", limit: 100, offset: 200 });
+
+    expect(runs.total_count).toBe(245);
+    expect(cases.total_count).toBe(345);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/reconciliation/runs?limit=100&offset=100");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/exceptions?status=open&limit=100&offset=200");
+  });
+
   it("uploads CSV bytes with a stable idempotency key and no JSON content type", async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response({
       id: "c1000000-0000-4000-8000-000000000001",
