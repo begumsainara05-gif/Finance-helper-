@@ -39,7 +39,7 @@ The repository includes a Codespaces setup that installs frontend and Python dep
 3. The website preview should open when port 5173 is ready. If it does not, open the **Ports** tab and open **5173 — Finance Helper website**.
 4. Keep the Codespace running while previewing. Stop it when finished to conserve the free usage allowance.
 
-The `main` branch is the preview baseline. Sign-in and persistent workflow demonstrations require matching OIDC and PostgreSQL development configuration; without those settings, use the clearly labelled synthetic preview mode. Sign-in and persistent workflow demonstrations require matching OIDC and PostgreSQL development configuration; without those settings, use the clearly labelled synthetic preview mode.
+The `main` branch is the preview baseline. Sign-in and persistent workflow demonstrations require matching OIDC and PostgreSQL development configuration; without those settings, use the clearly labelled synthetic preview mode.
 
 ## Synthetic reconciliation walkthrough
 
