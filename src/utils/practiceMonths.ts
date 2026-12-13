@@ -1,3 +1,5 @@
+export const DEFAULT_PRACTICE_MONTH = "2026-12";
+
 export const PRACTICE_MONTHS = Array.from({ length: 12 }, (_, index) => ({
   value: `2026-${String(index + 1).padStart(2, "0")}`,
   label: new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })
