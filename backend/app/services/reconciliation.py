@@ -95,7 +95,12 @@ def reconcile_records(
     gstr2b_records: list[InvoiceRecord],
     purchase_records: list[InvoiceRecord],
 ) -> dict:
-    """Return deterministic matches and unmatched rows without mutating inputs."""
+    """Return deterministic matches and unmatched rows without mutating inputs.
+
+    Duplicate invoice keys are deliberately left unresolved. Their source-row
+    references are sorted so equivalent input permutations produce identical
+    review workpapers rather than inheriting upload order.
+    """
     left: dict[tuple[str, str, str], list[InvoiceRecord]] = defaultdict(list)
     right: dict[tuple[str, str, str], list[InvoiceRecord]] = defaultdict(list)
 
@@ -112,8 +117,8 @@ def reconcile_records(
             results.append({
                 "category": "duplicate_candidate",
                 "match_key": {"supplier_gstin": key[0], "document_type": key[1], "invoice_number": key[2]},
-                "gstr2b_rows": [row.source_row for row in left_rows],
-                "purchase_rows": [row.source_row for row in right_rows],
+                "gstr2b_rows": sorted(row.source_row for row in left_rows),
+                "purchase_rows": sorted(row.source_row for row in right_rows),
                 "differences": [],
                 "explanation": "More than one source row shares the conservative invoice key; manual review is required.",
             })
