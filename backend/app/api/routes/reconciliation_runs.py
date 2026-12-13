@@ -339,6 +339,21 @@ async def list_reconciliation_runs(
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("reconciliation.read")),
 ) -> dict:
     _require_development_poc()
+    filters = (
+        str(context.organization_id),
+        str(client_id) if client_id else None,
+        str(client_id) if client_id else None,
+    )
+    count_cursor = await context.connection.execute(
+        """
+        SELECT count(*)
+        FROM finance_helper_poc.reconciliation_runs
+        WHERE organization_id = %s
+          AND (%s::uuid IS NULL OR client_id = %s::uuid)
+        """,
+        filters,
+    )
+    total_count = (await count_cursor.fetchone())[0]
     cursor = await context.connection.execute(
         """
         SELECT id::text, client_id::text, rules_version, status,
@@ -349,13 +364,7 @@ async def list_reconciliation_runs(
         ORDER BY created_at DESC, id DESC
         LIMIT %s OFFSET %s
         """,
-        (
-            str(context.organization_id),
-            str(client_id) if client_id else None,
-            str(client_id) if client_id else None,
-            limit,
-            offset,
-        ),
+        (*filters, limit, offset),
     )
     return {
         "items": [
@@ -371,6 +380,7 @@ async def list_reconciliation_runs(
             }
             for row in await cursor.fetchall()
         ],
+        "total_count": total_count,
         "limit": limit,
         "offset": offset,
     }

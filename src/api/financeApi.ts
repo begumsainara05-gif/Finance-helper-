@@ -136,14 +136,15 @@ export const financeApi = {
     ),
   getRun: (session: ApiSession, runId: string, offset = 0) =>
     request<ApiRun>(session, `/api/v1/reconciliation/runs/${encodeURIComponent(runId)}?limit=100&offset=${offset}`),
-  listRuns: (session: ApiSession, clientId?: string) => {
+  listRuns: (session: ApiSession, clientId?: string, options: { limit?: number; offset?: number } = {}) => {
     const query = new URLSearchParams();
     if (clientId) query.set("client_id", clientId);
-    query.set("limit", "100");
+    query.set("limit", String(options.limit ?? 100));
+    if (options.offset) query.set("offset", String(options.offset));
     return request<{ items: {
       id: string; client_id: string; rules_version: string; status: string;
       result_count: number; created_at: string; completed_at: string | null;
-    }[] }>(session, `/api/v1/reconciliation/runs?${query.toString()}`);
+    }[]; total_count: number; limit: number; offset: number }>(session, `/api/v1/reconciliation/runs?${query.toString()}`);
   },
   listExceptions: (session: ApiSession, options: { clientId?: string; status?: string; limit?: number; offset?: number } = {}) => {
     const query = new URLSearchParams();
@@ -155,7 +156,7 @@ export const financeApi = {
       id: string; client_id: string; client_name: string; reconciliation_run_id: string;
       case_key: string; status: "open" | "in_review" | "resolved" | "dismissed";
       created_at: string; difference_summary: ApiRun["matches"][number]["difference_summary"] | null;
-    }[]; limit: number; offset: number }>(session, `/api/v1/exceptions?${query.toString()}`);
+    }[]; total_count: number; limit: number; offset: number }>(session, `/api/v1/exceptions?${query.toString()}`);
   },
   listExceptionComments: (session: ApiSession, caseId: string) =>
     request<{ items: { id: string; author_user_id: string; body: string; created_at: string }[] }>(

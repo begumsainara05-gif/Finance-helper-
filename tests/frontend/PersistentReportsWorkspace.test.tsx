@@ -80,6 +80,55 @@ describe("persistent reports and audit workspace", () => {
     }
   });
 
+  it("loads older saved reports incrementally and opens their detail", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      ...run,
+      id: `b3000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      created_at: "2026-12-10T08:00:00Z"
+    }));
+    const olderRun = {
+      ...run,
+      id: "b3000000-0000-4000-8000-000000000999",
+      client_id: "a3000000-0000-4000-8000-000000000099",
+      created_at: "2026-10-10T08:00:00Z"
+    };
+    const olderDetail = {
+      ...detail,
+      ...olderRun,
+      matches: [{
+        ...detail.matches[0],
+        id: "b4000000-0000-4000-8000-000000000999",
+        difference_summary: {
+          ...detail.matches[0].difference_summary,
+          match_key: { ...detail.matches[0].difference_summary.match_key, invoice_number: "OLDER-SAVED-INVOICE" }
+        }
+      }]
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/v1/clients?")) return response({ items: [
+        { id: run.client_id, display_name: "Synthetic Co", status: "active", created_at: run.created_at },
+        { id: olderRun.client_id, display_name: "October Archive Client", status: "active", created_at: olderRun.created_at }
+      ], total_count: 2, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: firstPage, total_count: 101, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100&offset=100") return response({ items: [olderRun], total_count: 101, limit: 100, offset: 100 });
+      if (url === "/api/v1/audit-events?limit=50&offset=0") return response({ items: [] });
+      if (url === `/api/v1/reconciliation/runs/${firstPage[0].id}?limit=100&offset=0`) return response(detail);
+      if (url === `/api/v1/reconciliation/runs/${olderRun.id}?limit=100&offset=0`) return response(olderDetail);
+      return response({ detail: "Unexpected request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PersistentReportsWorkspace session={session}/>);
+    expect(await screen.findByText("SYN-001")).toBeInTheDocument();
+    const loadOlder = await screen.findByRole("button", { name: /Load older runs/ });
+    fireEvent.click(loadOlder);
+    const olderRow = await screen.findByRole("button", { name: /October Archive Client/ });
+    fireEvent.click(olderRow);
+    expect(await screen.findByText("OLDER-SAVED-INVOICE")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/v1/reconciliation/runs?limit=100&offset=100")).toBe(true);
+  });
+
   it("keeps saved reports available when audit permission is denied", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

@@ -168,7 +168,7 @@ export function PersistentClientWorkspace({ session, canManage }: {
 
     <div className="client-pagination">
       <span>{totalCount === 0 ? "No records" : `Showing ${from}–${to} of ${totalCount}`}</span>
-      <div><button type="button" className="button button-secondary" disabled={loading || offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}><ChevronLeft size={14}/> Previous</button><button type="button" className="button button-secondary" disabled={loading || offset + PAGE_SIZE >= totalCount} onClick={() => setOffset(value => value + PAGE_SIZE)}>Next <ChevronRight size={14}/></button></div>
+      <div><button type="button" className="button button-secondary" disabled={loading || offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}><ChevronLeft size={14}/> Previous</button><button type="button" className="button button-secondary" disabled={loading || offset + PAGE_SIZE >= totalCount || offset + PAGE_SIZE > 10_000} onClick={() => setOffset(value => value + PAGE_SIZE)}>Next <ChevronRight size={14}/></button></div>
     </div>
     <p className="settings-preview-note">Client creation and archival require the server-side clients.manage permission. All changes are tenant-scoped and audit logged. This API remains development-only; use synthetic records only.</p>
   </section>;
