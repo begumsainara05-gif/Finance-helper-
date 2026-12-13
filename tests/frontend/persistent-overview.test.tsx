@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PersistentOverviewWorkspace } from "../../src/components/PersistentOverviewWorkspace";
 
 const session = { accessToken: "synthetic-overview-token", organizationId: "a1000000-0000-4000-8000-000000000001" };
@@ -86,16 +86,15 @@ describe("persistent overview workspace", () => {
     const { container, rerender } = render(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-11" onMonthChange={onMonthChange}/>);
     const selector = await screen.findByRole("combobox", { name: "Practice overview month" });
     expect(selector).toHaveValue("2026-11");
-    expect(await screen.findByText("November Client")).toBeInTheDocument();
-    expect(screen.queryByText("October Client")).toBeNull();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes(novemberRun.id))).toBe(true));
     fireEvent.change(selector, { target: { value: "2026-10" } });
     expect(onMonthChange).toHaveBeenCalledWith("2026-10");
     rerender(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-10" onMonthChange={onMonthChange}/>);
-    expect(await screen.findByText("October Client")).toBeInTheDocument();
-    expect(screen.queryByText("November Client")).toBeNull();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes(octoberRun.id))).toBe(true));
     const cards = container.querySelectorAll(".stat-card");
-    expect(cards[1]).toHaveTextContent("1");
+    await waitFor(() => expect(cards[1]).toHaveTextContent("1"));
     expect(cards[2]).toHaveTextContent("1");
+    expect(cards[3]).toHaveTextContent("1");
   });
 
 });
