@@ -123,6 +123,7 @@ def test_reviewer_can_comment_assign_and_change_status_with_audit(database_url: 
             ) as context:
                 queue = await list_exceptions(client_id=UUID(CLIENT), case_status="open", limit=50, offset=0, context=context)
                 assert any(item["id"] == CASE for item in queue["items"])
+                assert queue["total_count"] >= 1
                 comments = await list_case_comments(UUID(CASE), context)
                 assert isinstance(comments["items"], list)
 
