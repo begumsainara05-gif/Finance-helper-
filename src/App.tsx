@@ -101,7 +101,7 @@ function App() {
         </div>
 
         <div className="workspace-switch" aria-label={activeOrganization ? `Current workspace: ${activeOrganization.name}` : "No workspace selected"} title="Use the workspace selector in the top bar to change organizations.">
-          <div className="workspace-avatar">{activeOrganization?.name.split(/\\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase() || "FH"}</div>
+          <div className="workspace-avatar">{activeOrganization?.name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase() || "FH"}</div>
           <div className="workspace-copy"><strong>{activeOrganization?.name || "No workspace selected"}</strong><span>{activeOrganization ? `${activeOrganization.role} · authenticated` : accessToken ? "Select an organization above" : "Demo workspace"}</span></div>
           <ChevronDown size={15} />
         </div>
