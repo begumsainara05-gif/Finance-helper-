@@ -1,15 +1,61 @@
 name: Finance Helper CI
 
 on:
+  # Validate proposed changes once through the PR event. Running the same
+  # feature-branch commit again on push wastes Actions minutes.
   pull_request:
-    branches: [main, "feat/**", "test/**"]
+    branches: [main, "feat/**", "test/**", "docs/**", "security/**", "infra/**", "release/**", "accessibility/**", "ops/**", "observability/**", "hardening/**", "fix/**", "audit/**"]
+  # Keep post-merge/default-branch validation.
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
+
+# Keep only the newest run for each PR or branch; older runs become obsolete
+# as soon as a newer commit arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  secrets-history:
+    name: Full Git history secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out all branches and tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Scan fetched Git history for secrets
+        run: |
+          set +e
+          report_path="$RUNNER_TEMP/gitleaks-report.json"
+          : > "$report_path"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            -v "$report_path:/report.json" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --no-banner --redact=100 --report-format=json --report-path=/report.json --log-opts=--all /repo
+          scan_status=$?
+          if [ -s "$report_path" ]; then
+            REPORT_PATH="$report_path" node -e '
+              const fs = require("node:fs");
+              const report = JSON.parse(fs.readFileSync(process.env.REPORT_PATH, "utf8"));
+              console.log("Secret scan finding metadata (secret values are never printed):");
+              for (const finding of report) {
+                console.log(JSON.stringify({
+                  rule: finding.RuleID,
+                  file: finding.File,
+                  line: finding.StartLine,
+                  commit: finding.Commit,
+                  fingerprint: finding.Fingerprint
+                }));
+              }
+            '
+          fi
+          exit "$scan_status"
+
   frontend:
     name: TypeScript check and frontend build
     runs-on: ubuntu-latest
@@ -70,7 +116,7 @@ jobs:
           python-version: "3.12"
       - name: Install backend dependencies
         run: pip install -r requirements.txt -r requirements-test.txt
-      - name: Audit Python dependencies
+      - name: Audit Python runtime and test dependencies
         run: |
           python -m pip install --disable-pip-version-check pip-audit
           pip-audit -r requirements.txt
@@ -92,6 +138,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U finance_helper -d finance_helper_poc_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -124,14 +179,20 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/004_tenant_rls_assertions.sql
-      - name: Apply synthetic review workflow schema
+      - name: Create isolated review workflow POC database
         env:
-          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/005_review_workflow_schema.sql
-      - name: Run review workflow and append-only audit assertions
+          PGPASSWORD: poc-only-password
+        run: createdb -h localhost -U finance_helper finance_helper_review_poc_test
+      - name: Apply isolated review workflow schema and assertions
         env:
-          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/006_review_workflow_assertions.sql
+          REVIEW_DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_review_poc_test
+        run: |
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/001_tenant_schema.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/002_tenant_constraint_checks.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/003_tenant_rls_policies.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/004_tenant_rls_assertions.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/005_review_workflow_schema.sql
+          psql "$REVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/006_review_workflow_assertions.sql
       - name: Run role-based authorization assertions
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
@@ -152,9 +213,130 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/012_identity_resolver_assertions.sql
+      - name: Apply durable workflow schema POC
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/013_durable_workflow_schema.sql
+      - name: Run durable workflow tenant and audit assertions
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/014_durable_workflow_assertions.sql
+      - name: Apply narrow active-membership predicate
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/015_active_membership_predicate.sql
+      - name: Assert active-membership predicate and self-only visibility
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/015_active_membership_predicate_assertions.sql
+      - name: Apply parsed import and reconciliation lineage schema
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/016_persistent_import_reconciliation.sql
+      - name: Assert parsed import and reconciliation lineage schema
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/016_persistent_import_reconciliation_assertions.sql
+      - name: Apply restricted organization member directory policy
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/017_organization_member_directory.sql
+      - name: Assert owner/admin-only member directory visibility
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/017_organization_member_directory_assertions.sql
+      - name: Apply fail-closed source-file quarantine guard
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/018_source_file_quarantine_guard.sql
+      - name: Assert source files cannot bypass quarantine without scanner evidence
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/018_source_file_quarantine_guard_assertions.sql
+      - name: Apply immutable file scan evidence ledger
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/019_immutable_file_scan_evidence.sql
+      - name: Assert scan evidence is isolated and append-only
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/019_immutable_file_scan_evidence_assertions.sql
+      - name: Apply atomic file lifecycle and retention controls
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/020_atomic_file_lifecycle_and_retention.sql
+      - name: Assert atomic scan transitions, retention leases and legal holds
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/020_atomic_file_lifecycle_and_retention_assertions.sql
+      - name: Apply leased scanner work queue
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/021_leased_scanner_work_queue.sql
+      - name: Assert scanner queue claims and lease-fenced results
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/021_leased_scanner_work_queue_assertions.sql
+      - name: Apply bounded scanner retry policy
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/022_bounded_scanner_retries.sql
+      - name: Assert scanner dead-letter after retry exhaustion
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/022_bounded_scanner_retries_assertions.sql
+      - name: Apply source-file intake idempotency metadata
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/023_source_file_intake_idempotency.sql
+      - name: Assert source-file intake idempotency and authorization
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/023_source_file_intake_idempotency_assertions.sql
+      - name: Apply restricted orphan reconciler reference check
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/024_orphan_reconciler_reference_check.sql
+      - name: Assert orphan reconciler reference isolation
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/024_orphan_reconciler_reference_check_assertions.sql
+      - name: Apply durable orphan deletion journal
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/026_durable_orphan_deletion_journal.sql
+      - name: Assert durable orphan deletion journal and receipt fencing
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/026_durable_orphan_deletion_journal_assertions.sql
+      - name: Apply leased clean-file import worker
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/025_clean_file_import_worker.sql
+      - name: Assert clean-file import worker role and lease boundaries
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/025_clean_file_import_worker_assertions.sql
+      - name: Exercise clean-file import worker queue and atomic persistence
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/025_clean_file_import_worker_integration_assertions.sql
+      - name: Apply Supabase-compatible runtime login role POC
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/027_supabase_runtime_role.sql
+      - name: Set ephemeral CI-only password for runtime login
+        env:
+          DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE finance_helper_api WITH PASSWORD 'synthetic-ci-only-runtime-password';"
+      - name: Assert Supabase runtime role attributes and privilege separation using the actual login
+        env:
+          API_DATABASE_URL: postgresql://finance_helper_api:synthetic-ci-only-runtime-password@localhost:5432/finance_helper_poc_test
+        run: psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/027_supabase_runtime_role_assertions.sql
       - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
           FINANCE_HELPER_ENV: development
-        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py tests/integration/test_postgres_rls_pool.py
+          FINANCE_HELPER_REDIS_URL: redis://localhost:6379/0
+        run: pytest -q tests/integration/test_async_postgres_connection.py tests/integration/test_identity_membership_resolution.py tests/integration/test_authorized_tenant_transaction.py tests/integration/test_client_api.py tests/integration/test_exception_api.py tests/integration/test_audit_api.py tests/integration/test_persistent_import_api.py tests/integration/test_persistent_reconciliation_api.py tests/integration/test_organization_directory.py tests/integration/test_redis_rate_limit.py tests/integration/test_quarantine_scan_import_pipeline.py tests/integration/test_authorization_revocation_regressions.py tests/integration/test_postgres_rls_pool.py

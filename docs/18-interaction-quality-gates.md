@@ -101,7 +101,8 @@ For each route/section, record every button, link, select, input, switch, file p
 - Added explicit accessible names to client search, exception search, review-note editor and both file pickers.
 - Download helper has focused tests for filename, CSV MIME type, click initiation and delayed URL revocation.
 
-## Reconciliation decision-trace visibility (2026-12-09)
-- The reconciliation results table now displays the per-result rule identifier and, when required, the manual-review reason.
+
+## Reconciliation decision-trace visibility
+- The reconciliation results table displays the per-result rule identifier and, when required, the manual-review reason.
 - The downloadable reconciliation workpaper includes rule ID, manual-review flag and review reason as separate columns so the exported explanation matches the on-screen result.
-- Component tests verify both the exact-match rule ID and a partial-match review reason. This is display/traceability support only; it does not imply the rule is CA-approved.
+- Component tests verify exact-match rule IDs and partial-match review reasons. This is display/traceability support only; it does not imply the rule is CA-approved.

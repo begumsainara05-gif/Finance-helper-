@@ -18,6 +18,7 @@ Use semantic versioning where practical. Prefer additive migrations. Keep rollba
 ## Definition of done
 Requirements, implementation, tests, manual QA, documentation, security review where relevant and release notes are complete.
 
+
 ## API security and performance validation
 
 Before protected APIs are enabled, test token signature/issuer/audience/expiry validation, refresh rotation and revocation, active-membership enforcement, cross-tenant denial and rate-limit behavior across multiple workers.

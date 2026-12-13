@@ -21,6 +21,7 @@ Duplicate records, invoice-number formatting, credit/debit notes, amendments, pe
 ## Quality metrics
 Precision, recall, false-positive/negative rates, ambiguous-case rate, manual override rate and processing time. Same inputs + same rules version/configuration must produce reproducible results.
 
+
 ## Implemented explainability contract (2026-12-09)
 
 Each classification now includes a stable `rule_id`, a `requires_manual_review` flag and a nullable `review_reason`. The rule IDs distinguish exact matches, field-difference matches, duplicate-key ambiguity and each one-sided missing category. These IDs complement the existing run-level `rules_version`; they do not change the conservative matching key or introduce fuzzy matching.

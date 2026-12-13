@@ -1,13 +1,13 @@
 # Provider Evaluation and Synthetic POC Plan
 
-- Status: **Evaluation only — no provider selected**
+- Status: **Supabase Mumbai selected provisionally for the synthetic development POC only; production provider remains unselected**
 - Evidence checked: 2026-12-09
 - Depends on: `17-auth-database-architecture-decision.md`, `19-postgresql-schema-and-tenant-safety-plan.md`
 - Safety boundary: fabricated records only; no production accounts, paid resources, credentials or taxpayer data
 
 ## 1. Decision summary
 
-Keep PostgreSQL as the data model. Do not select Supabase or Neon yet.
+Keep PostgreSQL as the data model. Supabase Mumbai (`ap-south-1`) is now the provisional synthetic-development POC target. This is not a production provider selection or approval to process real data. Keep the separate Sydney project untouched until the Mumbai POC is validated.
 
 The strongest current trade-off is:
 

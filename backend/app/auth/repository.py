@@ -95,6 +95,7 @@ async def list_active_memberships(
                 FROM finance_helper_poc.memberships AS membership
                 JOIN finance_helper_poc.organizations AS organization
                   ON organization.id = membership.organization_id
+                 AND organization.status = 'active'
                 WHERE membership.user_id = %s
                   AND membership.status = 'active'
                 ORDER BY organization.name, membership.organization_id
@@ -128,3 +129,50 @@ async def get_active_membership(
         (membership for membership in memberships if membership.organization_id == org_id),
         None,
     )
+
+
+@dataclass(frozen=True)
+class OrganizationMember:
+    user_id: str
+    role: str
+
+
+async def list_active_organization_members(
+    pool: AsyncConnectionPool,
+    *,
+    internal_user_id: str,
+    organization_id: str,
+) -> list[OrganizationMember]:
+    """List active member IDs/roles only when caller is owner/admin in that organization."""
+    user_id = _canonical_user_id(internal_user_id)
+    org_id = _canonical_user_id(organization_id)
+    async with pool.connection() as connection:
+        async with connection.transaction():
+            await connection.execute("SET LOCAL ROLE finance_helper_identity_resolver")
+            await connection.execute(
+                "SELECT set_config('app.current_user_id', %s, true), "
+                "set_config('app.current_organization_id', %s, true)",
+                (user_id, org_id),
+            )
+            cursor = await connection.execute(
+                """
+                SELECT membership.user_id::text, membership.role
+                FROM finance_helper_poc.memberships AS membership
+                JOIN finance_helper_poc.organizations AS organization
+                  ON organization.id = membership.organization_id
+                 AND organization.status = 'active'
+                WHERE membership.organization_id = %s
+                  AND membership.status = 'active'
+                  AND EXISTS (
+                      SELECT 1
+                      FROM finance_helper_poc.memberships AS caller_membership
+                      WHERE caller_membership.organization_id = membership.organization_id
+                        AND caller_membership.user_id = %s
+                        AND caller_membership.status = 'active'
+                        AND caller_membership.role IN ('owner', 'admin')
+                  )
+                ORDER BY membership.role, membership.user_id
+                """,
+                (org_id, user_id),
+            )
+            return [OrganizationMember(user_id=row[0], role=row[1]) for row in await cursor.fetchall()]

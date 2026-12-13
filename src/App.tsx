@@ -1,10 +1,17 @@
 import { useState, type ReactNode } from "react";
+import { PersistentTeamWorkspace } from "./components/PersistentTeamWorkspace";
 import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
 import { downloadCsvFile } from "./utils/downloadCsv";
+import { DEFAULT_PRACTICE_MONTH, PRACTICE_MONTHS } from "./utils/practiceMonths";
+import { FinanceAuthControls, useFinanceAuth } from "./auth/FinanceAuthProvider";
+import { PersistentExceptionWorkspace } from "./components/PersistentExceptionWorkspace";
+import { PersistentClientWorkspace } from "./components/PersistentClientWorkspace";
+import { PersistentReportsWorkspace } from "./components/PersistentReportsWorkspace";
+import { PersistentOverviewWorkspace } from "./components/PersistentOverviewWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BriefcaseBusiness,
-  Check, ChevronDown, CircleHelp, Clock3, FileSpreadsheet, Filter, Home,
-  LayoutGrid, Menu, MoreHorizontal, Plus, Search, Settings, ShieldCheck,
+  Check, ChevronDown, CircleHelp, FileSpreadsheet, Filter, Home,
+  LayoutGrid, Menu, Plus, Search, Settings, ShieldCheck,
   Users, X, Download, ClipboardList, UserPlus
 } from "lucide-react";
 
@@ -26,6 +33,8 @@ const clients = [
   { name: "Bluepeak Technologies", initials: "BT", color: "blue", gstin: "18AAFCB3456J1Z4", period: "Oct 2026", status: "Completed", matched: "95%", count: "124" }
 ];
 
+
+
 const exceptions = [
   { id: "EX-2048", client: "Aarav Industries", invoice: "INV-2026-0842", issue: "Taxable value differs", amount: "₹18,400", status: "Needs review", tone: "amber" },
   { id: "EX-2047", client: "Mehta Retail Group", invoice: "MR/1198/26", issue: "Missing in GSTR-2B", amount: "₹42,750", status: "Open", tone: "red" },
@@ -34,9 +43,12 @@ const exceptions = [
 ];
 
 function App() {
+  const { accessToken, organizationId, organizations } = useFinanceAuth();
+  const activeOrganization = organizations.find(item => item.id === organizationId);
+  const canManageClients = activeOrganization?.role === "owner" || activeOrganization?.role === "admin";
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const period = "November 2026";
+  const [selectedPracticeMonth, setSelectedPracticeMonth] = useState(DEFAULT_PRACTICE_MONTH);
   const [clientSearch, setClientSearch] = useState("");
   const [exceptionSearch, setExceptionSearch] = useState("");
   const [clientStatusFilter, setClientStatusFilter] = useState("All statuses");
@@ -74,111 +86,118 @@ function App() {
       }))
     : exceptions;
 
-  const attentionBreakdown = [
-    { label: "Field differences", count: reviewItems.filter(item => item.issue === "Field differences" || item.issue.toLowerCase().includes("differs")).length, description: "Values need reviewer comparison", tone: "amber" },
-    { label: "Missing records", count: reviewItems.filter(item => item.issue.toLowerCase().includes("missing")).length, description: "Present in only one source", tone: "red" },
-    { label: "Duplicate candidates", count: reviewItems.filter(item => item.issue.toLowerCase().includes("duplicate")).length, description: "Potential duplicate keys", tone: "blue" }
-  ];
-
   const go = (item: Section) => { setSection(item); setMobileOpen(false); };
   const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase();
 
   return (
     <div className={`app-shell ${compactDensity ? "compact-density" : ""}`}>
+      <a className="skip-link" href="#workspace-content">Skip to main content</a>
       {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+      <aside id="workspace-navigation" className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><span>F</span></div>
           <div><strong>finance<span>helper</span></strong><small>RECONCILIATION WORKSPACE</small></div>
           <button className="icon-button close-nav" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button>
         </div>
 
-        <button className="workspace-switch" type="button" disabled title="Workspace switching requires authenticated organization access.">
-          <div className="workspace-avatar">AC</div>
-          <div className="workspace-copy"><strong>Atlas & Co.</strong><span>CA Practice</span></div>
+        <div className="workspace-switch" aria-label={activeOrganization ? `Current workspace: ${activeOrganization.name}` : "No workspace selected"} title="Use the workspace selector in the top bar to change organizations.">
+          <div className="workspace-avatar">{activeOrganization?.name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase() || "FH"}</div>
+          <div className="workspace-copy"><strong>{activeOrganization?.name || "No workspace selected"}</strong><span>{activeOrganization ? `${activeOrganization.role} · authenticated` : accessToken ? "Select an organization above" : "Demo workspace"}</span></div>
           <ChevronDown size={15} />
-        </button>
+        </div>
 
         <div className="nav-label">WORKSPACE</div>
-        <nav className="main-nav">
+        <nav className="main-nav" aria-label="Workspace navigation">
           {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${section === label ? "active" : ""}`} onClick={() => go(label)}>
+            <button key={label} className={`nav-item ${section === label ? "active" : ""}`} aria-current={section === label ? "page" : undefined} onClick={() => go(label)}>
               <Icon size={18} strokeWidth={1.8}/><span>{label}</span>
               {label === "Exceptions" && <span className="nav-count">{liveResult ? reviewItems.length : 12}</span>}
             </button>
           ))}
         </nav>
         <div className="nav-label tools-label">PREFERENCES</div>
-        <button className={`nav-item ${section === "Settings" ? "active" : ""}`} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
+        <button className={`nav-item ${section === "Settings" ? "active" : ""}`} aria-current={section === "Settings" ? "page" : undefined} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
         <div className="sidebar-bottom">
-          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Demo safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
-          <div className="profile-row"><div className="profile-avatar">SA</div><div className="profile-copy"><strong>S. Alam</strong><span>Practice admin</span></div><span className="profile-demo-label">DEMO</span></div>
+          <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Data safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
+          <div className="profile-row"><div className="profile-avatar">{accessToken ? "FH" : "SA"}</div><div className="profile-copy"><strong>{accessToken ? "Signed-in account" : "S. Alam"}</strong><span>{accessToken ? activeOrganization?.role || "Choose workspace" : "Practice admin"}</span></div>{!accessToken && <span className="profile-demo-label">DEMO</span>}</div>
         </div>
       </aside>
 
-      <main className="main-area">
+      <main id="workspace-content" className="main-area" tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{section}</strong></div></div>
-          <div className="topbar-actions"><div className="demo-pill"><span/> DEMO WORKSPACE</div><button className="icon-button notification" aria-label="Notifications unavailable in demo" disabled title="Notification delivery is not connected."><Bell size={18}/><i/></button><div className="topbar-avatar">SA</div></div>
+          <div className="topbar-actions"><FinanceAuthControls/><div className="demo-pill"><span/> {accessToken ? organizationId ? "WORKSPACE CONNECTED" : "SELECT WORKSPACE" : "DEMO WORKSPACE"}</div><div className="icon-button notification" aria-hidden="true" title="Notifications are not included in v0.1."><Bell size={18}/></div><div className="topbar-avatar">{accessToken ? "FH" : "SA"}</div></div>
         </header>
 
         <div className="page-content">
           <div className="welcome-row">
-            <div><div className="eyebrow">{todayLabel}</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Validate standard CSV files, compare records and review differences." : `Your practice's ${section.toLowerCase()} workspace.`}</p></div>
-            <div className="welcome-actions"><button className="button button-secondary" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button><button className="button button-primary" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button></div>
+            <div><div className="eyebrow">{todayLabel}</div><h1>{section === "Overview" ? "Good evening" : section}</h1><p className="page-subtitle">{section === "Overview" ? "Here's what's happening across your practice today." : section === "Clients" ? "Manage client workspaces and their reconciliation activity." : section === "Exceptions" ? "Review differences and keep every item moving." : section === "Reconciliation" ? "Validate standard CSV files, compare records and review differences." : section === "Reports" ? "Review saved reconciliation runs and export workpapers." : section === "Team" ? "Review team workspace access and member activity." : "Manage workspace display, notifications and access preferences."}</p></div>
+            <div className="welcome-actions" aria-label={`${section} quick actions`}>
+              {section === "Overview" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {section === "Clients" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Overview")}><Home size={16}/> Overview</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {section === "Reconciliation" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reports")}><ClipboardList size={16}/> View reports</button>
+              </>}
+              {section === "Exceptions" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {section === "Reports" && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Exceptions")}><Activity size={16}/> View exceptions</button>
+                <button className="button button-primary" type="button" onClick={() => go("Reconciliation")}><FileSpreadsheet size={16}/> New reconciliation</button>
+              </>}
+              {(section === "Team" || section === "Settings") && <>
+                <button className="button button-secondary" type="button" onClick={() => go("Overview")}><Home size={16}/> Overview</button>
+                <button className="button button-primary" type="button" onClick={() => go("Clients")}><BriefcaseBusiness size={16}/> View clients</button>
+              </>}
+            </div>
           </div>
 
-          {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>You're exploring a demo workspace</strong><span>Built-in records are synthetic. This is a development demo—upload synthetic CSV files only, never real taxpayer data.</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
+          {showNotice && <div className="notice"><div className="notice-icon"><ShieldCheck size={17}/></div><div><strong>{accessToken ? "Development workspace safety notice" : "You're exploring a demo workspace"}</strong><span>{accessToken ? "This is a development POC. Use synthetic data only; never upload real taxpayer records." : "Built-in records are synthetic. Upload synthetic CSV files only, never real taxpayer data."}</span></div><button aria-label="Dismiss notice" onClick={() => setShowNotice(false)}><X size={16}/></button></div>}
 
-          {section === "Overview" && <>
-            <div className="section-heading"><div><h2>Practice overview</h2><p>A snapshot of your reconciliation operations</p></div><span className="period-select" aria-label="Selected demonstration period">{period} · Demo period</span></div>
-            <div className="stats-grid">
-              <Stat title="Total clients" value="24" note="Synthetic demo workspaces" icon={<BriefcaseBusiness size={18}/>} tone="violet"/>
-              <Stat title={liveResult ? "Records in latest run" : "Invoices processed"} value={liveResult ? liveResult.gstr2b_count.toLocaleString("en-IN") + " / " + liveResult.purchase_count.toLocaleString("en-IN") : "1,284"} note={liveResult ? "GSTR-2B / purchase register" : "Illustrative sample figure"} icon={<FileSpreadsheet size={18}/>} tone="blue"/>
-              <Stat title="Exact matches" value={liveResult ? (liveResult.category_counts.exact_match || 0).toLocaleString("en-IN") : "1,096"} note={liveResult ? (liveResult.result_count ? ((liveResult.category_counts.exact_match || 0) / liveResult.result_count * 100).toFixed(1) : "0.0") + "% of classifications" : "Synthetic sample figure"} icon={<Check size={18}/>} tone="green"/>
-              <Stat title="Open exceptions" value={liveResult ? reviewItems.length.toLocaleString("en-IN") : "38"} note={liveResult ? "From latest preview run" : "Synthetic sample figure"} icon={<Activity size={18}/>} tone="orange"/>
-            </div>
+          {section === "Overview" && (accessToken && organizationId
+            ? <PersistentOverviewWorkspace session={{ accessToken, organizationId }} onNavigate={go} selectedMonth={selectedPracticeMonth} onMonthChange={setSelectedPracticeMonth}/>
+            : <>
+              <div className="section-heading"><div><h2>Practice overview</h2><p>Illustrative demonstration snapshot</p></div><div className="period-tools"><label className="period-control" htmlFor="practice-overview-month"><span>Reporting month</span><select id="practice-overview-month" className="period-select" aria-label="Practice overview month" value={selectedPracticeMonth} onChange={event => setSelectedPracticeMonth(event.target.value)}>{PRACTICE_MONTHS.map(month => <option key={month.value} value={month.value}>{month.label}</option>)}</select></label><span className="period-context">Demo figures are illustrative; they are not filtered by month.</span></div></div>
+              <div className="stats-grid">
+                <Stat title="Total clients" value="24" note="Synthetic demo workspaces · Open clients" icon={<BriefcaseBusiness size={18}/>} tone="violet" onClick={() => go("Clients")}/>
+                <Stat title="Invoices processed" value="1,284" note="Illustrative sample figure · Open reconciliation" icon={<FileSpreadsheet size={18}/>} tone="blue" onClick={() => go("Reconciliation")}/>
+                <Stat title="Exact matches" value="1,096" note="Synthetic sample figure · Open reconciliation" icon={<Check size={18}/>} tone="green" onClick={() => go("Reconciliation")}/>
+                <Stat title="Open exceptions" value="38" note="Synthetic sample figure · Review exceptions" icon={<Activity size={18}/>} tone="orange" onClick={() => go("Exceptions")}/>
+              </div>
+              <section className="panel full-panel"><div className="panel-heading"><div><h3>Demo data only</h3><p>Sign in and select an organization to see persisted workspace metrics.</p></div></div><p className="settings-preview-note">These figures are illustrative and are not connected to saved client or reconciliation records.</p></section>
+            </>)}
 
-            <div className="content-grid">
-              <section className="panel clients-panel">
-                <div className="panel-heading"><div><h3>Recent client activity</h3><p>Latest reconciliation progress</p></div><button className="text-action" onClick={() => go("Clients")}>View all <ArrowRight size={14}/></button></div>
-                <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.slice(0,3).map(c => <tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><div><strong>{c.name}</strong><small>{c.gstin}</small></div></div></td><td>{c.period}</td><td>{c.count}</td><td><div className="match-cell"><strong>{c.matched}</strong><div className="mini-progress"><i style={{width:c.matched}}/></div></div></td><td><Status value={c.status}/></td></tr>)}</tbody></table></div>
-                <button className="mobile-view-all" onClick={() => go("Clients")}>View all clients <ArrowRight size={14}/></button>
-              </section>
+          {section === "Clients" && (accessToken && organizationId
+            ? <PersistentClientWorkspace session={{ accessToken, organizationId }} canManage={canManageClients}/>
+            : accessToken
+              ? <section className="panel full-panel placeholder-panel"><div className="placeholder-icon"><BriefcaseBusiness size={22}/></div><h3>Select an organization workspace</h3><p>Choose an active organization from the workspace selector in the top bar to load its saved client records.</p></section>
+              : <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Illustrative sample records · Connect an account to load saved workspaces</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input aria-label="Search clients or GSTIN" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><label className="filter-select-label"><Filter size={15}/><select className="filter-select" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event=>setClientStatusFilter(event.target.value)}><option>All statuses</option><option>In review</option><option>Completed</option><option>Needs attention</option></select></label></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).length===0&&<tr><td colSpan={6} className="muted-cell">No sample clients match these filters.</td></tr>}</tbody></table></div></section>
+          )}
 
-              <section className="panel attention-panel">
-                <div className="panel-heading"><div><h3>Needs attention</h3><p>Items waiting for review</p></div><span className="attention-count">{liveResult ? reviewItems.length : 12}</span></div>
-                <div className="attention-list">
-                  {attentionBreakdown.map((item,index)=><div className="attention-item" key={item.label}><div className={`attention-symbol ${item.tone}`}>{index===0?<Activity size={16}/>:index===1?<Clock3 size={16}/>:<Users size={16}/>}</div><div><strong>{item.label}</strong><span>{liveResult ? item.description : "Synthetic sample queue"}</span></div><b>{String(item.count).padStart(2,"0")}</b></div>)}
-                </div>
-                <button className="attention-link" onClick={() => go("Exceptions")}>Review all exceptions <ArrowRight size={14}/></button>
-              </section>
-            </div>
-
-            <section className="panel exceptions-panel">
-              <div className="panel-heading"><div><h3>Recent exceptions</h3><p>Latest discrepancies from your reconciliation runs</p></div><button className="text-action" onClick={() => go("Exceptions")}>See all exceptions <ArrowRight size={14}/></button></div>
-              <div className="table-wrap"><table><thead><tr><th>REFERENCE</th><th>CLIENT</th><th>ISSUE</th><th>AMOUNT</th><th>STATUS</th><th/></tr></thead><tbody>{reviewItems.slice(0,3).map(e => <tr key={e.id}><td><strong className="ref-id">{e.id}</strong><small className="sub-cell">{e.invoice}</small></td><td>{e.client}</td><td>{e.issue}</td><td className="amount">{e.amount}</td><td><Status value={e.status}/></td><td><button className="row-more" type="button" disabled aria-label={`More options unavailable for ${e.id}`} title="Actions are not connected in this demo."><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div>
-            </section>
-          </>}
-
-          {section === "Clients" && <section className="panel full-panel"><div className="panel-heading"><div><h3>All clients</h3><p>Sample client workspaces in this demo</p></div><button className="button button-primary" type="button" disabled title="Client creation will be enabled after authentication and secure workspace storage are implemented."><Plus size={16}/> Add client · Coming soon</button></div><div className="toolbar"><div className="search-box"><Search size={16}/><input aria-label="Search clients or GSTIN" value={clientSearch} onChange={e=>setClientSearch(e.target.value)} placeholder="Search clients or GSTIN"/></div><label className="filter-select-label"><Filter size={15}/><select className="filter-select" aria-label="Filter clients by status" value={clientStatusFilter} onChange={event=>setClientStatusFilter(event.target.value)}><option>All statuses</option><option>In review</option><option>Completed</option><option>Needs attention</option></select></label></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>GSTIN</th><th>PERIOD</th><th>RECORDS</th><th>MATCH RATE</th><th>STATUS</th></tr></thead><tbody>{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).map(c=><tr key={c.name}><td><div className="client-cell"><div className={`client-avatar ${c.color}`}>{c.initials}</div><strong>{c.name}</strong></div></td><td className="muted-cell">{c.gstin}</td><td>{c.period}</td><td>{c.count}</td><td><strong>{c.matched}</strong></td><td><Status value={c.status}/></td></tr>)}{clients.filter(c=>(c.name.toLowerCase().includes(clientSearch.toLowerCase())||c.gstin.toLowerCase().includes(clientSearch.toLowerCase()))&&(clientStatusFilter==="All statuses"||c.status===clientStatusFilter)).length===0&&<tr><td colSpan={6} className="muted-cell">No sample clients match these filters.</td></tr>}</tbody></table></div></section>}
-
-          {section === "Exceptions" && <ExceptionWorkspace search={exceptionSearch} onSearch={setExceptionSearch} items={reviewItems} statuses={exceptionStatuses} notes={exceptionNotes} onStatusChange={(id,value)=>setExceptionStatuses(current=>({...current,[id]:value}))} onAddNote={(id,note)=>setExceptionNotes(current=>({...current,[id]:[...(current[id]||[]),note]}))}/>} 
+          {section === "Exceptions" && (accessToken && organizationId ? <PersistentExceptionWorkspace session={{ accessToken, organizationId }} search={exceptionSearch} onSearch={setExceptionSearch}/> : <ExceptionWorkspace search={exceptionSearch} onSearch={setExceptionSearch} items={reviewItems} statuses={exceptionStatuses} notes={exceptionNotes} onStatusChange={(id,value)=>setExceptionStatuses(current=>({...current,[id]:value}))} onAddNote={(id,note)=>setExceptionNotes(current=>({...current,[id]:[...(current[id]||[]),note]}))}/>)} 
 
           <div className={section === "Reconciliation" ? "active-workspace" : "hidden-workspace"}><ReconciliationWorkspace onResult={handleLiveResult}/></div>
 
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
-              <div className="settings-profile-avatar">SA</div>
-              <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>S. Alam</h3><p>Practice admin · Demo account</p></div>
-              <span className="settings-demo-tag">DEMO</span>
+              <div className="settings-profile-avatar">{accessToken ? "FH" : "SA"}</div>
+              <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>{accessToken ? "Authenticated account" : "S. Alam"}</h3><p>{accessToken ? activeOrganization?.name || "Select an organization workspace" : "Practice admin · Demo account"}</p></div>
+              <span className="settings-demo-tag">{accessToken ? "DEVELOPMENT" : "DEMO"}</span>
             </section>
             <div className="settings-grid">
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><BriefcaseBusiness size={17}/></div><div><h3>Workspace details</h3><p>Current practice workspace</p></div></div>
-                <div className="settings-detail"><span>Workspace name</span><strong>Atlas &amp; Co.</strong></div>
-                <div className="settings-detail"><span>Workspace type</span><strong>CA Practice</strong></div>
-                <div className="settings-detail"><span>Environment</span><strong>Demonstration only</strong></div>
+                <div className="settings-detail"><span>Workspace name</span><strong>{activeOrganization?.name || "No organization selected"}</strong></div>
+                <div className="settings-detail"><span>Access role</span><strong>{activeOrganization?.role || "Not authenticated"}</strong></div>
+                <div className="settings-detail"><span>Environment</span><strong>{accessToken ? "Authenticated development POC" : "Demonstration only"}</strong></div>
               </section>
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><LayoutGrid size={17}/></div><div><h3>Display preferences</h3><p>Adjust how the workspace looks</p></div></div>
@@ -193,15 +212,19 @@ function App() {
               </section>
               <section className="panel settings-card">
                 <div className="settings-card-heading"><div className="settings-card-icon"><ShieldCheck size={17}/></div><div><h3>Security &amp; access</h3><p>Production safeguards are not enabled yet</p></div></div>
-                <div className="security-state"><span className="security-state-dot"/><div><strong>Demo mode</strong><small>Authentication and role-based access are not implemented.</small></div></div>
-                <div className="security-state"><span className="security-state-dot"/><div><strong>No customer data storage</strong><small>This prototype uses synthetic sample records only.</small></div></div>
+                <div className="security-state"><span className="security-state-dot"/><div><strong>{accessToken ? "OIDC session active" : "Demo mode"}</strong><small>{accessToken ? "Protected API operations verify identity, organization membership and permissions." : "Connect an account to access protected organization workspaces."}</small></div></div>
+                <div className="security-state"><span className="security-state-dot"/><div><strong>Development data boundary</strong><small>Use synthetic records only. Production identity operations, deployment controls and independent security review remain pending.</small></div></div>
               </section>
             </div>
             <div className="settings-footnote"><ShieldCheck size={15}/><span>These controls are a frontend preview. Preferences are not saved, and no notification or security service is connected.</span></div>
           </div>}
-          {section === "Reports" && <ReportsPanel result={liveResult}/>}
-          {section === "Team" && <TeamPanel items={reviewItems} assignments={teamAssignments} onAssign={(id,member)=>setTeamAssignments(current=>({...current,[id]:member}))}/>}
-          <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> Demo environment</span></footer>
+          {section === "Reports" && (accessToken && organizationId ? <PersistentReportsWorkspace session={{ accessToken, organizationId }}/> : <ReportsPanel result={liveResult}/>)}
+          {section === "Team" && (accessToken && organizationId
+            ? <PersistentTeamWorkspace session={{ accessToken, organizationId }} canView={activeOrganization?.role === "owner" || activeOrganization?.role === "admin"}/>
+            : accessToken
+              ? <section className="panel full-panel placeholder-panel"><div className="placeholder-icon"><Users size={22}/></div><h3>Select an organization workspace</h3><p>Choose an active organization in the top bar to load its team directory.</p></section>
+              : <TeamPanel items={reviewItems} assignments={teamAssignments} onAssign={(id,member)=>setTeamAssignments(current=>({...current,[id]:member}))}/>)}
+          <footer className="footer"><span>© 2026 Finance Helper</span><span>Built for clarity. Designed for control.</span><span><ShieldCheck size={13}/> {accessToken ? "Development environment" : "Demo environment"}</span></footer>
         </div>
       </main>
     </div>
@@ -311,8 +334,11 @@ function PreferenceToggle({label,description,checked,onChange}:{label:string;des
   return <div className="preference-toggle-row"><div><strong>{label}</strong><span>{description}</span></div><button type="button" role="switch" aria-checked={checked} aria-label={label} className={`preference-switch ${checked ? "is-on" : ""}`} onClick={()=>onChange(!checked)}><i/></button></div>;
 }
 
-function Stat({title,value,note,icon,tone,trend}:{title:string;value:string;note:string;icon:ReactNode;tone:string;trend?:"up"|"down"}) {
-  return <div className="stat-card"><div className="stat-top"><span>{title}</span><div className={`stat-icon ${tone}`}>{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{trend && (trend==="up"?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>)}{note}</div></div>;
+function Stat({title,value,note,icon,tone,trend,onClick}:{title:string;value:string;note:string;icon:ReactNode;tone:string;trend?:"up"|"down";onClick?:()=>void}) {
+  const content = <><div className="stat-top"><span>{title}</span><div className={`stat-icon ${tone}`}>{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{trend && (trend==="up"?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>)}{note}</div></>;
+  return onClick
+    ? <button className="stat-card stat-card-action" type="button" onClick={onClick} aria-label={`${title}: ${value}. ${note}`}>{content}</button>
+    : <div className="stat-card">{content}</div>;
 }
 function Status({value}:{value:string}) {
   const tone=value==="Completed"||value==="Resolved"?"green":value==="Open"||value==="Needs attention"?"red":value==="Assigned"?"blue":"amber";

@@ -149,3 +149,91 @@ test("report export triggers a browser download after a synthetic reconciliation
   expect(download.suggestedFilename()).toBe("finance-helper-latest-reconciliation-workpaper.csv");
   expect(await download.failure()).toBeNull();
 });
+
+
+test("overview KPI cards open the correct workspace instead of behaving like static labels", async ({ page }) => {
+  await mockPreviewApi(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Good evening" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Total clients:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Clients");
+
+  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /^Invoices processed:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
+
+  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /^Exact matches:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
+
+  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: /^Open exceptions:/ }).click();
+  await expect(page.locator(".welcome-row h1")).toHaveText("Exceptions");
+});
+
+test("welcome actions update for the selected workspace", async ({ page }) => {
+  await mockPreviewApi(page);
+  await page.goto("/");
+  const actions = page.locator(".welcome-actions");
+
+  await expect(actions).toContainText("View clients");
+  await expect(actions).toContainText("New reconciliation");
+
+  await page.getByRole("button", { name: "Clients", exact: true }).click();
+  await expect(actions).toContainText("Overview");
+  await expect(actions).toContainText("New reconciliation");
+  await expect(actions).not.toContainText("View clients");
+
+  await page.getByRole("button", { name: "Reconciliation", exact: true }).click();
+  await expect(actions).toContainText("View clients");
+  await expect(actions).toContainText("View reports");
+  await expect(actions).not.toContainText("New reconciliation");
+
+  await page.locator(".main-nav").getByRole("button", { name: /^Exceptions/ }).click();
+  await expect(actions).toContainText("View clients");
+  await expect(actions).toContainText("New reconciliation");
+
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await expect(actions).toContainText("View exceptions");
+  await expect(actions).toContainText("New reconciliation");
+
+  await page.getByRole("button", { name: "Team", exact: true }).click();
+  await expect(actions).toContainText("Overview");
+  await expect(actions).toContainText("View clients");
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(actions).toContainText("Overview");
+  await expect(actions).toContainText("View clients");
+});
+
+
+test("Practice overview month selector exposes every 2026 month and updates selection", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await mockPreviewApi(page);
+  await page.goto("/");
+  const month = page.getByRole("combobox", { name: "Practice overview month" });
+  await expect(month.locator("option")).toHaveCount(12);
+  await expect(month.locator("option").first()).toHaveText("January 2026");
+  await expect(month.locator("option").last()).toHaveText("December 2026");
+  await expect(month).toHaveValue("2026-12");
+  await month.selectOption("2026-10");
+  await expect(month).toHaveValue("2026-10");
+  await month.selectOption("2026-12");
+  await expect(month).toHaveValue("2026-12");
+  expect(pageErrors).toEqual([]);
+});
+
+test("all seven workspace sections render without browser runtime errors", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await mockPreviewApi(page);
+  await page.goto("/");
+  for (const section of ["Clients", "Reconciliation", "Exceptions", "Reports", "Team", "Settings", "Overview"]) {
+    await page.locator(".sidebar").getByRole("button", { name: new RegExp("^" + section) }).click();
+    await expect(page.locator(".breadcrumb strong")).toHaveText(section);
+    await expect(page.locator(".welcome-row h1")).toBeVisible();
+  }
+  expect(pageErrors).toEqual([]);
+});

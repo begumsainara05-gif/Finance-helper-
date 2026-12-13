@@ -1,0 +1,9 @@
+# Narrow exception for a synthetic, non-secret object-key fixture committed in
+# tests/test_file_scan_policy.py. The fixture was replaced with a clearer value;
+# this exact historical finding remains in Git history and is not a credential.
+[[allowlists]]
+description = "Historical synthetic object-key fixture false positive"
+condition = "AND"
+commits = ["5e8000279b1393a4b00165458005fbab8253e8f4"]
+paths = ['''^tests/test_file_scan_policy\.py$''']
+regexes = ['''opaque/9f5c4e''']
