@@ -311,10 +311,14 @@ jobs:
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/027_supabase_runtime_role.sql
-      - name: Assert Supabase runtime role attributes and privilege separation
+      - name: Set ephemeral CI-only password for runtime login
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/027_supabase_runtime_role_assertions.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE finance_helper_api WITH PASSWORD 'synthetic-ci-only-runtime-password';"
+      - name: Assert Supabase runtime role attributes and privilege separation using the actual login
+        env:
+          API_DATABASE_URL: postgresql://finance_helper_api:synthetic-ci-only-runtime-password@localhost:5432/finance_helper_poc_test
+        run: psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/poc/027_supabase_runtime_role_assertions.sql
       - name: Test async pool and identity/membership repositories
         env:
           DATABASE_URL: postgresql://finance_helper:poc-only-password@localhost:5432/finance_helper_poc_test
