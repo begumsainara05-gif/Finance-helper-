@@ -159,15 +159,15 @@ test("overview KPI cards open the correct workspace instead of behaving like sta
   await page.getByRole("button", { name: /^Total clients:/ }).click();
   await expect(page.locator(".welcome-row h1")).toHaveText("Clients");
 
-  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
   await page.getByRole("button", { name: /^Invoices processed:/ }).click();
   await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
 
-  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
   await page.getByRole("button", { name: /^Exact matches:/ }).click();
   await expect(page.locator(".welcome-row h1")).toHaveText("Reconciliation");
 
-  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.locator(".main-nav").getByRole("button", { name: "Overview", exact: true }).click();
   await page.getByRole("button", { name: /^Open exceptions:/ }).click();
   await expect(page.locator(".welcome-row h1")).toHaveText("Exceptions");
 });
