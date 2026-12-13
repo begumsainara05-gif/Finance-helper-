@@ -48,6 +48,8 @@ function exportRun(run: ApiRun, summary: RunSummary, clientName: string) {
 export function PersistentReportsWorkspace({ session }: { session: ApiSession }) {
   const [clients, setClients] = useState<ApiClient[]>([]);
   const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [runTotalCount, setRunTotalCount] = useState(0);
+  const [loadingMoreRuns, setLoadingMoreRuns] = useState(false);
   const [events, setEvents] = useState<ApiAuditEvent[]>([]);
   const [selectedRun, setSelectedRun] = useState<RunSummary | null>(null);
   const [runDetail, setRunDetail] = useState<ApiRun | null>(null);
@@ -71,6 +73,8 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     setRunError("");
     setClients([]);
     setRuns([]);
+    setRunTotalCount(0);
+    setLoadingMoreRuns(false);
     setEvents([]);
     setSelectedRun(null);
     setRunDetail(null);
@@ -86,6 +90,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
       else setError(clientResult.reason instanceof Error ? clientResult.reason.message : "Could not load client names.");
       if (runResult.status === "fulfilled") {
         setRuns(runResult.value.items);
+        setRunTotalCount(runResult.value.total_count ?? runResult.value.items.length);
         setSelectedRun(current => current && runResult.value.items.some(run => run.id === current.id) ? current : runResult.value.items[0] || null);
       } else {
         setError(runResult.reason instanceof Error ? runResult.reason.message : "Could not load saved reconciliation runs.");
@@ -116,6 +121,29 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     }).finally(() => { if (active && requestId === detailRequest.current) setDetailLoading(false); });
     return () => { active = false; };
   }, [session.accessToken, session.organizationId, selectedRun?.id]);
+
+  const loadMoreRuns = async () => {
+    if (loadingMoreRuns || runs.length >= runTotalCount) return;
+    const generation = sessionGeneration.current;
+    const offset = runs.length;
+    setLoadingMoreRuns(true);
+    setError("");
+    try {
+      const page = await financeApi.listRuns(session, undefined, { limit: 100, offset });
+      if (generation !== sessionGeneration.current) return;
+      setRuns(current => {
+        const known = new Set(current.map(run => run.id));
+        return [...current, ...page.items.filter(run => !known.has(run.id))];
+      });
+      setRunTotalCount(page.total_count ?? runTotalCount);
+    } catch (caught) {
+      if (generation === sessionGeneration.current) {
+        setError(caught instanceof Error ? caught.message : "Could not load older reconciliation runs.");
+      }
+    } finally {
+      if (generation === sessionGeneration.current) setLoadingMoreRuns(false);
+    }
+  };
 
   const clientNames = useMemo(() => new Map(clients.map(client => [client.id, client.display_name])), [clients]);
   const selectedClientName = selectedRun ? clientNames.get(selectedRun.client_id) || "Client unavailable" : "";
@@ -182,12 +210,15 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
       {error && <div className="import-error" role="alert"><AlertCircle size={16}/>{error}</div>}
       {loading ? <div className="muted-cell report-loading"><LoaderCircle className="spin-icon" size={15}/> Loading saved reports…</div> : runs.length === 0 ? <div className="report-empty"><FileSpreadsheet size={24}/><strong>No saved reconciliation runs yet</strong><span>Complete a persistent reconciliation for an active client to create a report here.</span></div> : <div className="persistent-report-grid">
         <div className="persistent-run-list">
-          <div className="report-list-heading">RUN HISTORY <span>{runs.length}</span></div>
+          <div className="report-list-heading">RUN HISTORY <span>{runs.length.toLocaleString("en-IN")} / {runTotalCount.toLocaleString("en-IN")}</span></div>
           {runs.map(run => <button type="button" key={run.id} className={`persistent-run-row ${selectedRun?.id === run.id ? "selected" : ""}`} onClick={() => setSelectedRun(run)}>
             <span className="run-row-icon"><FileSpreadsheet size={16}/></span>
             <span className="run-row-copy"><strong>{clientNames.get(run.client_id) || "Client unavailable"}</strong><small>{dateLabel(run.created_at)}</small><small>{run.result_count.toLocaleString("en-IN")} classifications · {run.rules_version}</small></span>
             <span className={`run-status ${run.status === "completed" ? "complete" : "pending"}`}>{run.status}</span>
           </button>)}
+          {runs.length < runTotalCount && <button className="button button-secondary" type="button" onClick={() => void loadMoreRuns()} disabled={loadingMoreRuns}>
+            {loadingMoreRuns ? <><LoaderCircle className="spin-icon" size={14}/> Loading older runs…</> : `Load older runs (${(runTotalCount - runs.length).toLocaleString("en-IN")} remaining)`}
+          </button>}
         </div>
         <div className="persistent-run-detail">
           {!selectedRun ? <div className="report-empty">Select a saved run.</div> : <>
