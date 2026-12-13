@@ -242,3 +242,31 @@ test("all seven workspace sections render without browser runtime errors", async
   }
   expect(pageErrors).toEqual([]);
 });
+
+test("workspace sections remain within common phone, tablet and desktop viewport widths", async ({ page }) => {
+  await mockPreviewApi(page);
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+
+  for (const width of [320, 360, 390, 430, 768, 820, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    for (const section of ["Overview", "Clients", "Reconciliation", "Exceptions", "Reports", "Team", "Settings"]) {
+      const nav = page.locator(".sidebar");
+      if (width <= 760 && !(await nav.evaluate(element => element.classList.contains("sidebar-open")))) {
+        await page.getByRole("button", { name: "Open navigation" }).click();
+      }
+      await nav.getByRole("button", { name: new RegExp("^" + section) }).click();
+      await expect(page.locator(".breadcrumb strong")).toHaveText(section);
+      await expect(page.locator(".welcome-row h1")).toBeVisible();
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth
+      }));
+      expect(dimensions.document, `document overflow at ${width}px in ${section}`).toBeLessThanOrEqual(width);
+      expect(dimensions.body, `body overflow at ${width}px in ${section}`).toBeLessThanOrEqual(width);
+    }
+  }
+  expect(pageErrors).toEqual([]);
+});
