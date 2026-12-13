@@ -31,10 +31,17 @@ async function loadAllPages<T>(
   const items = [...first.items];
   const totalCount = Number.isFinite(first.total_count) ? first.total_count : items.length;
   const target = Math.min(totalCount, MAX_HISTORY_ITEMS);
-  for (let offset = PAGE_SIZE; offset < target && items.length >= offset; offset += PAGE_SIZE) {
-    const page = await fetchPage(offset);
-    items.push(...page.items);
-    if (page.items.length < PAGE_SIZE) break;
+  const offsets = Array.from(
+    { length: Math.ceil(Math.max(0, target - items.length) / PAGE_SIZE) },
+    (_, index) => (index + 1) * PAGE_SIZE
+  );
+  for (let index = 0; index < offsets.length; index += 5) {
+    const pages = await Promise.all(offsets.slice(index, index + 5).map(fetchPage));
+    for (const page of pages) {
+      items.push(...page.items);
+      if (page.items.length < PAGE_SIZE) break;
+    }
+    if (pages.some(page => page.items.length < PAGE_SIZE)) break;
   }
   return { items, totalCount, truncated: totalCount > items.length && items.length >= MAX_HISTORY_ITEMS };
 }
