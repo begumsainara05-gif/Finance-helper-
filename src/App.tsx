@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { PersistentTeamWorkspace } from "./components/PersistentTeamWorkspace";
 import { ReconciliationWorkspace, type ReconciliationResult } from "./components/ReconciliationWorkspace";
 import { downloadCsvFile } from "./utils/downloadCsv";
-import { PRACTICE_MONTHS } from "./utils/practiceMonths";
+import { DEFAULT_PRACTICE_MONTH, PRACTICE_MONTHS } from "./utils/practiceMonths";
 import { FinanceAuthControls, useFinanceAuth } from "./auth/FinanceAuthProvider";
 import { PersistentExceptionWorkspace } from "./components/PersistentExceptionWorkspace";
 import { PersistentClientWorkspace } from "./components/PersistentClientWorkspace";
@@ -48,7 +48,7 @@ function App() {
   const canManageClients = activeOrganization?.role === "owner" || activeOrganization?.role === "admin";
   const [section, setSection] = useState<Section>("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [selectedPracticeMonth, setSelectedPracticeMonth] = useState("2026-11");
+  const [selectedPracticeMonth, setSelectedPracticeMonth] = useState(DEFAULT_PRACTICE_MONTH);
   const [clientSearch, setClientSearch] = useState("");
   const [exceptionSearch, setExceptionSearch] = useState("");
   const [clientStatusFilter, setClientStatusFilter] = useState("All statuses");
