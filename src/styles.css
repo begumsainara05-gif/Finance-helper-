@@ -638,3 +638,7 @@ body,.main-area{background:#f2f5f8;color:#17283d}.sidebar{background:#101d2e;bor
 @media(prefers-reduced-motion:reduce){.stat-card-action{transition:none}.stat-card-action:hover{transform:none}}
 
 @media(max-width:760px){.persistent-overview .section-heading{align-items:flex-start;flex-wrap:wrap}.persistent-overview .period-control{flex:1 1 165px}.persistent-overview .period-control .period-select{width:100%}}
+
+
+/* Explainability metadata in reconciliation results */
+.result-review-reason { display:block; margin-top:4px; max-width:240px; color:var(--muted,#6b625a); font-size:.78rem; line-height:1.4; white-space:normal; }
