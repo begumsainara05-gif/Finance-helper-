@@ -1,7 +1,11 @@
 from contextlib import asynccontextmanager
 import asyncio
+import json
+import logging
 import os
+import time
 from urllib.parse import urlparse
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -106,6 +110,7 @@ async def lifespan(application: FastAPI):
 
 
 is_development = _is_development_poc()
+access_logger = logging.getLogger("finance_helper.access")
 
 app = FastAPI(
     title="Finance Helper API",
@@ -211,6 +216,9 @@ async def redact_request_validation_details(
 
 @app.middleware("http")
 async def add_baseline_security_headers(request: Request, call_next):
+    started_at = time.perf_counter()
+    # Never trust a caller-supplied correlation ID; generate an opaque ID here.
+    request_id = uuid4().hex
     path = request.url.path
     is_auth_request = path.startswith("/api/v1/auth/")
     is_api_write = path.startswith("/api/v1/") and request.method in {"POST", "PUT", "PATCH", "DELETE"}
@@ -258,4 +266,25 @@ async def add_baseline_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["X-Request-ID"] = request_id
+
+    # Log only the registered route template and operational metadata. Never log
+    # the raw URL, query string, request/response body, headers, IP or exception.
+    route = request.scope.get("route")
+    route_template = getattr(route, "path", "unmatched")
+    access_logger.info(
+        "api_request %s",
+        json.dumps(
+            {
+                "event": "api_request",
+                "request_id": request_id,
+                "method": request.method,
+                "route": route_template,
+                "status_code": response.status_code,
+                "duration_ms": round((time.perf_counter() - started_at) * 1000, 2),
+            },
+            separators=(",", ":"),
+            sort_keys=True,
+        ),
+    )
     return response
