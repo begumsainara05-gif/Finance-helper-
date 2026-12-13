@@ -1,5 +1,10 @@
 # Documentation Index
 
+| [95 v0.1 Release Gate Matrix](95-v0.1-release-gate-matrix.md) | Single source of truth for release blockers, required evidence and sign-off |
+| [96 CA Reconciliation Validation Workbook](96-ca-reconciliation-validation-workbook.md) | Independent tax-domain review checklist and synthetic edge-case corpus |
+| [97 Data Protection & Retention Register](97-data-protection-and-retention-register.md) | Data inventory, minimization, retention decisions and privacy-review record |
+| [98 Backup, Restore & Incident Runbook](98-backup-restore-and-incident-runbook.md) | Isolated restore drill, RPO/RTO and incident response procedure |
+
 This folder is the product and engineering source of truth for Finance Helper.
 
 | Document | Scope |
