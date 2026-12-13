@@ -10,6 +10,9 @@
 - Familiar, low-friction UX; do not copy Meta branding or proprietary assets.
 - PostgreSQL is the preferred data model for the relational domain; provider selection remains deferred pending synthetic proof-of-concept and security/operations review (ADR-001).
 
+## Engineering decision — 2026-12-10
+- **ADR-002: Transaction-local PostgreSQL role switching.** Remove `RESET ROLE` from the tenant authorization transaction and use `SET LOCAL ROLE` for both resolver and application roles. Rationale: transaction-pooling connections must not depend on session state; Supabase documents transaction mode for short-lived transactions and documents session-state limitations. This is a code-level compatibility improvement, not proof of provider compatibility or a provider selection. Evidence and remaining gates: `33-connection-pooler-compatibility.md`.
+
 ## Open product questions
 Which firm segment has the strongest unmet need? Which file formats are common? How much time is spent per client? Which mismatch categories are costly? What tools are used today? What would trigger switching? What price and support burden are viable?
 

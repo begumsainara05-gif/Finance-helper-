@@ -117,6 +117,11 @@ def test_authorized_transaction_scopes_read_to_verified_user_and_org(database_ur
                 assert context.internal_user_id == USER_A
                 assert context.organization_id == ORG_A
                 assert context.role == "owner"
+                role_cursor = await context.connection.execute(
+                    "SELECT current_user, current_setting('app.current_user_id', true), "
+                    "current_setting('app.current_organization_id', true)"
+                )
+                assert await role_cursor.fetchone() == ("finance_helper_app", USER_A, ORG_A)
                 assert visible == [CLIENT_A]
                 cursor = await context.connection.execute(
                     "SELECT current_setting('app.verified_issuer', true), "
