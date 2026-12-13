@@ -75,8 +75,11 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
   const latestRun = runs[0];
   const exactCount = latestDetail?.category_counts.exact ?? latestDetail?.category_counts.exact_match ?? null;
   const reviewCount = latestDetail && exactCount !== null ? Math.max(0, latestDetail.result_count - exactCount) : null;
-  const metric = (label: string, value: string, note: string, icon: ReactNode) =>
-    <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon blue">{icon}</div></div><div className="stat-value">{value}</div><div className="stat-note">{note}</div></div>;
+  const metric = (label: string, value: string, note: string, icon: ReactNode, destination: Section) =>
+    <button className="stat-card stat-card-action" type="button" onClick={() => onNavigate(destination)} aria-label={`${label}: ${value}. ${note}`}>
+      <div className="stat-top"><span>{label}</span><div className="stat-icon blue">{icon}</div></div>
+      <div className="stat-value">{value}</div><div className="stat-note">{note}</div>
+    </button>;
   const refresh = () => setRefreshKey(value => value + 1);
 
   return <div className="workflow-page persistent-overview">
@@ -91,10 +94,10 @@ export function PersistentOverviewWorkspace({ session, onNavigate }: {
     </div>)}
     {loading && <div className="muted-cell report-loading" role="status"><LoaderCircle className="spin-icon" size={15}/> Loading saved workspace data…</div>}
     <div className="stats-grid">
-      {metric("Active clients", clientTotal === null ? "—" : clientTotal.toLocaleString("en-IN"), "Server-reported organization total", <BriefcaseBusiness size={18}/>)}
-      {metric("Saved reconciliation runs", loading && runs.length === 0 ? "—" : runs.length.toLocaleString("en-IN"), "Latest 100 runs loaded", <FileSpreadsheet size={18}/>)}
-      {metric("Exact matches · latest run", exactCount === null ? "—" : exactCount.toLocaleString("en-IN"), latestRun ? "From the latest saved run" : "No saved run available", <FileSpreadsheet size={18}/>)}
-      {metric("Open cases loaded", loading && openCases.length === 0 ? "—" : openCases.length === 100 ? "100+" : openCases.length.toLocaleString("en-IN"), "First 100 open cases; not a global total", <Activity size={18}/>)}
+      {metric("Active clients", clientTotal === null ? "—" : clientTotal.toLocaleString("en-IN"), "Server-reported organization total · View clients", <BriefcaseBusiness size={18}/>, "Clients")}
+      {metric("Saved reconciliation runs", loading && runs.length === 0 ? "—" : runs.length.toLocaleString("en-IN"), "Latest 100 runs loaded · View reports", <FileSpreadsheet size={18}/>, "Reports")}
+      {metric("Exact matches · latest run", exactCount === null ? "—" : exactCount.toLocaleString("en-IN"), latestRun ? "From the latest saved run · View report" : "No saved run available · View reports", <FileSpreadsheet size={18}/>, "Reports")}
+      {metric("Open cases loaded", loading && openCases.length === 0 ? "—" : openCases.length === 100 ? "100+" : openCases.length.toLocaleString("en-IN"), "First 100 open cases; not a global total · Review exceptions", <Activity size={18}/>, "Exceptions")}
     </div>
 
     <section className="panel overview-actions-panel">
