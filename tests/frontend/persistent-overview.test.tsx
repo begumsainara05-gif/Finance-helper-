@@ -70,6 +70,48 @@ describe("persistent overview workspace", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Exception access denied.");
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
   });
+  it("loads older pages before calculating selected-month metrics", async () => {
+    const recentRuns = Array.from({ length: 100 }, (_, index) => ({
+      ...run,
+      id: `b3000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`,
+      created_at: "2026-11-10T08:00:00Z"
+    }));
+    const olderRun = { ...run, id: "b3000000-0000-4000-8000-000000000099", created_at: "2026-10-10T08:00:00Z" };
+    const recentCases = Array.from({ length: 100 }, (_, index) => ({
+      id: `case-${index}`, client_id: run.client_id, client_name: "Recent Client",
+      reconciliation_run_id: run.id, case_key: `case-${index}`, status: "open",
+      created_at: "2026-11-12T08:00:00Z"
+    }));
+    const olderCase = {
+      id: "older-case", client_id: run.client_id, client_name: "October Client",
+      reconciliation_run_id: olderRun.id, case_key: "older-case", status: "open",
+      created_at: "2026-10-12T08:00:00Z"
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/v1/clients?")) return response({ items: [], total_count: 0, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: recentRuns, total_count: 101, limit: 100, offset: 0 });
+      if (url === "/api/v1/reconciliation/runs?limit=100&offset=100") return response({ items: [olderRun], total_count: 101, limit: 100, offset: 100 });
+      if (url === "/api/v1/exceptions?status=open&limit=100&offset=0") return response({ items: recentCases, total_count: 101, limit: 100, offset: 0 });
+      if (url === "/api/v1/exceptions?status=open&limit=100&offset=100") return response({ items: [olderCase], total_count: 101, limit: 100, offset: 100 });
+      if (url.startsWith(`/api/v1/reconciliation/runs/${olderRun.id}?`)) return response({
+        ...olderRun, category_counts: { exact: 7 }, exception_count: 1, matches: []
+      });
+      return response({ detail: "Unexpected request" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(
+      <PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-10"/>
+    );
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("offset=100"))).toBe(true));
+    await waitFor(() => expect(container.querySelectorAll(".stat-card")[1]).toHaveTextContent("1"));
+    expect(container.querySelectorAll(".stat-card")[2]).toHaveTextContent("7");
+    expect(container.querySelectorAll(".stat-card")[3]).toHaveTextContent("1");
+    expect(screen.getByText(/paginated organization records/)).toBeInTheDocument();
+  });
+
   it("filters saved runs and open cases by the selected reporting month", async () => {
     const octoberRun = { ...run, id: "b3000000-0000-4000-8000-000000000010", created_at: "2026-10-10T08:00:00Z" };
     const novemberRun = { ...run, id: "b3000000-0000-4000-8000-000000000011", created_at: "2026-11-10T08:00:00Z" };
