@@ -146,10 +146,11 @@ export const financeApi = {
       result_count: number; created_at: string; completed_at: string | null;
     }[]; total_count: number; limit: number; offset: number }>(session, `/api/v1/reconciliation/runs?${query.toString()}`);
   },
-  listExceptions: (session: ApiSession, options: { clientId?: string; status?: string; limit?: number; offset?: number } = {}) => {
+  listExceptions: (session: ApiSession, options: { clientId?: string; status?: string; search?: string; limit?: number; offset?: number } = {}) => {
     const query = new URLSearchParams();
     if (options.clientId) query.set("client_id", options.clientId);
     if (options.status) query.set("status", options.status);
+    if (options.search?.trim()) query.set("search", options.search.trim());
     query.set("limit", String(options.limit ?? 50));
     query.set("offset", String(options.offset ?? 0));
     return request<{ items: {
