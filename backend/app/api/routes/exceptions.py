@@ -148,9 +148,12 @@ async def list_exceptions(
                ec.reconciliation_run_id::text, ec.case_key, ec.status, ec.created_at,
                mr.difference_summary
         FROM finance_helper_poc.exception_cases AS ec
-        JOIN finance_helper_poc.clients AS c ON c.id = ec.client_id
+        JOIN finance_helper_poc.clients AS c
+          ON c.id = ec.client_id
+         AND c.organization_id = ec.organization_id
         LEFT JOIN finance_helper_poc.match_results AS mr
           ON mr.reconciliation_run_id = ec.reconciliation_run_id
+         AND mr.organization_id = ec.organization_id
          AND mr.result_key = split_part(ec.case_key, ':', 2)
         {where}
         ORDER BY ec.created_at DESC, ec.id DESC
