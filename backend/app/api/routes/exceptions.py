@@ -93,7 +93,7 @@ async def list_exceptions(
     ),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=10_000),
-    search: str = Query(default="", max_length=120),
+    search: str = "",
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("exceptions.read")),
 ) -> dict:
     _require_development_poc()
@@ -105,6 +105,8 @@ async def list_exceptions(
     if case_status is not None:
         clauses.append("ec.status = %s")
         params.append(case_status)
+    if len(search) > 120:
+        raise HTTPException(status_code=422, detail="Search query must be 120 characters or fewer.")
     normalized_search = search.strip()
     if normalized_search:
         pattern = f"%{normalized_search}%"
@@ -135,7 +137,7 @@ async def list_exceptions(
         f"""
         SELECT count(*)
         FROM finance_helper_poc.exception_cases AS ec
-        {scoped_where}
+        {where}
         """,
         tuple(params),
     )
@@ -150,7 +152,7 @@ async def list_exceptions(
         LEFT JOIN finance_helper_poc.match_results AS mr
           ON mr.reconciliation_run_id = ec.reconciliation_run_id
          AND mr.result_key = split_part(ec.case_key, ':', 2)
-        {scoped_where}
+        {where}
         ORDER BY ec.created_at DESC, ec.id DESC
         LIMIT %s OFFSET %s
         """,
