@@ -211,4 +211,43 @@ describe("persistent reports and audit workspace", () => {
     );
   });
 
+  it("resolves client names for saved runs beyond the first client page", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: `a3000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      display_name: `Client ${index + 1}`,
+      status: "archived",
+      created_at: run.created_at
+    }));
+    const lastClient = {
+      id: "a3000000-0000-4000-8000-000000000101",
+      display_name: "Client 101",
+      status: "archived",
+      created_at: run.created_at
+    };
+    const olderRun = { ...run, client_id: lastClient.id };
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === "/api/v1/clients?limit=100&offset=0") {
+        return response({ items: firstPage, total_count: 101, limit: 100, offset: 0 });
+      }
+      if (url === "/api/v1/clients?limit=100&offset=100") {
+        return response({ items: [lastClient], total_count: 101, limit: 100, offset: 100 });
+      }
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [olderRun], limit: 100, offset: 0 });
+      if (url === "/api/v1/audit-events?limit=50&offset=0") return response({ items: [], limit: 50, offset: 0 });
+      if (url === `/api/v1/reconciliation/runs/${olderRun.id}?limit=100&offset=0`) {
+        return response({ ...detail, ...olderRun });
+      }
+      return response({ detail: `Unexpected request: ${url}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PersistentReportsWorkspace session={session}/>);
+
+    expect(await screen.findByRole("heading", { name: "Client 101" })).toBeInTheDocument();
+    expect(requestedUrls).toContain("/api/v1/clients?limit=100&offset=100");
+  });
+
 });

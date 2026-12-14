@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { financeApi, type ApiAuditEvent, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
 import { downloadCsvFile, escapeCsvCell } from "../utils/downloadCsv";
+import { loadClientDirectory } from "../utils/loadClientDirectory";
 import { Activity, AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Download, FileSpreadsheet, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 
 const MAX_RUN_OFFSET = 10_000;
@@ -49,6 +50,7 @@ function exportRun(run: ApiRun, summary: RunSummary, clientName: string) {
 
 export function PersistentReportsWorkspace({ session }: { session: ApiSession }) {
   const [clients, setClients] = useState<ApiClient[]>([]);
+  const [clientsTruncated, setClientsTruncated] = useState(false);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [runTotalCount, setRunTotalCount] = useState(0);
   const [nextRunOffset, setNextRunOffset] = useState(0);
@@ -75,6 +77,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     setAuditError("");
     setRunError("");
     setClients([]);
+    setClientsTruncated(false);
     setRuns([]);
     setRunTotalCount(0);
     setNextRunOffset(0);
@@ -85,13 +88,15 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     setDetailLoading(false);
     setExporting(false);
     void Promise.allSettled([
-      financeApi.listClients(session, { limit: 100, offset: 0 }),
+      loadClientDirectory(session),
       financeApi.listRuns(session),
       financeApi.listAuditEvents(session, { limit: 50, offset: 0 })
     ]).then(([clientResult, runResult, auditResult]) => {
       if (!active) return;
-      if (clientResult.status === "fulfilled") setClients(clientResult.value.items);
-      else setError(clientResult.reason instanceof Error ? clientResult.reason.message : "Could not load client names.");
+      if (clientResult.status === "fulfilled") {
+        setClients(clientResult.value.items);
+        setClientsTruncated(clientResult.value.truncated);
+      } else setError(clientResult.reason instanceof Error ? clientResult.reason.message : "Could not load client names.");
       if (runResult.status === "fulfilled") {
         setRuns(runResult.value.items);
         setRunTotalCount(runResult.value.total_count ?? runResult.value.items.length);
@@ -214,6 +219,7 @@ export function PersistentReportsWorkspace({ session }: { session: ApiSession })
     <section className="panel full-panel">
       <div className="panel-heading"><div><h3>Saved reconciliation reports</h3><p>Server-backed runs for the selected organization</p></div><button className="text-action" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
       {error && <div className="import-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+      {clientsTruncated && <p className="settings-preview-note" role="status">Client names are loaded up to the 10,000-record safety limit. Older reports remain available, but names outside the loaded directory may display as unavailable.</p>}
       {loading ? <div className="muted-cell report-loading"><LoaderCircle className="spin-icon" size={15}/> Loading saved reports…</div> : runs.length === 0 ? <div className="report-empty"><FileSpreadsheet size={24}/><strong>No saved reconciliation runs yet</strong><span>Complete a persistent reconciliation for an active client to create a report here.</span></div> : <div className="persistent-report-grid">
         <div className="persistent-run-list">
           <div className="report-list-heading">RUN HISTORY <span>{runs.length.toLocaleString("en-IN")} / {runTotalCount.toLocaleString("en-IN")}</span></div>
