@@ -22,9 +22,13 @@ describe("persistent overview workspace", () => {
   it("renders organization-scoped persisted metrics and recent runs", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url === "/api/v1/clients?limit=100&offset=0&status=active") return response({
+      if (url === "/api/v1/clients?limit=100&offset=0") return response({
         items: [{ id: run.client_id, display_name: "Synthetic Practice Client", status: "active", created_at: run.created_at }],
-        total_count: 7, limit: 100, offset: 0
+        total_count: 1, limit: 100, offset: 0
+      });
+      if (url === "/api/v1/clients?limit=1&offset=0&status=active") return response({
+        items: [{ id: run.client_id, display_name: "Synthetic Practice Client", status: "active", created_at: run.created_at }],
+        total_count: 7, limit: 1, offset: 0
       });
       if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [run], limit: 100, offset: 0 });
       if (url === "/api/v1/exceptions?status=open&limit=100&offset=0") return response({ items: [
@@ -143,6 +147,48 @@ describe("persistent overview workspace", () => {
     await waitFor(() => expect(cards[1]).toHaveTextContent("1"));
     expect(cards[2]).toHaveTextContent("1");
     expect(cards[3]).toHaveTextContent("1");
+  });
+
+  it("resolves archived client names in the overview when their records are beyond the first page", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: `a3000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      display_name: `Client ${index + 1}`,
+      status: "active",
+      created_at: run.created_at
+    }));
+    const archivedClient = {
+      id: "a3000000-0000-4000-8000-000000000101",
+      display_name: "Archived Client 101",
+      status: "archived",
+      created_at: run.created_at
+    };
+    const archivedRun = { ...run, client_id: archivedClient.id };
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === "/api/v1/clients?limit=100&offset=0") {
+        return response({ items: firstPage, total_count: 101, limit: 100, offset: 0 });
+      }
+      if (url === "/api/v1/clients?limit=100&offset=100") {
+        return response({ items: [archivedClient], total_count: 101, limit: 100, offset: 100 });
+      }
+      if (url === "/api/v1/clients?limit=1&offset=0&status=active") {
+        return response({ items: [firstPage[0]], total_count: 100, limit: 1, offset: 0 });
+      }
+      if (url === "/api/v1/reconciliation/runs?limit=100") return response({ items: [archivedRun], limit: 100, offset: 0 });
+      if (url === "/api/v1/exceptions?status=open&limit=100&offset=0") return response({ items: [], limit: 100, offset: 0 });
+      if (url === `/api/v1/reconciliation/runs/${archivedRun.id}?limit=100&offset=0`) {
+        return response({ ...archivedRun, category_counts: { exact: 1 }, exception_count: 0, matches: [] });
+      }
+      return response({ detail: `Unexpected request: ${url}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-12"/>);
+
+    expect(await screen.findByText("Archived Client 101")).toBeInTheDocument();
+    expect(requestedUrls).toContain("/api/v1/clients?limit=100&offset=100");
   });
 
 });
