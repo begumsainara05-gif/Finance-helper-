@@ -124,14 +124,14 @@ function App() {
         <button className={`nav-item ${section === "Settings" ? "active" : ""}`} aria-current={section === "Settings" ? "page" : undefined} onClick={() => go("Settings")}><Settings size={18}/><span>Settings</span></button>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Data safety notice</strong><p>Show or hide the reminder about using synthetic data only.</p><button type="button" onClick={() => setShowNotice(current => !current)} aria-expanded={showNotice}>{showNotice ? "Hide safety notice" : "Show safety notice"} <ArrowRight size={13}/></button></div>
-          <div className="profile-row"><div className="profile-avatar">{accessToken ? "FH" : "SA"}</div><div className="profile-copy"><strong>{accessToken ? "Signed-in account" : "S. Alam"}</strong><span>{accessToken ? activeOrganization?.role || "Choose workspace" : "Practice admin"}</span></div>{!accessToken && <span className="profile-demo-label">DEMO</span>}</div>
+          <div className="profile-row"><div className="profile-avatar">FH</div><div className="profile-copy"><strong>{accessToken ? "Signed-in account" : "Demo user"}</strong><span>{accessToken ? activeOrganization?.role || "Choose workspace" : "Practice admin"}</span></div>{!accessToken && <span className="profile-demo-label">DEMO</span>}</div>
         </div>
       </aside>
 
       <main id="workspace-content" className="main-area" tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{section}</strong></div></div>
-          <div className="topbar-actions"><FinanceAuthControls/><div className="demo-pill"><span/> {accessToken ? organizationId ? "WORKSPACE CONNECTED" : "SELECT WORKSPACE" : "DEMO WORKSPACE"}</div><div className="icon-button notification" aria-hidden="true" title="Notifications are not included in v0.1."><Bell size={18}/></div><div className="topbar-avatar">{accessToken ? "FH" : "SA"}</div></div>
+          <div className="topbar-actions"><FinanceAuthControls/><div className="demo-pill"><span/> {accessToken ? organizationId ? "WORKSPACE CONNECTED" : "SELECT WORKSPACE" : "DEMO WORKSPACE"}</div><div className="icon-button notification" aria-hidden="true" title="Notifications are not included in v0.1."><Bell size={18}/></div><div className="topbar-avatar">FH</div></div>
         </header>
 
         <div className="page-content">
@@ -193,8 +193,8 @@ function App() {
 
           {section === "Settings" && <div className="settings-layout">
             <section className="panel settings-intro">
-              <div className="settings-profile-avatar">{accessToken ? "FH" : "SA"}</div>
-              <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>{accessToken ? "Authenticated account" : "S. Alam"}</h3><p>{accessToken ? activeOrganization?.name || "Select an organization workspace" : "Practice admin · Demo account"}</p></div>
+              <div className="settings-profile-avatar">FH</div>
+              <div className="settings-profile-copy"><span className="settings-kicker">PERSONAL WORKSPACE</span><h3>{accessToken ? "Authenticated account" : "Demo user"}</h3><p>{accessToken ? activeOrganization?.name || "Select an organization workspace" : "Practice admin · Demo account"}</p></div>
               <span className="settings-demo-tag">{accessToken ? "DEVELOPMENT" : "DEMO"}</span>
             </section>
             <div className="settings-grid">
@@ -219,6 +219,16 @@ function App() {
                 <div className="settings-card-heading"><div className="settings-card-icon"><ShieldCheck size={17}/></div><div><h3>Security &amp; access</h3><p>Production safeguards are not enabled yet</p></div></div>
                 <div className="security-state"><span className="security-state-dot"/><div><strong>{accessToken ? "OIDC session active" : "Demo mode"}</strong><small>{accessToken ? "Protected API operations verify identity, organization membership and permissions." : "Connect an account to access protected organization workspaces."}</small></div></div>
                 <div className="security-state"><span className="security-state-dot"/><div><strong>Development data boundary</strong><small>Use synthetic records only. Production identity operations, deployment controls and independent security review remain pending.</small></div></div>
+              </section>
+              <section className="panel settings-card" aria-labelledby="data-transparency-heading">
+                <div className="settings-card-heading"><div className="settings-card-icon"><ShieldCheck size={17}/></div><div><h3 id="data-transparency-heading">Privacy, data use &amp; product limits</h3><p>Important information before using this development prototype</p></div></div>
+                <div className="settings-detail"><span>Permitted data</span><strong>Synthetic / fictional records only</strong></div>
+                <div className="settings-detail"><span>Storage</span><strong>{accessToken && organizationId ? "Development database may retain workspace records" : "Demo preview stays in browser memory"}</strong></div>
+                <div className="settings-detail"><span>Tax and filing status</span><strong>Not tax advice · No GST filing</strong></div>
+                <div className="settings-preview-note">Do not upload real GSTINs, invoices, taxpayer details, bank records, passwords or other personal/confidential information. Authenticated development workspaces can persist records in the connected development database; do not assume data is temporary or automatically deleted.</div>
+                <div className="settings-preview-note">Reconciliation results are comparison aids for human review only. They do not determine input-tax-credit eligibility, certify compliance, submit returns or replace advice from a qualified tax professional.</div>
+                <div className="settings-preview-note">A customer-facing privacy notice, terms of service, verified operator identity, support/grievance contact, retention schedule and deletion-request process have not been approved. No legal-compliance or security-certification claim is made.</div>
+                <div className="settings-preview-note">If you encounter a security or privacy concern, stop using the prototype and report it through the project owner’s approved private channel. Do not send sensitive records or secrets in a public issue.</div>
               </section>
             </div>
             <div className="settings-footnote"><ShieldCheck size={15}/><span>Display and reminder preferences are stored locally on this device only. They are not synced to an account or server, and no notification delivery or production security service is connected.</span></div>
