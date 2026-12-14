@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { financeApi, type ApiClient, type ApiRun, type ApiSession } from "../api/financeApi";
 import { DEFAULT_PRACTICE_MONTH, PRACTICE_MONTHS, reportingMonthKey } from "../utils/practiceMonths";
+import { loadClientDirectory } from "../utils/loadClientDirectory";
 
 import { Activity, AlertCircle, ArrowRight, BriefcaseBusiness, ClipboardList, FileSpreadsheet, LoaderCircle, PlusCircle, RefreshCw } from "lucide-react";
 
@@ -73,18 +74,21 @@ export function PersistentOverviewWorkspace({ session, onNavigate, selectedMonth
     setLatestDetail(null);
     setHistoryTruncated(false);
     void Promise.allSettled([
-      loadAllPages(offset => financeApi.listClients(session, { limit: PAGE_SIZE, offset, status: "active" })),
+      loadClientDirectory(session),
+      financeApi.listClients(session, { limit: 1, offset: 0, status: "active" }),
       loadAllPages(offset => financeApi.listRuns(session, undefined, { limit: PAGE_SIZE, offset })),
       loadAllPages(offset => financeApi.listExceptions(session, { status: "open", limit: PAGE_SIZE, offset }))
-    ]).then(([clientResult, runResult, caseResult]) => {
+    ]).then(([clientDirectoryResult, activeClientCountResult, runResult, caseResult]) => {
       if (!active) return;
       const nextErrors: string[] = [];
       let truncated = false;
-      if (clientResult.status === "fulfilled") {
-        setClients(clientResult.value.items);
-        setClientTotal(clientResult.value.totalCount);
-        truncated ||= clientResult.value.truncated;
-      } else nextErrors.push(clientResult.reason instanceof Error ? clientResult.reason.message : "Client metrics are unavailable.");
+      if (clientDirectoryResult.status === "fulfilled") {
+        setClients(clientDirectoryResult.value.items);
+        truncated ||= clientDirectoryResult.value.truncated;
+      } else nextErrors.push(clientDirectoryResult.reason instanceof Error ? clientDirectoryResult.reason.message : "Client names are unavailable.");
+      if (activeClientCountResult.status === "fulfilled") {
+        setClientTotal(activeClientCountResult.value.total_count);
+      } else nextErrors.push(activeClientCountResult.reason instanceof Error ? activeClientCountResult.reason.message : "Active client total is unavailable.");
       if (runResult.status === "fulfilled") {
         setRuns(runResult.value.items);
         truncated ||= runResult.value.truncated;
