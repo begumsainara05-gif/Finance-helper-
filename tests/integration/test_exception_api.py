@@ -301,3 +301,32 @@ def test_cross_tenant_exception_resource_ids_are_not_readable_or_mutable(databas
     assert comment_count == 0
     assert assignment_count == 0
     assert foreign_audit_count == 0
+
+
+def test_exception_search_covers_all_tenant_records_without_cross_tenant_leaks(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            identity = VerifiedIdentity("exception-reviewer", ISSUER)
+            async with authorized_tenant_transaction(
+                pool, identity=identity, organization_id=ORG,
+                required_permission="exceptions.read",
+            ) as context:
+                by_client = await list_exceptions(
+                    search="Synthetic Exception Client", case_status=None, limit=50, offset=0, context=context
+                )
+                by_case_key = await list_exceptions(
+                    search="exception-api-case-001", case_status=None, limit=50, offset=0, context=context
+                )
+                foreign_client = await list_exceptions(
+                    search="Other Tenant Private Client", case_status=None, limit=50, offset=0, context=context
+                )
+                assert any(item["id"] == CASE for item in by_client["items"])
+                assert by_client["total_count"] >= 1
+                assert any(item["id"] == CASE for item in by_case_key["items"])
+                assert foreign_client["items"] == []
+                assert foreign_client["total_count"] == 0
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())

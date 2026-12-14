@@ -93,24 +93,51 @@ async def list_exceptions(
     ),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=10_000),
+    search: str = "",
     context: AuthorizedTenantContext = Depends(require_authorized_tenant("exceptions.read")),
 ) -> dict:
     _require_development_poc()
     clauses = ["ec.organization_id = %s"]
     params: list[object] = [str(context.organization_id)]
     if client_id is not None:
-        clauses.append("client_id = %s")
+        clauses.append("ec.client_id = %s")
         params.append(str(client_id))
     if case_status is not None:
-        clauses.append("status = %s")
+        clauses.append("ec.status = %s")
         params.append(case_status)
-    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
-    scoped_where = where.replace("client_id", "ec.client_id").replace("status =", "ec.status =")
+    if len(search) > 120:
+        raise HTTPException(status_code=422, detail="Search query must be 120 characters or fewer.")
+    normalized_search = search.strip()
+    if normalized_search:
+        pattern = f"%{normalized_search}%"
+        clauses.append(
+            """(
+                ec.case_key ILIKE %s
+                OR EXISTS (
+                    SELECT 1 FROM finance_helper_poc.clients AS search_client
+                    WHERE search_client.id = ec.client_id
+                      AND search_client.organization_id = ec.organization_id
+                      AND search_client.display_name ILIKE %s
+                )
+                OR EXISTS (
+                    SELECT 1 FROM finance_helper_poc.match_results AS search_result
+                    WHERE search_result.reconciliation_run_id = ec.reconciliation_run_id
+                      AND search_result.organization_id = ec.organization_id
+                      AND search_result.result_key = split_part(ec.case_key, ':', 2)
+                      AND (
+                          search_result.difference_summary->'match_key'->>'invoice_number' ILIKE %s
+                          OR search_result.difference_summary->'match_key'->>'supplier_gstin' ILIKE %s
+                      )
+                )
+            )"""
+        )
+        params.extend([pattern, pattern, pattern, pattern])
+    where = "WHERE " + " AND ".join(clauses)
     count_cursor = await context.connection.execute(
         f"""
         SELECT count(*)
         FROM finance_helper_poc.exception_cases AS ec
-        {scoped_where}
+        {where}
         """,
         tuple(params),
     )
@@ -125,7 +152,7 @@ async def list_exceptions(
         LEFT JOIN finance_helper_poc.match_results AS mr
           ON mr.reconciliation_run_id = ec.reconciliation_run_id
          AND mr.result_key = split_part(ec.case_key, ':', 2)
-        {scoped_where}
+        {where}
         ORDER BY ec.created_at DESC, ec.id DESC
         LIMIT %s OFFSET %s
         """,
