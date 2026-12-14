@@ -58,6 +58,10 @@ async def persist_csv_import(
 ) -> dict:
     """Parse, validate and atomically persist normalized records and import history."""
     _require_development_poc()
+    if not content:
+        raise HTTPException(status_code=422, detail="CSV file is empty.")
+    if len(content) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="CSV exceeds the 4 MB limit.")
     if not IDEMPOTENCY_PATTERN.fullmatch(idempotency_key):
         raise HTTPException(status_code=422, detail="Idempotency-Key must be 1-160 safe ASCII characters.")
 

@@ -321,3 +321,41 @@ def test_import_rows_are_invisible_to_a_different_active_tenant(database_url: st
 
     asyncio.run(scenario())
 
+
+
+def test_import_helper_enforces_empty_and_oversized_content_limits(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="imports.create",
+            ) as context:
+                with pytest.raises(HTTPException) as empty:
+                    await persist_csv_import(
+                        b"", client_id=UUID(CLIENT), source_type="gstr2b",
+                        idempotency_key="persistent-import-empty-helper", context=context,
+                    )
+                assert empty.value.status_code == 422
+                assert empty.value.detail == "CSV file is empty."
+
+                with pytest.raises(HTTPException) as oversized:
+                    await persist_csv_import(
+                        b"x" * (4 * 1024 * 1024 + 1), client_id=UUID(CLIENT),
+                        source_type="gstr2b",
+                        idempotency_key="persistent-import-oversized-helper", context=context,
+                    )
+                assert oversized.value.status_code == 413
+                assert oversized.value.detail == "CSV exceeds the 4 MB limit."
+
+                cursor = await context.connection.execute(
+                    "SELECT count(*) FROM finance_helper_poc.import_jobs WHERE organization_id = %s AND idempotency_key IN (%s, %s)",
+                    (ORG, "persistent-import-empty-helper", "persistent-import-oversized-helper"),
+                )
+                assert (await cursor.fetchone())[0] == 0
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
