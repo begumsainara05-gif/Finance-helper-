@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFinanceAuth } from "../auth/FinanceAuthProvider";
 import { financeApi, type ApiClient, type ApiImport } from "../api/financeApi";
 import { downloadCsvFile, escapeCsvCell } from "../utils/downloadCsv";
+import { loadClientDirectory } from "../utils/loadClientDirectory";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload, Download, Play, ShieldAlert } from "lucide-react";
 
 type SourceType = "gstr2b" | "purchase_register";
@@ -53,37 +54,6 @@ export type ReconciliationResult = {
 };
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
-const CLIENT_PAGE_SIZE = 100;
-const MAX_SELECTABLE_CLIENTS = 10_000;
-
-async function loadActiveClients(session: { accessToken: string; organizationId: string }): Promise<{ items: ApiClient[]; truncated: boolean }> {
-  const first = await financeApi.listClients(session, {
-    limit: CLIENT_PAGE_SIZE,
-    offset: 0,
-    status: "active"
-  });
-  const totalCount = Number.isFinite(first.total_count) ? first.total_count : first.items.length;
-  const targetCount = Math.min(totalCount, MAX_SELECTABLE_CLIENTS);
-  const items = [...first.items];
-  const offsets = Array.from(
-    { length: Math.ceil(Math.max(0, targetCount - items.length) / CLIENT_PAGE_SIZE) },
-    (_, index) => items.length + index * CLIENT_PAGE_SIZE
-  );
-
-  for (let index = 0; index < offsets.length; index += 5) {
-    const pages = await Promise.all(offsets.slice(index, index + 5).map(offset =>
-      financeApi.listClients(session, { limit: CLIENT_PAGE_SIZE, offset, status: "active" })
-    ));
-    for (const page of pages) items.push(...page.items);
-    if (pages.some(page => page.items.length < CLIENT_PAGE_SIZE)) break;
-  }
-
-  const uniqueItems = [...new Map(items.map(client => [client.id, client])).values()]
-    .filter(client => client.status === "active")
-    .slice(0, MAX_SELECTABLE_CLIENTS);
-  return { items: uniqueItems, truncated: totalCount > uniqueItems.length };
-}
-
 function errorMessage(payload: any): string {
   if (typeof payload?.detail === "string") return payload.detail;
   if (Array.isArray(payload?.detail)) return payload.detail.map((item: any) => item.msg || "Invalid request").join("; ");
@@ -312,7 +282,7 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
       return;
     }
     setClientsLoading(true);
-    loadActiveClients(session).then(payload => {
+    loadClientDirectory(session, "active").then(payload => {
       if (!active) return;
       setClients(payload.items);
       setClientsTruncated(payload.truncated);
