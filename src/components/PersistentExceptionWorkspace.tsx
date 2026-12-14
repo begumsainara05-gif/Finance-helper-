@@ -49,12 +49,10 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
   const requestSequence = useRef(0);
   const detailRequestSequence = useRef(0);
 
-  const visible = useMemo(() => items.filter(item => {
-    const key = item.difference_summary?.match_key;
-    const matchesSearch = [item.id, item.client_name, key?.invoice_number, key?.supplier_gstin, item.case_key]
-      .some(value => String(value || "").toLowerCase().includes(search.toLowerCase()));
-    return matchesSearch && (statusFilter === "all" || item.status === statusFilter);
-  }), [items, search, statusFilter]);
+  const visible = useMemo(
+    () => items.filter(item => statusFilter === "all" || item.status === statusFilter),
+    [items, statusFilter]
+  );
   const selected = visible.find(item => item.id === selectedId) || visible[0] || null;
   const loadedCounts = useMemo(() => ({
     all: items.length,
@@ -69,7 +67,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
     setLoading(true); setError("");
     if (nextOffset === 0) setAuditError("");
     try {
-      const cases = await financeApi.listExceptions(session, { limit: 50, offset: nextOffset });
+      const cases = await financeApi.listExceptions(session, { limit: 50, offset: nextOffset, search });
       if (requestId !== requestSequence.current) return;
       setItems(current => append ? [...current, ...cases.items] : cases.items);
       setHasMore(cases.items.length === 50 && nextOffset + cases.items.length <= MAX_CASE_OFFSET);
@@ -95,7 +93,7 @@ export function PersistentExceptionWorkspace({ session, search, onSearch }: {
     setSaving(false); setNotice(""); setError(""); setDraft(""); setAssigneeId(""); setDetailLoading(false);
     void load(0, false);
     return () => { requestSequence.current += 1; };
-  }, [session.accessToken, session.organizationId]);
+  }, [session.accessToken, session.organizationId, search]);
   useEffect(() => {
     let active = true;
     setMembers([]);
