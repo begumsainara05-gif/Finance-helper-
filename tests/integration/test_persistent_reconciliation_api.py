@@ -340,3 +340,150 @@ def test_concurrent_first_reconciliation_requests_create_one_run(database_url: s
             await pool.close()
 
     asyncio.run(scenario())
+
+
+class _AbortTransactionForTest(Exception):
+    """Force the authorized transaction to roll back after persistence."""
+
+
+def test_import_persistence_rolls_back_all_rows_and_audit_on_late_failure(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        suffix = uuid4().hex[:12]
+        idempotency_key = f"rollback-import-{suffix}"
+        import_id: str | None = None
+        try:
+            with pytest.raises(_AbortTransactionForTest):
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=VerifiedIdentity(SUBJECT, ISSUER),
+                    organization_id=ORG,
+                    required_permission="imports.create",
+                ) as context:
+                    result = await persist_csv_import(
+                        csv_bytes([(f"ROLLBACK-{suffix}", "125.50")]),
+                        client_id=UUID(CLIENT),
+                        source_type="gstr2b",
+                        idempotency_key=idempotency_key,
+                        context=context,
+                    )
+                    import_id = result["id"]
+                    raise _AbortTransactionForTest()
+
+            assert import_id is not None
+            with psycopg.connect(database_url) as connection:
+                job_count = connection.execute(
+                    """
+                    SELECT count(*) FROM finance_helper_poc.import_jobs
+                    WHERE organization_id = %s AND idempotency_key = %s
+                    """,
+                    (ORG, idempotency_key),
+                ).fetchone()[0]
+                record_count = connection.execute(
+                    """
+                    SELECT count(*) FROM finance_helper_poc.source_records
+                    WHERE organization_id = %s AND import_job_id = %s
+                    """,
+                    (ORG, import_id),
+                ).fetchone()[0]
+                audit_count = connection.execute(
+                    """
+                    SELECT count(*) FROM finance_helper_poc.audit_events
+                    WHERE organization_id = %s AND entity_id = %s
+                    """,
+                    (ORG, import_id),
+                ).fetchone()[0]
+            assert job_count == 0
+            assert record_count == 0
+            assert audit_count == 0
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
+
+
+def test_reconciliation_run_results_exceptions_and_audit_roll_back_together(database_url: str) -> None:
+    async def scenario() -> None:
+        pool = await open_pool(database_url)
+        suffix = uuid4().hex[:12]
+        idempotency_key = f"rollback-run-{suffix}"
+        try:
+            async with authorized_tenant_transaction(
+                pool,
+                identity=VerifiedIdentity(SUBJECT, ISSUER),
+                organization_id=ORG,
+                required_permission="imports.create",
+            ) as context:
+                gstr = await persist_csv_import(
+                    csv_bytes([(f"ROLLBACK-RUN-{suffix}", "100.00")]),
+                    client_id=UUID(CLIENT),
+                    source_type="gstr2b",
+                    idempotency_key=f"{idempotency_key}-gstr",
+                    context=context,
+                )
+                purchase = await persist_csv_import(
+                    csv_bytes([(f"ROLLBACK-RUN-{suffix}", "110.00")]),
+                    client_id=UUID(CLIENT),
+                    source_type="purchase_register",
+                    idempotency_key=f"{idempotency_key}-purchase",
+                    context=context,
+                )
+
+            run_id: str | None = None
+            with pytest.raises(_AbortTransactionForTest):
+                async with authorized_tenant_transaction(
+                    pool,
+                    identity=VerifiedIdentity(SUBJECT, ISSUER),
+                    organization_id=ORG,
+                    required_permission="reconciliation.run",
+                ) as context:
+                    result = await create_persistent_reconciliation_run(
+                        ReconciliationRunCreate(
+                            client_id=UUID(CLIENT),
+                            gstr2b_import_job_id=UUID(gstr["id"]),
+                            purchase_register_import_job_id=UUID(purchase["id"]),
+                        ),
+                        idempotency_key=idempotency_key,
+                        context=context,
+                    )
+                    run_id = result["id"]
+                    raise _AbortTransactionForTest()
+
+            assert run_id is not None
+            with psycopg.connect(database_url) as connection:
+                run_count = connection.execute(
+                    """
+                    SELECT count(*) FROM finance_helper_poc.reconciliation_runs
+                    WHERE organization_id = %s AND id = %s
+                    """,
+                    (ORG, run_id),
+                ).fetchone()[0]
+                match_count = connection.execute(
+                    """
+                    SELECT count(*) FROM finance_helper_poc.match_results
+                    WHERE organization_id = %s AND reconciliation_run_id = %s
+                    """,
+                    (ORG, run_id),
+                ).fetchone()[0]
+                exception_count = connection.execute(
+                    """
+                    SELECT count(*) FROM finance_helper_poc.exception_cases
+                    WHERE organization_id = %s AND reconciliation_run_id = %s
+                    """,
+                    (ORG, run_id),
+                ).fetchone()[0]
+                audit_count = connection.execute(
+                    """
+                    SELECT count(*) FROM finance_helper_poc.audit_events
+                    WHERE organization_id = %s AND entity_id = %s
+                    """,
+                    (ORG, run_id),
+                ).fetchone()[0]
+            assert run_count == 0
+            assert match_count == 0
+            assert exception_count == 0
+            assert audit_count == 0
+        finally:
+            await pool.close()
+
+    asyncio.run(scenario())
