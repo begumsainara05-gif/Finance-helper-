@@ -267,15 +267,27 @@ describe("Finance Helper workspace interactions", () => {
     expect(csv).not.toContain("\\\\r\\\\n");
   });
 
-  it("allows the Practice overview reporting month to change across the year", async () => {
+  it("allows the Practice overview reporting month to change using the current India calendar", async () => {
     const user = userEvent.setup();
     renderApp();
     const month = screen.getByRole("combobox", { name: "Practice overview month" });
-    expect(month).toHaveValue("2026-12");
-    await user.selectOptions(month, "2026-10");
-    expect(month).toHaveValue("2026-10");
-    await user.selectOptions(month, "2026-12");
-    expect(month).toHaveValue("2026-12");
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit"
+    }).formatToParts(new Date());
+    const currentYear = Number(parts.find(part => part.type === "year")?.value);
+    const currentMonth = Number(parts.find(part => part.type === "month")?.value);
+    const previousMonthDate = new Date(Date.UTC(currentYear, currentMonth - 2, 1));
+    const previousMonth = `${previousMonthDate.getUTCFullYear()}-${String(previousMonthDate.getUTCMonth() + 1).padStart(2, "0")}`;
+    const currentMonthValue = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
+
+    expect(month).toHaveValue(currentMonthValue);
+    expect(month.querySelectorAll("option")).toHaveLength(48);
+    await user.selectOptions(month, previousMonth);
+    expect(month).toHaveValue(previousMonth);
+    await user.selectOptions(month, currentMonthValue);
+    expect(month).toHaveValue(currentMonthValue);
     expect(screen.getByText("Demo figures are illustrative; they are not filtered by month.")).toBeInTheDocument();
   });
 
