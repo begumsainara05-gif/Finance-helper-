@@ -118,4 +118,42 @@ describe("persistent reconciliation workflow", () => {
     expect(requests.some(item => item.url === "/api/v1/reconciliation/runs" && item.init?.method === "POST")).toBe(true);
     expect(requests.some(item => item.url.includes(`/api/v1/reconciliation/runs/${runId}?limit=100&offset=0`))).toBe(true);
   });
+  it("loads active client choices beyond the first server page", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: `a3000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      display_name: `Client ${index + 1}`,
+      status: "active",
+      created_at: "2026-01-01T00:00:00Z"
+    }));
+    const lastClient = {
+      id: "a3000000-0000-4000-8000-000000000101",
+      display_name: "Client 101",
+      status: "active",
+      created_at: "2026-01-01T00:00:00Z"
+    };
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === "/api/v1/health") return apiResponse({ status: "ok" });
+      if (url === "/api/v1/clients?limit=100&offset=0&status=active") {
+        return apiResponse({ items: firstPage, total_count: 101, limit: 100, offset: 0 });
+      }
+      if (url === "/api/v1/clients?limit=100&offset=100&status=active") {
+        return apiResponse({ items: [lastClient], total_count: 101, limit: 100, offset: 100 });
+      }
+      if (url.startsWith("/api/v1/imports?")) return apiResponse({ items: [] });
+      if (url.startsWith("/api/v1/reconciliation/runs?")) return apiResponse({ items: [], total_count: 0, limit: 100, offset: 0 });
+      return apiResponse({ detail: `Unexpected request: ${url}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ReconciliationWorkspace onResult={vi.fn()} />);
+
+    const selector = await screen.findByRole("combobox", { name: "Persistent client workspace" });
+    expect(await screen.findByRole("option", { name: "Client 101" })).toBeInTheDocument();
+    expect(selector.querySelectorAll("option")).toHaveLength(102);
+    expect(requestedUrls).toContain("/api/v1/clients?limit=100&offset=100&status=active");
+  });
+
 });

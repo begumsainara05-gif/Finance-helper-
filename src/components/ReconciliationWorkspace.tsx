@@ -53,6 +53,36 @@ export type ReconciliationResult = {
 };
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const CLIENT_PAGE_SIZE = 100;
+const MAX_SELECTABLE_CLIENTS = 10_000;
+
+async function loadActiveClients(session: { accessToken: string; organizationId: string }): Promise<{ items: ApiClient[]; truncated: boolean }> {
+  const first = await financeApi.listClients(session, {
+    limit: CLIENT_PAGE_SIZE,
+    offset: 0,
+    status: "active"
+  });
+  const totalCount = Number.isFinite(first.total_count) ? first.total_count : first.items.length;
+  const targetCount = Math.min(totalCount, MAX_SELECTABLE_CLIENTS);
+  const items = [...first.items];
+  const offsets = Array.from(
+    { length: Math.ceil(Math.max(0, targetCount - items.length) / CLIENT_PAGE_SIZE) },
+    (_, index) => items.length + index * CLIENT_PAGE_SIZE
+  );
+
+  for (let index = 0; index < offsets.length; index += 5) {
+    const pages = await Promise.all(offsets.slice(index, index + 5).map(offset =>
+      financeApi.listClients(session, { limit: CLIENT_PAGE_SIZE, offset, status: "active" })
+    ));
+    for (const page of pages) items.push(...page.items);
+    if (pages.some(page => page.items.length < CLIENT_PAGE_SIZE)) break;
+  }
+
+  const uniqueItems = [...new Map(items.map(client => [client.id, client])).values()]
+    .filter(client => client.status === "active")
+    .slice(0, MAX_SELECTABLE_CLIENTS);
+  return { items: uniqueItems, truncated: totalCount > uniqueItems.length };
+}
 
 function errorMessage(payload: any): string {
   if (typeof payload?.detail === "string") return payload.detail;
@@ -244,6 +274,8 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
     ? { accessToken, organizationId }
     : null;
   const [clients,setClients] = useState<ApiClient[]>([]);
+  const [clientsLoading,setClientsLoading] = useState(false);
+  const [clientsTruncated,setClientsTruncated] = useState(false);
   const [selectedClientId,setSelectedClientId] = useState("");
   const [persistedImports,setPersistedImports] = useState<ApiImport[]>([]);
   const [persistedRuns,setPersistedRuns] = useState<PersistedRunItem[]>([]);
@@ -268,22 +300,27 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
     setPurchasePreview(null);
     onResult(null);
     let active = true;
+    setClients([]);
+    setSelectedClientId("");
+    setClientsTruncated(false);
     if (!session) {
-      setClients([]);
-      setSelectedClientId("");
+      setClientsLoading(false);
       setPersistedImports([]);
       setPersistedRuns([]);
       setPersistentError("");
       setPersistentSuccess("");
       return;
     }
-    financeApi.listClients(session).then(payload => {
+    setClientsLoading(true);
+    loadActiveClients(session).then(payload => {
       if (!active) return;
-      const activeClients = payload.items.filter(client => client.status === "active");
-      setClients(activeClients);
-      setSelectedClientId(current => activeClients.some(client => client.id === current) ? current : activeClients[0]?.id || "");
+      setClients(payload.items);
+      setClientsTruncated(payload.truncated);
+      setSelectedClientId(payload.items[0]?.id || "");
     }).catch(caught => {
       if (active) setPersistentError(caught instanceof Error ? caught.message : "Could not load client workspaces.");
+    }).finally(() => {
+      if (active) setClientsLoading(false);
     });
     return () => {
       active = false;
@@ -470,12 +507,14 @@ export function ReconciliationWorkspace({onResult}:{onResult:(result:Reconciliat
         <div className="persistent-panel-heading"><div><strong>Save to a client workspace</strong><span>Authenticate, choose an organization and client, then create a database-backed reconciliation workpaper.</span></div><span className="demo-tag-inline">DEVELOPMENT POC</span></div>
         {!accessToken ? <p className="persistent-hint">Connect an account in the top bar. OIDC sign-in must be configured by the deployment administrator.</p> : !session ? <p className="persistent-hint">Enter a valid organization UUID in the top bar. Membership and permissions are verified by the API.</p> : <>
           <label className="persistent-client-select">Client workspace
-            <select aria-label="Persistent client workspace" value={selectedClientId} disabled={isProcessing} onChange={event=>setSelectedClientId(event.target.value)}>
-              <option value="">Choose an active client</option>
+            <select aria-label="Persistent client workspace" value={selectedClientId} disabled={isProcessing || clientsLoading} onChange={event=>setSelectedClientId(event.target.value)}>
+              <option value="">{clientsLoading ? "Loading active clients…" : "Choose an active client"}</option>
               {clients.map(client=><option key={client.id} value={client.id}>{client.display_name}</option>)}
             </select>
           </label>
-          {clients.length === 0 && <p className="persistent-hint">No active client workspaces are available for this organization, or your account lacks client-read access.</p>}
+          {clientsLoading && <p className="persistent-hint" role="status">Loading active client workspaces…</p>}
+          {!clientsLoading && clients.length === 0 && <p className="persistent-hint">No active client workspaces are available for this organization, or your account lacks client-read access.</p>}
+          {clientsTruncated && <p className="persistent-hint" role="status">The selector is limited to the first 10,000 active clients. Use the Clients workspace to search and manage the full directory.</p>}
           <button className="button button-primary" type="button" onClick={()=>void runPersistent()} disabled={!gstrFile || !purchaseFile || !selectedClientId || isProcessing}>
             {persistentBusy ? <><LoaderCircle className="spin-icon" size={16}/> Saving imports & reconciling…</> : "Save imports & run reconciliation"}
           </button>
