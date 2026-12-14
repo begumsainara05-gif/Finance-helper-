@@ -187,7 +187,7 @@ describe("persistent overview workspace", () => {
 
     render(<PersistentOverviewWorkspace session={session} onNavigate={vi.fn()} selectedMonth="2026-12"/>);
 
-    expect(await screen.findByText("Archived Client 101")).toBeInTheDocument();
+    expect((await screen.findAllByText("Archived Client 101")).length).toBeGreaterThanOrEqual(2);
     expect(requestedUrls).toContain("/api/v1/clients?limit=100&offset=100");
   });
 
