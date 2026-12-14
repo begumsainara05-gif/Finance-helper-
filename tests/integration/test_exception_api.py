@@ -313,13 +313,13 @@ def test_exception_search_covers_all_tenant_records_without_cross_tenant_leaks(d
                 required_permission="exceptions.read",
             ) as context:
                 by_client = await list_exceptions(
-                    search="Synthetic Exception Client", limit=50, offset=0, context=context
+                    search="Synthetic Exception Client", case_status=None, limit=50, offset=0, context=context
                 )
                 by_case_key = await list_exceptions(
-                    search="exception-api-case-001", limit=50, offset=0, context=context
+                    search="exception-api-case-001", case_status=None, limit=50, offset=0, context=context
                 )
                 foreign_client = await list_exceptions(
-                    search="Other Tenant Private Client", limit=50, offset=0, context=context
+                    search="Other Tenant Private Client", case_status=None, limit=50, offset=0, context=context
                 )
                 assert any(item["id"] == CASE for item in by_client["items"])
                 assert by_client["total_count"] >= 1
