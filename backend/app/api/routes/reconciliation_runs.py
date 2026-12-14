@@ -286,9 +286,9 @@ async def create_persistent_reconciliation_run(
         """
         UPDATE finance_helper_poc.reconciliation_runs
         SET status = 'completed', result_count = %s, completed_at = now()
-        WHERE id = %s
+        WHERE id = %s AND organization_id = %s
         """,
-        (comparison["result_count"], run_id),
+        (comparison["result_count"], run_id, str(context.organization_id)),
     )
     await context.connection.execute(
         """
