@@ -270,3 +270,24 @@ test("workspace sections remain within common phone, tablet and desktop viewport
   }
   expect(pageErrors).toEqual([]);
 });
+
+test("keyboard users can skip navigation and reach the main workspace", async ({ page }) => {
+  await mockPreviewApi(page);
+  await page.goto("/");
+
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.locator(".skip-link")).toHaveAttribute("href", "#workspace-content");
+
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".skip-link")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+
+  const focusStyles = await page.locator(".skip-link").evaluate(element => {
+    const style = getComputedStyle(element);
+    return style.outlineStyle !== "none" || style.boxShadow !== "none";
+  });
+  expect(focusStyles).toBeTruthy();
+});
