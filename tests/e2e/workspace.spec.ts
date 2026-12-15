@@ -281,13 +281,15 @@ test("keyboard users can skip navigation and reach the main workspace", async ({
   await expect(page.locator(".skip-link")).toHaveAttribute("href", "#workspace-content");
 
   await page.keyboard.press("Tab");
-  await expect(page.locator(".skip-link")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("main")).toBeFocused();
+  const skipLink = page.locator(".skip-link");
+  await expect(skipLink).toBeFocused();
 
-  const focusStyles = await page.locator(".skip-link").evaluate(element => {
+  const focusStyles = await skipLink.evaluate(element => {
     const style = getComputedStyle(element);
-    return style.outlineStyle !== "none" || style.boxShadow !== "none";
+    return style.outlineStyle !== "none" && style.outlineWidth !== "0px";
   });
   expect(focusStyles).toBeTruthy();
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
 });
