@@ -26,6 +26,16 @@ export function PersistentTeamWorkspace({ session, canView }: { session: ApiSess
     setError("");
     financeApi.listOrganizationMembers(session.accessToken, session.organizationId)
       .then(result => {
+        const validItems = Array.isArray(result?.items) && result.items.every(member =>
+          member !== null
+          && typeof member === "object"
+          && typeof member.user_id === "string"
+          && member.user_id.length > 0
+          && typeof member.label === "string"
+          && typeof member.role === "string"
+          && roles.includes(member.role as typeof roles[number])
+        );
+        if (!validItems) throw new Error("The organization directory returned an invalid response. Refresh to try again.");
         if (active) setMembers(result.items);
       })
       .catch(caught => {
