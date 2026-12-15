@@ -1,6 +1,6 @@
 # Team Directory Search and Filtering — UI Contract
 
-**Status:** implemented on `ui/team-directory-filtering`; awaiting exact-head CI.
+**Status:** merged to `main` in PR #133 at `333ec52929abede6b33f9a1ba8ae1875cefdfb30`; exact-head CI passed all four jobs (run [49526160245](https://github.com/begumsainara05-gif/Finance-helper-/actions/runs/49526160245)). Manual Android/TalkBack review remains outstanding.
 **Scope:** read-only presentation over the existing authenticated organization-member endpoint. No invitation, role mutation, membership activation/deactivation, or new backend route is introduced.
 
 ## Assumptions
@@ -51,5 +51,6 @@ Let N be the number of members returned and L the average searchable text length
 ## Verification required
 
 - Unit tests cover API load, restricted role, organization switch race, API error, case-insensitive ID search, role filtering/no-match and retry.
-- Exact-head GitHub Actions must pass frontend TypeScript/build/tests, backend tests, PostgreSQL integration and full-history secret scan.
+- Exact-head GitHub Actions run [49526160245](https://github.com/begumsainara05-gif/Finance-helper-/actions/runs/49526160245) passed frontend TypeScript/build, backend tests, PostgreSQL integration and full-history secret scan.
+- Manual Android/browser and assistive-technology review remains outstanding; automated CI does not close it.
 - Manual mobile and assistive-technology review remains separate and is not inferred from automated tests.
